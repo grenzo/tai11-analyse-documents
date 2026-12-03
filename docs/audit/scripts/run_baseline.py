@@ -7,13 +7,22 @@ Groq instrumenté :
 - met en cache chaque réponse LLM sur disque (même modèle + mêmes messages +
   mêmes paramètres => pas de nouvel appel) ;
 - respecte les quotas gratuits (8 000 tokens/min) par une fenêtre glissante ;
-- reprend après interruption (les questions déjà traitées sont sautées).
+- reprend après interruption (les questions déjà traitées sont sautées) ;
+- s'arrête sans rien enregistrer si le quota est épuisé ou si l'API est
+  injoignable : ces incidents ne sont pas des échecs du prototype, et la
+  question sera reprise au lancement suivant (les appels déjà faits sont en cache).
 
-La clé est lue en mémoire (variable GROQ_API_KEY ou .streamlit/secrets.toml)
+La clé est lue en mémoire (variable GROQ_API_KEY, ou .streamlit/secrets.toml
+à la racine ou dans legacy/)
 et n'est jamais affichée ni écrite.
 
-Usage (racine du dépôt, serveur d'embeddings sur 127.0.0.1:8081) :
+Usage (serveur d'embeddings llama.cpp lancé au préalable, artefacts dans legacy/) :
     python -X utf8 docs/audit/scripts/run_baseline.py [--model openai/gpt-oss-20b] [--only B01,B02]
+        [--embedding-url http://127.0.0.1:8081/v1/embeddings]
+
+L'URL d'embeddings du prototype (port 8081, codée en dur dans tables_search.py)
+peut être remplacée par --embedding-url ou la variable EMBEDDING_URL, si le
+port est déjà pris sur la machine.
 """
 
 from __future__ import annotations
@@ -26,24 +35,33 @@ import sys
 import time
 import tomllib
 from collections import deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path.cwd()))
-from llm.groq_provider import GroqProvider  # noqa: E402
-from query_engine import DataQueryEngine  # noqa: E402
+import groq
+import requests
 
-QUESTIONS = Path("docs/audit/baseline_questions.json")
-RESULTS = Path("docs/audit/data/baseline_results.jsonl")
-CACHE_DIR = Path("docs/audit/runs/llm_cache")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _legacy import LEGACY, ROOT, enter_legacy
+
+enter_legacy()
+import tables_search
+from llm.groq_provider import GroqProvider
+from query_engine import DataQueryEngine
+
+QUESTIONS = ROOT / "docs/audit/baseline_questions.json"
+RESULTS = ROOT / "docs/audit/data/baseline_results.jsonl"
+CACHE_DIR = ROOT / "docs/audit/runs/llm_cache"
 TPM_BUDGET = 7_500  # marge sous la limite gratuite de 8 000 tokens/min
+# Incidents d'infrastructure : on s'arrête au lieu de compter un échec du prototype.
+INFRA_ERRORS = (groq.RateLimitError, groq.APIConnectionError, groq.InternalServerError)
 
 
 def load_key() -> str:
     key = os.environ.get("GROQ_API_KEY", "")
-    secrets = Path(".streamlit/secrets.toml")
-    if not key and secrets.exists():
-        key = tomllib.loads(secrets.read_text(encoding="utf-8")).get("GROQ_API_KEY", "")
+    for secrets in (ROOT / ".streamlit/secrets.toml", LEGACY / ".streamlit/secrets.toml"):
+        if not key and secrets.exists():
+            key = tomllib.loads(secrets.read_text(encoding="utf-8")).get("GROQ_API_KEY", "")
     if not key:
         raise SystemExit("Clé Groq absente : définir GROQ_API_KEY ou .streamlit/secrets.toml")
     return key
@@ -88,7 +106,9 @@ class InstrumentedGroq(GroqProvider):
         prompt_chars = sum(len(m.get("content", "")) for m in messages)
         if cached.exists():
             entry = json.loads(cached.read_text(encoding="utf-8"))
-            self.calls.append({**entry["usage"], "cached": True, "latency_s": 0.0, "prompt_chars": prompt_chars})
+            self.calls.append(
+                {**entry["usage"], "cached": True, "latency_s": 0.0, "prompt_chars": prompt_chars}
+            )
             return entry["content"]
         estimated = prompt_chars // 3 + max_completion_tokens // 4
         self._throttle(estimated)
@@ -96,8 +116,13 @@ class InstrumentedGroq(GroqProvider):
         try:
             response = self.client.chat.completions.create(**kwargs)
         except Exception as exc:
-            self.calls.append({"error": f"{type(exc).__name__}: {str(exc)[:300]}", "prompt_chars": prompt_chars,
-                               "latency_s": round(time.monotonic() - start, 2)})
+            self.calls.append(
+                {
+                    "error": f"{type(exc).__name__}: {str(exc)[:300]}",
+                    "prompt_chars": prompt_chars,
+                    "latency_s": round(time.monotonic() - start, 2),
+                }
+            )
             raise
         latency = time.monotonic() - start
         usage = response.usage
@@ -109,8 +134,12 @@ class InstrumentedGroq(GroqProvider):
         }
         self.window.append((time.monotonic(), (record["tokens_in"] or 0) + (record["tokens_out"] or 0)))
         content = response.choices[0].message.content or ""
-        cached.write_text(json.dumps({"usage": record, "content": content}, ensure_ascii=False), encoding="utf-8")
-        self.calls.append({**record, "cached": False, "latency_s": round(latency, 2), "prompt_chars": prompt_chars})
+        cached.write_text(
+            json.dumps({"usage": record, "content": content}, ensure_ascii=False), encoding="utf-8"
+        )
+        self.calls.append(
+            {**record, "cached": False, "latency_s": round(latency, 2), "prompt_chars": prompt_chars}
+        )
         return content
 
 
@@ -118,7 +147,18 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="openai/gpt-oss-20b")
     parser.add_argument("--only", default="")
+    parser.add_argument(
+        "--embedding-url", default=os.environ.get("EMBEDDING_URL", tables_search.EMBEDDING_URL)
+    )
     args = parser.parse_args()
+
+    # Vérification préalable : sans serveur d'embeddings, chaque question
+    # échouerait pour une raison étrangère au prototype.
+    tables_search.EMBEDDING_URL = args.embedding_url
+    try:
+        tables_search.embed_question("test")
+    except (requests.RequestException, KeyError, ValueError) as exc:
+        raise SystemExit(f"Serveur d'embeddings injoignable sur {args.embedding_url} : {exc}") from exc
 
     questions = json.loads(QUESTIONS.read_text(encoding="utf-8"))["questions"]
     if args.only:
@@ -126,11 +166,20 @@ def main() -> int:
         questions = [q for q in questions if q["id"] in wanted]
     done = set()
     if RESULTS.exists():
-        done = {json.loads(line)["id"] for line in RESULTS.read_text(encoding="utf-8").splitlines() if line.strip()}
+        done = {
+            json.loads(line)["id"]
+            for line in RESULTS.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
 
     llm = InstrumentedGroq(load_key(), args.model)
-    engine = DataQueryEngine(llm=llm, db_path=Path("cti_defi_sections.sqlite"),
-                             schema_path=Path("semantic_schema.txt"), top_k=10, max_attempts=3)
+    engine = DataQueryEngine(
+        llm=llm,
+        db_path=Path("cti_defi_sections.sqlite"),
+        schema_path=Path("semantic_schema.txt"),
+        top_k=10,
+        max_attempts=3,
+    )
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     for q in questions:
         if q["id"] in done:
@@ -138,13 +187,29 @@ def main() -> int:
             continue
         llm.reset()
         start = time.monotonic()
-        record: dict[str, object] = {"id": q["id"], "question": q["question"], "model": args.model,
-                                     "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        record: dict[str, object] = {
+            "id": q["id"],
+            "question": q["question"],
+            "model": args.model,
+            "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
         try:
             result = engine.ask(q["question"])
-            record.update(status="ok", answer=result["answer"], sql=result["sql"],
-                          columns=result["columns"], rows=[list(r) for r in (result["rows"] or [])[:50]],
-                          families=result["families"])
+            record.update(
+                status="ok",
+                answer=result["answer"],
+                sql=result["sql"],
+                columns=result["columns"],
+                rows=[list(r) for r in (result["rows"] or [])[:50]],
+                families=result["families"],
+            )
+        except INFRA_ERRORS as exc:
+            print(
+                f"{q['id']} interrompu ({type(exc).__name__}) : quota épuisé ou API injoignable. "
+                "Rien n'est enregistré ; relancer plus tard pour reprendre ici.",
+                flush=True,
+            )
+            return 3
         except Exception as exc:
             record.update(status="error", error=f"{type(exc).__name__}: {str(exc)[:1500]}")
         record["latency_s"] = round(time.monotonic() - start, 1)
@@ -157,8 +222,11 @@ def main() -> int:
         record["call_log"] = llm.calls
         with RESULTS.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-        print(f"{q['id']} {record['status']:5s} {record['latency_s']:>6}s appels={record['llm_calls']} "
-              f"tokens={record['tokens_in']}/{record['tokens_out']}", flush=True)
+        print(
+            f"{q['id']} {record['status']:5s} {record['latency_s']:>6}s appels={record['llm_calls']} "
+            f"tokens={record['tokens_in']}/{record['tokens_out']}",
+            flush=True,
+        )
     return 0
 
 

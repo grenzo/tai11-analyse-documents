@@ -42,7 +42,9 @@ def show(path: Path, code: str) -> None:
                 if found != code:
                     continue
                 top = (marks[k - 1][1] + center) / 2 if k else max(0, center - 60)
-                bottom = (marks[k + 1][1] + center) / 2 if k + 1 < len(marks) else min(page.height, center + 160)
+                bottom = (
+                    (marks[k + 1][1] + center) / 2 if k + 1 < len(marks) else min(page.height, center + 160)
+                )
                 region = page.crop((0, top, page.width, bottom))
                 print(f"===== {path.name} | {code} | page {page_no}")
                 print(region.extract_text(layout=True).rstrip())
