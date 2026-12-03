@@ -54,7 +54,7 @@ Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-we
 |---|---|---|
 | 0 — Audit | Prototype lancé, mesuré et cartographié ; ADR « refonte ou reprise » | ✅ (mesure « avant » en cours, [#2](https://github.com/grenzo/tai11-analyse-documents/issues/2)) |
 | 1 — Spécification | [SPEC](SPEC.md) (F1–F53, NF1–NF17), [PLAN](PLAN.md), modèle de menace, protocole du banc | ✅ validée le 03/12/2026 |
-| 2 — Fondations | Monorepo uv, conteneur de dev, CI, contrat de réponse v1, API et moteur simulés | ✅ |
+| 2 — Fondations | Monorepo uv, conteneur de dev, CI, contrat de réponse v1, API et moteur simulés, squelette de l'interface | ✅ |
 | 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | à venir |
 | 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | à venir |
 | 5 — Banc | 150–200 questions doublement validées, matrice modèles × stratégies, rapport | à venir |
@@ -104,7 +104,8 @@ flowchart LR
 ├── ingestion/              (phase 3) PDF → PostgreSQL
 ├── llm/                    (phase 4) fournisseurs LLM, cache, limiteur, coûts
 ├── eval/                   (phase 5) banc d'évaluation
-├── frontend/               (phase 6) React + TypeScript + Vite
+├── frontend/               interface React + TypeScript + Vite (squelette ; pages complètes en phase 6)
+│   └── src/api/            client typé, types générés depuis l'instantané OpenAPI
 ├── deploy/                 (phase 7) Compose de production, Caddy, sauvegardes
 ├── legacy/                 prototype d'origine, figé (mesure « avant », oracle d'extraction)
 ├── documents_brut/         les 44 PDF publics du corpus (19 écoles, campagnes 2024–2026)
@@ -148,13 +149,16 @@ uv sync --all-packages            # environnement Python local (pour l'éditeur 
 
 Avec VS Code, « Reopen in Container » ouvre directement le projet dans le conteneur de développement.
 
-### Lancer l'API et poser une question
+### Lancer l'application et poser une question
 
 ```powershell
-uv run uvicorn tai_api.app:create_app --factory --reload
+.\scripts\dev.ps1 dev           # API + interface dans le conteneur (Linux/macOS : scripts/dev.sh dev)
 ```
 
-La documentation interactive est sur http://localhost:8000/docs. Pour l'instant, l'API répond avec le **moteur simulé** : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
+- Interface : http://localhost:5173
+- Documentation interactive de l'API : http://localhost:8000/docs
+
+L'API seule se lance aussi sur l'hôte, sans Docker : `uv run uvicorn tai_api.app:create_app --factory --reload`. Pour l'instant, l'API répond avec le **moteur simulé** : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
 
 | La question contient… | Réponse simulée |
 |---|---|
@@ -181,7 +185,9 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make check` | Lint, format, typage, tests unitaires et frontend : à lancer avant chaque PR |
 | `make test` | Tous les tests Python avec couverture (seuil 80 % sur `nl2sql`) |
 | `make test-integration` | Tests qui ont besoin de PostgreSQL (après `make up`) |
-| `make api` | API de développement sur le port 8000 |
+| `make dev` | API (port 8000) et interface (port 5173) en mode développement |
+| `make api` | API seule sur le port 8000 |
+| `make api-types` | Régénère les types TypeScript du client depuis l'instantané OpenAPI |
 | `make up` / `make down` | Démarre / arrête PostgreSQL |
 | `make openapi` | Régénère l'instantané du contrat après un changement voulu |
 | `make ingest`, `bench`, `bench-test`, `e2e`, `deploy`, `zip` | Réservées aux phases suivantes (elles l'indiquent) |
@@ -189,7 +195,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 
 ## 8. Qualité et sécurité
 
-- **Vérifications** : ruff (lint et format), mypy strict, pytest avec couverture, à trois niveaux : `check-fast.sh` sur le poste, `make check` dans le conteneur, CI GitHub Actions (plus construction de l'image et recherche de secrets sur tout l'historique).
+- **Vérifications** : ruff (lint et format), mypy strict, pytest avec couverture ; ESLint (règles typées et accessibilité), TypeScript strict, Vitest ; à trois niveaux : `check-fast.sh` sur le poste, `make check` dans le conteneur, CI GitHub Actions (plus construction de l'image et recherche de secrets sur tout l'historique).
 - **pre-commit** (`uv run pre-commit install`) : mêmes règles au moment du commit, plus gitleaks et contrôle des gros fichiers.
 - **Secrets** : uniquement dans `.env` (jamais commité ; modèle documenté dans [`.env.example`](.env.example)).
 - **Défense en profondeur** du moteur, **budget de tokens**, **données personnelles** : voir le [modèle de menace](docs/threat-model.md) et l'[ADR 0002](docs/adr/0002-fournisseurs-llm-gratuits.md).
