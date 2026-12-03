@@ -11,7 +11,7 @@ NOM1 ?= NOM1
 NOM2 ?= NOM2
 
 .PHONY: help setup hooks sync lint format typecheck test-unit test test-integration test-adversarial \
-	check frontend-check openapi api up down e2e bench bench-test ingest deploy zip
+	check frontend-check openapi api dev api-types up down e2e bench bench-test ingest deploy zip
 
 help: ## Liste les cibles disponibles
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -55,7 +55,7 @@ test: sync ## Tous les tests Python, avec couverture (seuil 80 % sur nl2sql)
 frontend-check: ## Lint, typage, tests et build du frontend
 ifneq ($(FRONTEND),)
 	@test -d frontend/node_modules/.bin || (cd frontend && npm ci)
-	cd frontend && npm run lint && npm run typecheck && npm test && npm run build
+	cd frontend && npm run lint && npm run typecheck && npm test && npm run build && npm run api:check
 else
 	@echo "Pas encore de frontend : vérification ignorée."
 endif
@@ -68,6 +68,13 @@ openapi: sync ## Régénère l'instantané OpenAPI après un changement voulu du
 # --- Exécution ---------------------------------------------------------------
 api: sync ## Lance l'API en mode développement (http://localhost:8000/docs)
 	$(UV) run uvicorn tai_api.app:create_app --factory --reload --host 0.0.0.0 --port 8000
+
+dev: sync ## API + interface en mode développement (http://localhost:5173)
+	$(UV) run uvicorn tai_api.app:create_app --factory --reload --host 0.0.0.0 --port 8000 & \
+	cd frontend && npm run dev
+
+api-types: ## Régénère les types TypeScript du client à partir de l'instantané OpenAPI
+	cd frontend && npm run api:types
 
 up: ## Démarre PostgreSQL (à lancer sur l'hôte)
 	$(COMPOSE) up -d --wait db
