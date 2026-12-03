@@ -1,6 +1,6 @@
 # ADR 0002 — Fournisseurs LLM gratuits et règles d'envoi des données
 
-- Statut : proposé (26/11/2026), à valider avec SPEC.md
+- Statut : **accepté le 03/12/2026** avec SPEC.md (proposé le 26/11/2026)
 - Décideurs : équipe TAI 11
 - Lié à : [ADR 0001](0001-refonte-ou-reprise.md), [modèle de menace](../threat-model.md) (T6, T7), [protocole de benchmark](../benchmark/protocol.md)
 

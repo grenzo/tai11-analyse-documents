@@ -1,6 +1,6 @@
 # ADR 0001 — Refonte ciblée plutôt que reprise du prototype
 
-- Statut : **proposé (26/11/2026), en attente de validation** ; rien n'est déplacé dans `legacy/` avant cette validation
+- Statut : **accepté le 03/12/2026** (proposé le 26/11/2026) ; le prototype part dans `legacy/` en phase 2
 - Décideurs : équipe TAI 11
 - Lié à : [audit du prototype](../audit.md), [ADR 0002](0002-fournisseurs-llm-gratuits.md)
 
