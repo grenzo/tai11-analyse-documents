@@ -1,0 +1,16 @@
+# Fins de ligne LF dans le dépôt et sur disque, quel que soit le poste
+# (Windows compris) : les scripts shell et les conteneurs Linux l'exigent.
+* text=auto eol=lf
+
+# Scripts Windows : CRLF pour PowerShell 5.1 et cmd.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+
+# Binaires
+*.pdf binary
+*.png binary
+*.jpg binary
+*.gguf binary
+*.npy binary
+*.sqlite binary
+*.zip binary
