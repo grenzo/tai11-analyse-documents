@@ -177,25 +177,49 @@ Priorités MoSCoW : **M** = indispensable au rendu, **S** = attendu, **C** = si 
 
 ## 8. Contrats d'interface entre les binômes
 
-### 8.1 Contrat de réponse de l'API (à figer en Pydantic + OpenAPI en phase 2)
+### 8.1 Contrat de réponse de l'API (v1.0.0, figé le 03/12/2026)
+
+Source de vérité : [`nl2sql/src/nl2sql/contract.py`](nl2sql/src/nl2sql/contract.py) (Pydantic) ; instantané OpenAPI versionné : [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json), comparé au schéma généré par un test (F19). Réponses enregistrées de chaque état : [`nl2sql/src/nl2sql/fixtures/`](nl2sql/src/nl2sql/fixtures/).
+
+`POST /api/v1/questions` avec `{ "question": "…", "strategy": "s0…s6 | null" }` renvoie :
 
 ```json
 {
+  "status": "answered | empty | clarification | abstention",
   "question": "string",
   "interpretation": "string",
   "sql": "string | null",
   "assumptions": ["string"],
-  "confidence": { "score": 0.0, "level": "élevée | moyenne | faible", "signals": { "candidate_agreement": "5/5", "self_corrections": 0, "linking_coverage": 1.0, "empty_result": false } },
-  "result": { "columns": [{ "name": "string", "type": "string", "unit": "string | null" }], "rows": [[]], "row_count": 0, "truncated": false },
+  "confidence": {
+    "score": 0.93, "level": "élevée | moyenne | faible",
+    "signals": { "candidates_total": 5, "candidates_agreeing": 5, "self_corrections": 0, "linking_coverage": 1.0, "empty_result": false },
+    "reasons": ["5 requêtes candidates sur 5 donnent le même résultat."]
+  },
+  "result": { "columns": [{ "name": "string", "type": "integer | number | text | boolean | date", "unit": "string | null" }], "rows": [[]], "row_count": 0, "truncated": false },
   "chart_suggestion": { "type": "bar | line | pie | kpi | table", "x": "string | null", "y": "string | null", "series": "string | null" },
-  "sources": [{ "document_id": 0, "title": "string", "page": 0 }],
-  "warnings": [{ "code": "string", "message": "string" }],
-  "clarification": { "question": "string", "options": ["string"] },
-  "meta": { "strategy": "s6", "strategy_hash": "string", "model": "string", "latency_ms": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0 }
+  "sources": [{ "document_id": 1, "title": "string", "page": 1 }],
+  "warnings": [{ "code": "truncated | empty_result | missing_data | mixed_campaigns | low_confidence | assumption | …", "message": "string" }],
+  "clarification": { "question": "string", "options": ["2 à 4 choix"] },
+  "abstention": { "reason": "out_of_scope | no_data | unsafe_request | low_confidence", "message": "string" },
+  "meta": { "request_id": "uuid", "contract_version": "1.0.0", "strategy": "s6", "strategy_hash": "string", "model": "string", "latency_ms": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0 }
 }
 ```
 
-Écarts volontaires par rapport au contrat du cadrage : `columns` porte le type et l'unité (utile au graphique et au formatage), `warnings` porte un code (utile aux tests et à la traduction), et `meta.strategy_hash` est ajouté (reproductibilité). `clarification` est absent ou `null` hors clarification.
+Invariants vérifiés par le modèle (tests `nl2sql/tests/test_contract.py`) :
+
+- `answered` et `empty` portent `sql`, `result` et `confidence`, sans `clarification` ni `abstention` ; `empty` si et seulement si `row_count = 0` ;
+- `clarification` et `abstention` n'ont ni `result` ni `chart_suggestion` (aucun chiffre affiché) ; `sql` et `confidence` peuvent y figurer, par exemple pour une abstention `low_confidence` ;
+- une réponse `answered` cite au moins une source (F28) ; chaque ligne a autant de valeurs que de colonnes ;
+- champs inconnus refusés (`extra = forbid`), question de 1 à 1 000 caractères, stratégie `s0` à `s9`.
+
+Les erreurs qui empêchent toute réponse sont renvoyées au format RFC 9457 (`application/problem+json` : `type`, `title`, `status`, `detail`, `code`) : `429 quota_exceeded`, `503 llm_unavailable`, `500 engine_error`.
+
+Écarts volontaires par rapport au contrat du cadrage, décidés à la phase 2 :
+
+- `status` explicite et objet `abstention` (motif codé + message) : l'interface n'a pas à déduire l'état de champs nuls ;
+- signaux de confiance typés (`candidates_total` et `candidates_agreeing` au lieu de la chaîne « 5/5 ») et `confidence.reasons`, phrases prêtes pour le survol du badge (F25) ;
+- `columns` porte le type et l'unité (graphique et formatage), `warnings` porte un code (tests, traduction) ;
+- `meta.request_id` (lien avec le journal, les retours 👍/👎 et l'épinglage), `meta.contract_version` et `meta.strategy_hash` (reproductibilité).
 
 ### 8.2 Schéma `analytics` (première ébauche, figée à la fin du MCD en phase 3)
 
