@@ -1,0 +1,32 @@
+{
+  "status": "answered",
+  "question": "Quelles sont les trois écoles Polytech qui comptent le plus d'enseignants-chercheurs permanents en 2026 ?",
+  "interpretation": "Les trois écoles du réseau Polytech ayant le plus d'enseignants-chercheurs permanents, d'après les fiches CTI de la campagne 2026, par ordre décroissant.",
+  "sql": "SELECT ecole, enseignants_chercheurs\nFROM analytics.personnels\nWHERE campagne = 2026 AND reseau_polytech\nORDER BY enseignants_chercheurs DESC\nLIMIT 3",
+  "assumptions": ["Seules les écoles du réseau Polytech sont comparées.", "Campagne CTI 2026 (17 fiches disponibles)."],
+  "confidence": {
+    "score": 0.81,
+    "level": "élevée",
+    "signals": {"candidates_total": 5, "candidates_agreeing": 4, "self_corrections": 0, "linking_coverage": 1.0, "empty_result": false},
+    "reasons": ["4 requêtes candidates sur 5 donnent le même résultat.", "Toutes les notions de la question ont été rattachées au schéma."]
+  },
+  "result": {
+    "columns": [
+      {"name": "ecole", "type": "text", "unit": null},
+      {"name": "enseignants_chercheurs", "type": "integer", "unit": "personnes"}
+    ],
+    "rows": [["Polytech Sorbonne", 159], ["Polytech Lille", 137], ["Polytech Marseille", 124]],
+    "row_count": 3,
+    "truncated": false
+  },
+  "chart_suggestion": {"type": "bar", "x": "ecole", "y": "enseignants_chercheurs", "series": null},
+  "sources": [
+    {"document_id": 37, "title": "Fiche CTI — Polytech Sorbonne — campagne 2026", "page": 5},
+    {"document_id": 21, "title": "Fiche CTI — Polytech Lille — campagne 2026", "page": 5},
+    {"document_id": 26, "title": "Fiche CTI — Polytech Marseille — campagne 2026", "page": 5}
+  ],
+  "warnings": [{"code": "missing_data", "message": "Polytech Annecy-Chambéry n'a pas de fiche CTI 2025 : seule la campagne 2026 est comparée."}],
+  "clarification": null,
+  "abstention": null,
+  "meta": {"request_id": "00000000-0000-0000-0000-000000000002", "contract_version": "1.0.0", "strategy": "s6", "strategy_hash": "fake", "model": "fake", "latency_ms": 3410, "tokens_in": 2210, "tokens_out": 141, "cost_usd": 0.0}
+}

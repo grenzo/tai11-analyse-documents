@@ -1,0 +1,43 @@
+# Environnement de développement : PostgreSQL 16 + pgvector et conteneur
+# d'outillage. Production : deploy/ (phase 7).
+#   docker compose -f compose.dev.yaml up -d --wait db
+#   docker compose -f compose.dev.yaml run --rm dev make check
+name: tai11-dev
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tai11}
+      POSTGRES_USER: ${POSTGRES_USER:-tai11}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tai11-dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  dev:
+    build: .devcontainer
+    command: sleep infinity
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tai11}:${POSTGRES_PASSWORD:-tai11-dev}@db:5432/${POSTGRES_DB:-tai11}
+    volumes:
+      - .:/workspace
+      # Environnement Linux séparé de celui de l'hôte (.venv Windows) et caches persistants.
+      - venv:/home/dev/.venv
+      - uvcache:/home/dev/.cache/uv
+      - node_modules:/workspace/frontend/node_modules
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:5173:5173"
+
+volumes:
+  pgdata:
+  venv:
+  uvcache:
+  node_modules:

@@ -1,0 +1,74 @@
+# Racine virtuelle de l'espace de travail uv (ADR 0003) : chaque dossier
+# applicatif est un paquet Python indépendant, testable seul.
+[tool.uv.workspace]
+members = ["nl2sql", "backend"]
+
+[tool.uv]
+required-version = ">=0.9"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.120",
+    "httpx2>=2.0",
+    "mypy>=1.15",
+    "pre-commit>=4.0",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.9",
+]
+
+# --- Lint et formatage ------------------------------------------------------
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["legacy"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "PT", "C4", "DTZ", "TID", "ARG", "PL"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # typographie française (« », espaces insécables, apostrophes)
+    "PLR2004",                      # constantes numériques dans les tests et les seuils documentés
+    "PLR0913",                      # constructeurs de modèles Pydantic
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "PLR2004", "ARG001"]
+"docs/audit/scripts/**" = ["S", "PL", "E402", "DTZ", "B", "SIM", "C4", "E501", "ARG"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["nl2sql", "tai_api"]
+
+# --- Typage -------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["nl2sql/src", "backend/src"]
+packages = ["nl2sql", "tai_api"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# --- Tests --------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["nl2sql/tests", "backend/tests"]
+# Mode d'import par défaut (prepend) : le mode importlib créerait un module « nl2sql »
+# pour le dossier nl2sql/ et masquerait le paquet installé. Noms de fichiers de test uniques.
+addopts = ["-ra", "--strict-markers"]
+markers = [
+    "integration: nécessite PostgreSQL (make up) ; exclu de check-fast",
+    "adversarial: corpus de requêtes hostiles (NF6), lancé à part en CI",
+]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["nl2sql"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]

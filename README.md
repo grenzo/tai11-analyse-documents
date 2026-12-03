@@ -1,10 +1,218 @@
-Ce repo contient d'abord le resultat de mon stage de 4A. Il contiendra ensuite le TAI de 5eme année.
-Il faut un fournisseur d'API pour faire fonctionner la partie LLM. Il faut aussi un modèle d'embedding qui tourne en local.
-Dans le dossier LLM il existe deux possiblités Groq qui fournit plein de modèles différents ou OpenAI que j'ai utilisé.
-Pour le modèle d'embedding j'utilise personellement : Qwen3-Embedding-0.6B-Q8_0.gguf.
-Pour faire fonctionner l'API il faut créer un dossier .streamlit et mettre les clé dans un fichier secrets.toml
+# TAI 11 — Analyse de documents complexes assistée par IA
 
+[![CI](https://github.com/grenzo/tai11-analyse-documents/actions/workflows/ci.yml/badge.svg)](https://github.com/grenzo/tai11-analyse-documents/actions/workflows/ci.yml)
 
-Après mise à jour d'une installation existante, exécuter
-`python generate_semantic_schema.py`, puis redémarrer Streamlit pour recharger
-le moteur mis en cache. 
+Poser une question en français sur les fiches officielles des écoles d'ingénieurs, et obtenir une réponse **juste, vérifiable et honnête sur sa propre fiabilité**.
+
+> « Combien d'enseignants-chercheurs permanents à Marseille, Nice et Montpellier en 2026 ? »
+> → un tableau et un graphique, ce que le système a compris, son niveau de confiance et pourquoi, la requête SQL exécutée, et un lien vers **la page du PDF** d'où vient chaque chiffre.
+
+Projet de Travaux d'Application Industrielle (TAI n° 11) de 5e année d'informatique à Polytech Marseille, encadré par S. Ayache et J.-M. Latarjet (Aix-Marseille Université). Rendu le 27/01/2027, soutenance le 29/01/2027.
+
+---
+
+## Sommaire
+
+1. [Le problème](#1-le-problème)
+2. [Ce que fait le système](#2-ce-que-fait-le-système)
+3. [État d'avancement](#3-état-davancement)
+4. [Architecture](#4-architecture)
+5. [Organisation du dépôt](#5-organisation-du-dépôt)
+6. [Démarrage rapide](#6-démarrage-rapide)
+7. [Commandes](#7-commandes)
+8. [Qualité et sécurité](#8-qualité-et-sécurité)
+9. [Documentation](#9-documentation)
+10. [Contribuer](#10-contribuer)
+
+---
+
+## 1. Le problème
+
+Chaque année, les écoles d'ingénieurs publient des fiches de données normalisées :
+
+- les **fiches CTI**, certifiées pour la Commission des titres d'ingénieur (≈ 84 pages chacune) ;
+- les **fiches DEFI**, Données des écoles françaises d'ingénieurs (CDEFI-CGE-CTI, ≈ 45 pages).
+
+Elles contiennent tout ce qu'un responsable de formation veut comparer : effectifs, recrutement, réussite, insertion, salaires, international, accréditations… Mais ce sont des PDF : comparer dix écoles sur trois campagnes, c'est ouvrir trente fichiers et recopier des cases à la main.
+
+Un **prototype** issu d'un stage de 4e année ([`legacy/`](legacy/)) montrait qu'un LLM peut générer des requêtes SQL à partir de questions en langage naturel. Son audit ([`docs/audit.md`](docs/audit.md)) a montré ses limites : 681 tables qui recopient la mise en page des PDF, des prompts de 5 000 à 7 500 tokens, un garde-fou SQL contournable, aucun test, et une application qui ne démarre pas telle quelle. Le projet en fait une **solution clé en main**, mesurée et déployée sur le serveur du département pour les collègues du réseau Polytech.
+
+## 2. Ce que fait le système
+
+| Bloc | Rôle | Points clés |
+|---|---|---|
+| **Ingestion** | PDF → base PostgreSQL normalisée | Extracteurs du prototype repris et testés ; un modèle en étoile centré sur les **indicateurs** (et non une table par section) ; provenance document + page de chaque valeur ; campagne lue dans le PDF, pas dans le nom de fichier |
+| **Moteur Text-to-SQL** | Question → SQL sûr → résultat | Pipeline en étapes activables (intention, *schema linking*, few-shot, N candidats, validation `sqlglot`, exécution en lecture seule, auto-correction, vote) ; stratégies S0 à S6 comparées sur un banc de 150 à 200 questions avec intervalles de confiance |
+| **Application web** | Informer l'usager, composer des tableaux de bord | « Ce que j'ai compris », badge de confiance expliqué, hypothèses, SQL repliable, sources cliquables, abstention honnête ; épinglage des réponses dans des tableaux de bord rafraîchissables |
+| **Déploiement** | Installation en une commande | Docker Compose, HTTPS, sauvegardes testées, guides utilisateur et administrateur |
+
+Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-weight locaux et les offres gratuites des fournisseurs d'API ; seuls le schéma, la question et des exemples partent vers une API externe, **jamais les lignes de résultat** ([ADR 0002](docs/adr/0002-fournisseurs-llm-gratuits.md)).
+
+## 3. État d'avancement
+
+| Phase | Contenu | Statut |
+|---|---|---|
+| 0 — Audit | Prototype lancé, mesuré et cartographié ; ADR « refonte ou reprise » | ✅ (mesure « avant » en cours, [#2](https://github.com/grenzo/tai11-analyse-documents/issues/2)) |
+| 1 — Spécification | [SPEC](SPEC.md) (F1–F53, NF1–NF17), [PLAN](PLAN.md), modèle de menace, protocole du banc | ✅ validée le 03/12/2026 |
+| 2 — Fondations | Monorepo uv, conteneur de dev, CI, contrat de réponse v1, API et moteur simulés | ✅ |
+| 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | à venir |
+| 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | à venir |
+| 5 — Banc | 150–200 questions doublement validées, matrice modèles × stratégies, rapport | à venir |
+| 6 — Interface | Pages Question, Tableaux de bord, Documents, Administration | à venir |
+| 7 — Déploiement | Production, charge, recette avec des collègues | à venir |
+| 8 — Livrables | Rapport, vidéo, poster, archive | à venir |
+
+Suivi au jour le jour : [feuille de route (#26)](https://github.com/grenzo/tai11-analyse-documents/issues/26) et [jalons](https://github.com/grenzo/tai11-analyse-documents/milestones).
+
+## 4. Architecture
+
+```mermaid
+flowchart LR
+  PDF[(PDF CTI / DEFI)] --> ING[ingestion/<br/>extracteurs en plugins]
+  ING --> RAW[(raw<br/>documents, pages)]
+  ING --> CORE[(core<br/>modèle en étoile<br/>fait_valeur + dimensions)]
+  CORE --> ANA[(analytics<br/>vues commentées)]
+  subgraph PG[PostgreSQL 16 + pgvector]
+    RAW
+    CORE
+    ANA
+    APP[(app<br/>comptes, tableaux de bord,<br/>journal, few-shot)]
+  end
+  UI[frontend/<br/>React + ECharts] -->|HTTPS| API[backend/<br/>FastAPI]
+  API --> ENG[nl2sql/<br/>pipeline S0–S6]
+  ENG -->|schéma + question| LLM[llm/<br/>Groq, Mistral, Gemini,<br/>local llama.cpp/Ollama]
+  ENG -->|SELECT validé,<br/>rôle lecture seule| ANA
+  API --> APP
+  EVAL[eval/<br/>banc d'évaluation] --> ENG
+```
+
+- Le LLM ne voit que le schéma `analytics` : une douzaine de vues lisibles, commentées colonne par colonne, au lieu des 681 tables du prototype.
+- Toute requête générée passe par **deux barrières indépendantes** : un validateur syntaxique (`sqlglot`) puis un rôle PostgreSQL en lecture seule avec délai maximal ([modèle de menace](docs/threat-model.md)).
+- Le frontend et l'API se parlent selon un **contrat versionné** ([SPEC §8.1](SPEC.md#81-contrat-de-réponse-de-lapi-v100-figé-le-03122026), [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json)) ; un moteur simulé permet de développer l'interface avant que le vrai moteur soit prêt.
+
+## 5. Organisation du dépôt
+
+```text
+.
+├── backend/                API FastAPI (paquet tai11-api)
+│   ├── src/tai_api/        application, configuration, export OpenAPI
+│   └── tests/
+├── nl2sql/                 moteur Text-to-SQL (paquet tai11-nl2sql, testable sans le web)
+│   ├── src/nl2sql/         contrat de réponse v1, interface du moteur, moteur simulé
+│   │   └── fixtures/       réponses enregistrées : succès, vide, clarification, abstention
+│   └── tests/
+├── ingestion/              (phase 3) PDF → PostgreSQL
+├── llm/                    (phase 4) fournisseurs LLM, cache, limiteur, coûts
+├── eval/                   (phase 5) banc d'évaluation
+├── frontend/               (phase 6) React + TypeScript + Vite
+├── deploy/                 (phase 7) Compose de production, Caddy, sauvegardes
+├── legacy/                 prototype d'origine, figé (mesure « avant », oracle d'extraction)
+├── documents_brut/         les 44 PDF publics du corpus (19 écoles, campagnes 2024–2026)
+├── docs/
+│   ├── adr/                décisions d'architecture (contexte, options, décision, conséquences)
+│   ├── api/                instantané OpenAPI du contrat
+│   ├── audit/              données et scripts reproductibles de l'audit
+│   ├── benchmark/          protocole du banc d'évaluation
+│   ├── audit.md            état des lieux du prototype
+│   └── threat-model.md     menaces, parades et vérifications
+├── scripts/                dev.ps1 / dev.sh (relais vers le conteneur), check-fast.sh (vérification rapide)
+├── .devcontainer/          image de développement (Python, uv, Node, client PostgreSQL)
+├── .github/workflows/      intégration continue
+├── .claude/                configuration Claude Code : règles, hook, relecteurs, skills
+├── compose.dev.yaml        PostgreSQL 16 + pgvector et conteneur d'outillage
+├── Makefile                toutes les commandes du projet
+├── pyproject.toml          espace de travail uv, réglages ruff, mypy, pytest
+├── SPEC.md                 exigences et critères d'acceptation (définition de « fini »)
+└── PLAN.md                 jalons, lots, risques
+```
+
+Les choix d'organisation sont justifiés dans l'[ADR 0003](docs/adr/0003-organisation-du-depot-et-outillage.md).
+
+## 6. Démarrage rapide
+
+### Prérequis
+
+- [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/) et [Docker](https://docs.docker.com/get-docker/) (Docker Desktop sous Windows).
+- Rien d'autre : Python 3.12 est installé par uv, Node et make vivent dans le conteneur de développement.
+
+### Installation et vérification
+
+```powershell
+git clone https://github.com/grenzo/tai11-analyse-documents.git
+cd tai11-analyse-documents
+copy .env.example .env            # Linux / macOS : cp .env.example .env
+uv sync --all-packages            # environnement Python local (pour l'éditeur et les tests rapides)
+.\scripts\dev.ps1 check           # vérification complète dans le conteneur (Linux/macOS : make check)
+.\scripts\dev.ps1 up              # PostgreSQL 16 + pgvector sur 127.0.0.1:5433
+```
+
+Avec VS Code, « Reopen in Container » ouvre directement le projet dans le conteneur de développement.
+
+### Lancer l'API et poser une question
+
+```powershell
+uv run uvicorn tai_api.app:create_app --factory --reload
+```
+
+La documentation interactive est sur http://localhost:8000/docs. Pour l'instant, l'API répond avec le **moteur simulé** : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
+
+| La question contient… | Réponse simulée |
+|---|---|
+| (rien de particulier) | réponse à une valeur (indicateur chiffré) |
+| « évolution », « trois » | réponse à plusieurs lignes (graphique en barres) |
+| « 2019 », « aucun » | résultat vide, avec avertissement |
+| « meilleure » | question de clarification à choix |
+| « météo », « Geipi » | abstention motivée (hors périmètre) |
+| « panne », « quota » | erreurs 503 et 429 au format `application/problem+json` |
+
+```bash
+curl -s http://localhost:8000/api/v1/questions -H "Content-Type: application/json" \
+  -d '{"question": "Quelle est la meilleure école Polytech ?"}'
+```
+
+## 7. Commandes
+
+Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même chose avec `scripts/dev.sh` sous Git Bash).
+
+| Commande | Effet |
+|---|---|
+| `make help` | Liste les cibles |
+| `make setup` | Installe toutes les dépendances (Python, frontend) |
+| `make check` | Lint, format, typage, tests unitaires et frontend : à lancer avant chaque PR |
+| `make test` | Tous les tests Python avec couverture (seuil 80 % sur `nl2sql`) |
+| `make test-integration` | Tests qui ont besoin de PostgreSQL (après `make up`) |
+| `make api` | API de développement sur le port 8000 |
+| `make up` / `make down` | Démarre / arrête PostgreSQL |
+| `make openapi` | Régénère l'instantané du contrat après un changement voulu |
+| `make ingest`, `bench`, `bench-test`, `e2e`, `deploy`, `zip` | Réservées aux phases suivantes (elles l'indiquent) |
+| `bash scripts/check-fast.sh` | Vérification rapide sur l'hôte (quelques secondes), aussi lancée automatiquement par Claude Code |
+
+## 8. Qualité et sécurité
+
+- **Vérifications** : ruff (lint et format), mypy strict, pytest avec couverture, à trois niveaux : `check-fast.sh` sur le poste, `make check` dans le conteneur, CI GitHub Actions (plus construction de l'image et recherche de secrets sur tout l'historique).
+- **pre-commit** (`uv run pre-commit install`) : mêmes règles au moment du commit, plus gitleaks et contrôle des gros fichiers.
+- **Secrets** : uniquement dans `.env` (jamais commité ; modèle documenté dans [`.env.example`](.env.example)).
+- **Défense en profondeur** du moteur, **budget de tokens**, **données personnelles** : voir le [modèle de menace](docs/threat-model.md) et l'[ADR 0002](docs/adr/0002-fournisseurs-llm-gratuits.md).
+
+## 9. Documentation
+
+| Document | Contenu |
+|---|---|
+| [SPEC.md](SPEC.md) | Personas, cas d'usage, exigences numérotées et critères d'acceptation, contrats d'interface |
+| [PLAN.md](PLAN.md) | Jalons datés, lots des deux binômes, risques et plans B |
+| [docs/audit.md](docs/audit.md) | Audit chiffré du prototype : extraction, moteur, sécurité, dette technique |
+| [docs/adr/](docs/adr/README.md) | Décisions d'architecture |
+| [docs/threat-model.md](docs/threat-model.md) | Menaces (injection de prompt, SQL destructeur, exfiltration…), parades, vérifications |
+| [docs/benchmark/protocol.md](docs/benchmark/protocol.md) | Protocole du banc d'évaluation (pré-enregistré avant les mesures) |
+| [docs/api/openapi-v1.json](docs/api/openapi-v1.json) | Contrat de l'API, version 1 |
+| [legacy/README.md](legacy/README.md) | Faire tourner le prototype d'origine |
+| [CLAUDE.md](CLAUDE.md) | Consignes pour Claude Code (commandes, conventions, pièges) |
+
+## 10. Contribuer
+
+- Jamais de travail direct sur `main` : une branche par sujet (`feat/…`, `fix/…`, `docs/…`, `bench/…`), puis une PR relisible en 10 minutes, fusionnée quand la CI est verte.
+- Commits et PR en français, courts, à l'impératif ou au nom (« Ajout de… », « Corrige… »).
+- Une fonctionnalité qui n'est pas dans [SPEC.md](SPEC.md) y est d'abord ajoutée, ou n'est pas faite. Une décision structurante donne lieu à un ADR.
+- Toute affirmation de fiabilité (« la stratégie X est meilleure ») s'appuie sur le banc d'évaluation, avec intervalle de confiance.
+
+Le corpus est constitué de documents publics et agrégés. Le prototype d'origine est l'œuvre d'Alexandre Roullet ([`Lex0os/RAG_Polytech`](https://github.com/Lex0os/RAG_Polytech)).
