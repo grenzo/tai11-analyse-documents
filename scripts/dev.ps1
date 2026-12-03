@@ -11,6 +11,7 @@
   .\scripts\dev.ps1 check      # verification complete (lint, typage, tests, frontend)
   .\scripts\dev.ps1 up         # demarre PostgreSQL
   .\scripts\dev.ps1 shell      # ouvre un terminal dans le conteneur
+  .\scripts\dev.ps1 dev        # API + interface : http://localhost:5173
 #>
 param(
     [Parameter(Position = 0)][string]$Target = "help",
@@ -25,6 +26,7 @@ switch ($Target) {
     "up"    { docker @compose up -d --wait db }
     "down"  { docker @compose down }
     "shell" { docker @compose run --rm dev bash }
+    "dev"   { docker @compose run --rm --service-ports dev make dev }
     default { docker @compose run --rm dev make $Target @Rest }
 }
 exit $LASTEXITCODE
