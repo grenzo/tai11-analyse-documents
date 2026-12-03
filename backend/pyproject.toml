@@ -1,0 +1,24 @@
+[project]
+name = "tai11-api"
+version = "0.1.0"
+description = "API HTTP du TAI 11 (FastAPI) : questions, tableaux de bord, documents, administration"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic-settings>=2.7",
+    "tai11-nl2sql",
+    "uvicorn[standard]>=0.34",
+]
+
+[project.scripts]
+tai-api-openapi = "tai_api.openapi_export:main"
+
+[tool.uv.sources]
+tai11-nl2sql = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tai_api"]

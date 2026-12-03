@@ -1,0 +1,54 @@
+"""Routes v1 contre le moteur simulé : états de réponse et erreurs problem+json."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from nl2sql.contract import QuestionResponse
+from tai_api.app import create_app
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(create_app())
+
+
+def test_health(client: TestClient) -> None:
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["contract"] == "1.0.0"
+
+
+@pytest.mark.parametrize(
+    ("question", "status"),
+    [
+        ("Combien d'enseignants-chercheurs à Marseille en 2026 ?", "answered"),
+        ("Effectifs de Nice en 2019", "empty"),
+        ("Quelle est la meilleure école ?", "clarification"),
+        ("Quel temps fait-il ? météo", "abstention"),
+    ],
+)
+def test_question_states(client: TestClient, question: str, status: str) -> None:
+    response = client.post("/api/v1/questions", json={"question": question})
+    assert response.status_code == 200
+    body = QuestionResponse.model_validate(response.json())
+    assert body.status == status
+    assert body.question == question
+
+
+@pytest.mark.parametrize(
+    ("question", "status", "code"),
+    [("Simule une panne", 503, "llm_unavailable"), ("Simule un quota", 429, "quota_exceeded")],
+)
+def test_engine_errors_are_problem_json(client: TestClient, question: str, status: int, code: str) -> None:
+    response = client.post("/api/v1/questions", json={"question": question})
+    assert response.status_code == status
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["code"] == code
+
+
+@pytest.mark.parametrize("payload", [{}, {"question": ""}, {"question": "ok", "extra": 1}])
+def test_invalid_requests_are_rejected(client: TestClient, payload: dict[str, object]) -> None:
+    assert client.post("/api/v1/questions", json=payload).status_code == 422

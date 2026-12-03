@@ -1,0 +1,85 @@
+"""Moteur simulé : réponses enregistrées, pour développer l'interface sans LLM.
+
+Le binôme B développe contre ce moteur jusqu'au jalon J4 (PLAN §2). Le
+scénario se choisit par mots-clés dans la question, ou est imposé au
+constructeur (tests). Les réponses enregistrées reprennent de vraies valeurs
+des fiches (questions de référence B01, B03…).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+import unicodedata
+import uuid
+from enum import StrEnum
+from importlib import resources
+
+from nl2sql.contract import QuestionRequest, QuestionResponse
+from nl2sql.engine import LLMUnavailableError, QuotaExceededError
+
+
+class Scenario(StrEnum):
+    ANSWERED = "answered"
+    ANSWERED_SERIES = "answered_series"
+    EMPTY = "empty"
+    CLARIFICATION = "clarification"
+    ABSTENTION = "abstention"
+    LLM_ERROR = "llm_error"
+    QUOTA = "quota"
+
+
+# Premier mot-clé trouvé gagne ; l'ordre compte (du plus spécifique au plus général).
+_KEYWORDS: tuple[tuple[str, Scenario], ...] = (
+    ("quota", Scenario.QUOTA),
+    ("panne", Scenario.LLM_ERROR),
+    ("meteo", Scenario.ABSTENTION),
+    ("geipi", Scenario.ABSTENTION),
+    ("meilleure", Scenario.CLARIFICATION),
+    ("2019", Scenario.EMPTY),
+    ("aucun", Scenario.EMPTY),
+    ("evolution", Scenario.ANSWERED_SERIES),
+    ("evolue", Scenario.ANSWERED_SERIES),
+    ("trois", Scenario.ANSWERED_SERIES),
+)
+
+
+def _normalize(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def choose_scenario(question: str) -> Scenario:
+    normalized = _normalize(question)
+    for keyword, scenario in _KEYWORDS:
+        if keyword in normalized:
+            return scenario
+    return Scenario.ANSWERED
+
+
+def load_fixture(scenario: Scenario) -> QuestionResponse:
+    """Charge et valide une réponse enregistrée (lève si elle viole le contrat)."""
+    raw = resources.files("nl2sql.fixtures").joinpath(f"{scenario.value}.json").read_text(encoding="utf-8")
+    return QuestionResponse.model_validate(json.loads(raw))
+
+
+class FakeEngine:
+    """Moteur simulé conforme à l'interface Engine."""
+
+    def __init__(self, scenario: Scenario | None = None, latency_s: float = 0.0) -> None:
+        self._forced = scenario
+        self._latency_s = latency_s
+
+    def ask(self, request: QuestionRequest) -> QuestionResponse:
+        scenario = self._forced or choose_scenario(request.question)
+        if self._latency_s:
+            time.sleep(self._latency_s)
+        if scenario is Scenario.LLM_ERROR:
+            raise LLMUnavailableError("Le fournisseur de modèle ne répond pas (scénario simulé).")
+        if scenario is Scenario.QUOTA:
+            raise QuotaExceededError("Le quota journalier du fournisseur est atteint (scénario simulé).")
+        recorded = load_fixture(scenario)
+        meta = recorded.meta.model_copy(
+            update={"request_id": str(uuid.uuid4()), "strategy": request.strategy or recorded.meta.strategy}
+        )
+        return recorded.model_copy(update={"question": request.question, "meta": meta})
