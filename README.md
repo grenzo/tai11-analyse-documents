@@ -55,7 +55,7 @@ Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-we
 | 0 — Audit | Prototype lancé, mesuré et cartographié ; ADR « refonte ou reprise » | ✅ (mesure « avant » en cours, [#2](https://github.com/grenzo/tai11-analyse-documents/issues/2)) |
 | 1 — Spécification | [SPEC](SPEC.md) (F1–F53, NF1–NF17), [PLAN](PLAN.md), modèle de menace, protocole du banc | ✅ validée le 03/12/2026 |
 | 2 — Fondations | Monorepo uv, conteneur de dev, CI, contrat de réponse v1, API et moteur simulés, squelette de l'interface | ✅ |
-| 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | à venir |
+| 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | en cours : modèle de données ✅, ingestion ✅, vues `analytics` ✅ ; qualité d'extraction à venir |
 | 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | à venir |
 | 5 — Banc | 150–200 questions doublement validées, matrice modèles × stratégies, rapport | à venir |
 | 6 — Interface | Pages Question, Tableaux de bord, Documents, Administration | à venir |
@@ -101,7 +101,7 @@ flowchart LR
 │   ├── src/nl2sql/         contrat de réponse v1, interface du moteur, moteur simulé
 │   │   └── fixtures/       réponses enregistrées : succès, vide, clarification, abstention
 │   └── tests/
-├── ingestion/              (phase 3) PDF → PostgreSQL
+├── ingestion/              PDF → PostgreSQL : extracteurs en plugins, migrations, catalogue d'indicateurs
 ├── llm/                    (phase 4) fournisseurs LLM, cache, limiteur, coûts
 ├── eval/                   (phase 5) banc d'évaluation
 ├── frontend/               interface React + TypeScript + Vite (squelette ; pages complètes en phase 6)
@@ -189,9 +189,12 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make dev` | API (port 8000) et interface (port 5173) en mode développement |
 | `make api` | API seule sur le port 8000 |
 | `make api-types` | Régénère les types TypeScript du client depuis l'instantané OpenAPI |
+| `make ingest` | Importe les PDF de `documents_brut/` (migrations comprises ; idempotent) |
+| `make ingest-reload` | Recharge les faits après une modification du catalogue d'indicateurs |
+| `make oracle` | Compare l'extraction au prototype sur tout le corpus (`docs/ingestion/oracle.md`) |
 | `make up` / `make down` | Démarre / arrête PostgreSQL |
 | `make openapi` | Régénère l'instantané du contrat après un changement voulu |
-| `make ingest`, `bench`, `bench-test`, `e2e`, `deploy`, `zip` | Réservées aux phases suivantes (elles l'indiquent) |
+| `make bench`, `bench-test`, `e2e`, `deploy`, `zip` | Réservées aux phases suivantes (elles l'indiquent) |
 | `bash scripts/check-fast.sh` | Vérification rapide sur l'hôte (quelques secondes), aussi lancée automatiquement par Claude Code |
 
 ## 8. Qualité et sécurité

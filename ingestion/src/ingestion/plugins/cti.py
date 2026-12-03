@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pdfplumber
 
@@ -15,7 +16,7 @@ from ingestion.schools import identify_school
 from ingestion.text import clean, fold
 
 _ETABLISSEMENT = re.compile(r"Par la direction de\s*:\s*(.*?)\s*Académie\s*:", re.IGNORECASE | re.DOTALL)
-_TITLE_ANCHOR = re.compile(r"^II\.1-D(\d+)-1$")
+_TITLE_ANCHOR = re.compile(r"^II\.1-D(\d+)-(1)?$")
 _PAGE_FOOTER = re.compile(r"\bpage \d+/\d+\b", re.IGNORECASE)
 _VALUE_COLUMN_X0 = 250.0
 TITLE_METHOD = "pdfplumber_intitule_formation"
@@ -27,6 +28,20 @@ def _row_bounds(page: pdfplumber.page.Page, top: float, bottom: float) -> tuple[
     above = [y for y in ys if y <= top + 1]
     below = [y for y in ys if y >= bottom - 1]
     return (above[-1] if above else top - 30, below[0] if below else float(page.height) - 40)
+
+
+def _is_title_anchor(word: dict[str, Any], words: list[dict[str, Any]]) -> re.Match[str] | None:
+    """Code « II.1-Dn-1 », y compris coupé en « II.1-Dn- » + « 1 » sur la ligne suivante (n ≥ 10)."""
+    match = _TITLE_ANCHOR.match(str(word["text"]))
+    if match is None or match.group(2) is not None:
+        return match
+    continuation = any(
+        w["text"] == "1"
+        and abs(float(w["x0"]) - float(word["x0"])) < 10
+        and 0 < float(w["top"]) - float(word["top"]) < 16
+        for w in words
+    )
+    return match if continuation else None
 
 
 def formation_title_cells(path: Path) -> list[Cell]:
@@ -44,7 +59,7 @@ def formation_title_cells(path: Path) -> list[Cell]:
         for page_no, page in enumerate(pdf.pages, start=1):
             words = page.extract_words()
             for word in words:
-                match = _TITLE_ANCHOR.match(word["text"])
+                match = _is_title_anchor(word, words)
                 if not match or match.group(1) in seen:
                     continue
                 seen.add(match.group(1))

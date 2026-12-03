@@ -11,7 +11,7 @@ NOM1 ?= NOM1
 NOM2 ?= NOM2
 
 .PHONY: help setup hooks sync lint format typecheck test-unit test test-integration test-adversarial \
-	check frontend-check openapi api dev api-types up down e2e bench bench-test ingest deploy zip
+	check frontend-check openapi api dev api-types up down e2e bench bench-test ingest ingest-reload oracle deploy zip
 
 help: ## Liste les cibles disponibles
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -82,10 +82,17 @@ up: ## Démarre PostgreSQL (à lancer sur l'hôte)
 down: ## Arrête les services de développement
 	$(COMPOSE) down
 
-# --- Cibles des phases suivantes (voir PLAN.md) ------------------------------
-ingest: ## Ingestion des PDF (phase 3)
-	@echo "make ingest : disponible en phase 3 (issue #13)." && exit 2
+# --- Données : ingestion des fiches (phase 3) ---------------------------------
+ingest: sync ## Importe les PDF de documents_brut/ dans PostgreSQL (DOCS=… pour un autre dossier)
+	$(UV) run tai-ingest $(or $(DOCS),documents_brut)
 
+ingest-reload: sync ## Recharge core.fait_valeur après une mise à jour du catalogue d'indicateurs
+	$(UV) run tai-ingest --recharger-faits
+
+oracle: sync ## Compare l'extraction au prototype sur tout le corpus (docs/ingestion/oracle.md)
+	$(UV) run python ingestion/scripts/oracle.py
+
+# --- Cibles des phases suivantes (voir PLAN.md) ------------------------------
 bench: ## Banc d'évaluation sur le jeu de dev (phase 5)
 	@echo "make bench : disponible en phase 5 (issue #17)." && exit 2
 

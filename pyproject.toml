@@ -36,6 +36,8 @@ ignore = [
 # (fonctions longues, fermetures appelées dans la même itération, signatures).
 "ingestion/src/ingestion/extractors/_*.py" = ["PLR0911", "PLR0912", "PLR0915", "PLR0917", "B023", "ARG001"]
 "**/tests/**" = ["S101", "PLR2004", "ARG001"]
+# Migrations : SQL et commentaires de colonnes (destinés au LLM) gardés sur une ligne.
+"ingestion/src/ingestion/migrations/versions/*.py" = ["E501", "S608"]
 "docs/audit/scripts/**" = ["S", "PL", "E402", "DTZ", "B", "SIM", "C4", "E501", "ARG"]
 
 [tool.ruff.lint.isort]

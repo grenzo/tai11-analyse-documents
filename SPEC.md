@@ -221,26 +221,30 @@ Les erreurs qui empêchent toute réponse sont renvoyées au format RFC 9457 (`a
 - `columns` porte le type et l'unité (graphique et formatage), `warnings` porte un code (tests, traduction) ;
 - `meta.request_id` (lien avec le journal, les retours 👍/👎 et l'épinglage), `meta.contract_version` et `meta.strategy_hash` (reproductibilité).
 
-### 8.2 Schéma `analytics` (première ébauche, figée à la fin du MCD en phase 3)
+### 8.2 Schéma `analytics` (figé le 03/12/2026, migration `0002_vues_analytics`)
 
-Seule surface visible par le LLM. Chaque vue et chaque colonne porte un `COMMENT ON` (sens, unité, exemples).
+Seule surface visible par le LLM. Chaque vue et chaque colonne porte un `COMMENT ON` (sens, unité, exemples) : c'est ce que lit le LLM. Les rubriques à caractère personnel n'apparaissent dans aucune vue (F9). Un test d'intégration (`ingestion/tests/test_analytics.py`) vérifie que les questions de référence B01–B19 trouvent leur réponse attendue par une requête simple, que tout est commenté et qu'aucune donnée personnelle n'est exposée. Toute évolution passe par une nouvelle migration.
 
-| Vue | Grain | Colonnes principales (ébauche) |
+| Vue | Grain | Colonnes propres (en plus des colonnes communes) |
 |---|---|---|
-| `analytics.ecoles` | école | `ecole`, `nom_officiel`, `ville`, `reseau_polytech` |
-| `analytics.documents` | document | `document_id`, `ecole`, `source` (CTI/DEFI), `campagne`, `titre`, `nb_pages` |
-| `analytics.effectifs` | école × campagne × source × formation × voie × sexe | `effectif`, `dont_apprentis`, `dont_etrangers`, `dont_boursiers`, `part_femmes_pct` |
-| `analytics.personnels` | école × campagne | `enseignants_chercheurs`, `enseignants_sans_recherche`, `intervenants_ext_moins_64h`, `intervenants_ext_64h_et_plus` |
-| `analytics.formations` | école × campagne × formation × voie | `intitule`, `duree_accreditation`, `type_accreditation`, `derniere_rentree_accreditee`, `exigence_anglais`, `frais_annuels_eur` |
-| `analytics.reussite` | école × campagne × année d'étude | `taux_reussite_pct`, `taux_redoublement_pct`, `taux_abandon_pct`, `duree_moyenne_obtention_ans` |
-| `analytics.insertion_salaires` | école × campagne × formation × voie × sexe × prime | `diplomes_en_emploi`, `nb_reponses`, `salaire_brut_median_eur`, `cadres`, `cdi` |
-| `analytics.international` | école × campagne × formation | `mobilite_sortante`, `mobilite_entrante`, `doubles_diplomes` |
-| `analytics.ouverture_sociale` | école × campagne | `apprenants_handicap`, `sportifs_haut_niveau`, `boursiers` |
-| `analytics.recherche_innovation` | école × campagne | `doctorants_cotutelle`, `creations_entreprise`, `brevets`, `heures_projet` |
-| `analytics.indicateurs` | valeur élémentaire | vue générique sur `core.fait_valeur` pour les indicateurs rares : `indicateur_code`, `indicateur_libelle`, `ecole`, `campagne`, `source`, `formation`, `voie`, `population`, `valeur_num`, `valeur_texte`, `unite`, `document_id`, `page` |
-| `analytics.catalogue_indicateurs` | indicateur | `code`, `libelle`, `theme`, `unite`, `type`, `definition`, `codes_equivalents` |
+| `ecoles` | école | `ecole`, `nom`, `nom_officiel`, `ville`, `academie`, `reseau_polytech` |
+| `documents` | fiche active | `document_id`, `ecole`, `nom_ecole`, `source`, `campagne`, `nom_fichier`, `nb_pages`, `nb_valeurs`, `est_derniere_campagne` |
+| `catalogue_indicateurs` | rubrique | `source`, `code`, `libelle`, `section`, `theme`, `unite`, `type_valeur`, `definition`, `par_formation`, `codes_equivalents`, `nb_valeurs` |
+| `indicateurs` | valeur élémentaire | `indicateur_code`, `indicateur_libelle`, `theme`, `unite`, `formation`, `voie`, `sexe`, `ligne`, `colonne`, `valeur_num`, `valeur_texte` |
+| `effectifs` | fiche × périmètre × sexe | `perimetre` (`ecole`, `etablissement`, `cycle_ingenieur`, `cycle_preparatoire`, `specialisation`, `total_avec_cycle_preparatoire`), `sexe`, `effectif`, `dont_apprentis`, `dont_boursiers_etat`, `dont_etrangers`, `dont_double_diplome`, `part_femmes_pct` |
+| `personnels` | fiche CTI | `enseignants_chercheurs`, `enseignants_chercheurs_etp`, `enseignants_sans_recherche`, `enseignants_sans_recherche_etp`, `intervenants_{socioeco,enseignement,recherche}_{moins_64h,64h_et_plus}` |
+| `formations` | fiche × formation × voie | `formation`, `voie`, `duree_accreditation`, `duree_accreditation_ans`, `type_accreditation`, `derniere_rentree_accreditee`, `sites`, `test_anglais`, `niveau_anglais_requis`, `frais_annuels_eur` |
+| `reussite` | fiche × année d'études | `annee` (1–5, 6 = spécialisation), `libelle_annee`, `taux_reussite_pct`, `taux_redoublement_pct`, `taux_abandon_pct` |
+| `duree_obtention_diplome` | fiche × niveau de recrutement | `recrutement` (`bac`, `bac+2`), `duree_moyenne_ans` |
+| `insertion` | fiche × formation × voie × sexe × promotion | `promotion` (`derniere`, `avant_derniere`), `nb_reponses`, `diplomes_en_emploi`, `emploi_moins_2_mois`, `en_recherche_emploi`, `cadres`, `cdi`, `emploi_france`, `emploi_etranger`, `en_these`, `poursuite_etudes` |
+| `salaires` | fiche × formation × voie × sexe × promotion × primes | `promotion`, `avec_primes`, `salaire_brut_median_eur`, `nb_reponses` |
+| `international` | fiche × formation | `mobilite_sortante_pct`, `duree_moyenne_mobilite_mois` |
+| `ouverture_sociale` | fiche CTI | `boursiers`, `aides_financieres_etablissement`, `eleves_fonctionnaires`, `apprenants_handicap` (+ `_hommes`, `_femmes`), `sportifs_haut_niveau` |
+| `recherche_innovation` | fiche | CTI : `chercheurs_permanents`, `hdr`, `doctorants`, `doctorants_cotutelle`, `theses_soutenues`, `unites_recherche`, `etudiants_entrepreneurs` ; DEFI : `brevets`, `startups`, `heures_projet_min`, `ects_projet` ; les deux : `createurs_entreprise_3_ans` |
 
-Toutes les vues thématiques exposent `document_id` et `page` (provenance) et la colonne booléenne `est_derniere_campagne`.
+Colonnes communes des vues thématiques : `ecole`, `nom_ecole`, `reseau_polytech`, `campagne`, `source`, `est_derniere_campagne`, `document_id`, `page` (provenance, F6).
+
+Écarts avec l'ébauche initiale : `insertion_salaires` est scindée en `insertion` et `salaires` (grains différents : le salaire dépend en plus des primes) ; la durée d'obtention du diplôme a sa propre vue (elle ne dépend pas de l'année d'études) ; `effectifs` porte un `perimetre` explicite, car CTI et DEFI ne comptent pas la même population.
 
 ## 9. Glossaire
 

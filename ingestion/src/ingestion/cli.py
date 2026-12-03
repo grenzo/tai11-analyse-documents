@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -19,7 +20,7 @@ from alembic import command
 from alembic.config import Config
 
 from ingestion.db import database_url, make_engine
-from ingestion.facts import load_document_facts, sync_catalogue
+from ingestion.facts import load_document_facts, reload_all_facts, sync_catalogue
 from ingestion.pipeline import IngestResult, Outcome, ingest_paths
 
 
@@ -67,11 +68,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--migrer-seulement", action="store_true", help="appliquer les migrations puis s'arrêter"
     )
+    parser.add_argument(
+        "--processus",
+        type=int,
+        default=min(4, os.cpu_count() or 1),
+        help="nombre d'extractions menées en parallèle (défaut : min(4, nombre de cœurs))",
+    )
+    parser.add_argument(
+        "--recharger-faits",
+        action="store_true",
+        help="recharger core.fait_valeur pour tous les documents actifs (après une mise à jour du catalogue)",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
 
     migrate(args.database_url)
     if args.migrer_seulement:
+        return 0
+    if args.recharger_faits:
+        with make_engine(args.database_url).begin() as conn:
+            print(f"{reload_all_facts(conn)} faits rechargés")
         return 0
     if not args.entrees:
         parser.error("indiquez au moins un PDF ou un dossier")
@@ -82,7 +98,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             sync_catalogue(conn)
         facts = load_document_facts
     results = ingest_paths(
-        engine, collect_pdfs(args.entrees), facts=facts, storage_dir=args.stockage, on_result=_print
+        engine,
+        collect_pdfs(args.entrees),
+        facts=facts,
+        storage_dir=args.stockage,
+        on_result=_print,
+        workers=args.processus,
     )
     summary = Counter(r.outcome.value for r in results)
     print("Bilan : " + ", ".join(f"{k} {v}" for k, v in sorted(summary.items())))

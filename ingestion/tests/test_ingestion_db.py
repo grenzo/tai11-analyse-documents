@@ -109,3 +109,25 @@ def test_facts_have_provenance_and_decomposed_dimensions(empty_db: Engine, corpu
         ).all()
     assert missing == 0
     assert len(rows) > 1000
+
+
+def test_parallel_import_gives_the_same_result_as_serial(
+    empty_db: Engine, corpus: Path, tmp_path: Path
+) -> None:
+    """Extractions en parallèle, enregistrement dans l'ordre : mêmes statuts qu'en série."""
+    original = corpus / "ENSIM-cti-2025.pdf"
+    copy = tmp_path / "copie-ENSIM.pdf"
+    shutil.copyfile(original, copy)
+    other = corpus / "ENSIM-defi-2025.pdf"
+    with empty_db.begin() as conn:
+        sync_catalogue(conn)
+    results = ingest_paths(empty_db, [copy, other, original], facts=load_document_facts, workers=2)
+    assert {r.path.name: r.outcome for r in results} == {
+        original.name: Outcome.EXTRACTED,  # premier dans l'ordre d'import (tri par nom)
+        other.name: Outcome.EXTRACTED,
+        copy.name: Outcome.DUPLICATE,
+    }
+    with empty_db.connect() as conn:
+        dup = conn.execute(select(documents).where(documents.c.nom_fichier == copy.name)).one()
+    # Enregistrée avant la fin de l'extraction de l'original : source propagée ensuite.
+    assert dup.source == "cti"

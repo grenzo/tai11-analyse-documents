@@ -20,6 +20,7 @@ import logging
 import shutil
 import time
 from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import Future, ProcessPoolExecutor
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
@@ -275,28 +276,41 @@ def _store(
                 extrait_le=func.now(),
             )
         )
+        # Une copie enregistrée avant la fin de cette extraction (import parallèle)
+        # porte encore la source « inconnue ».
+        conn.execute(
+            update(documents).where(documents.c.doublon_de == document_id).values(source=meta.source)
+        )
         nb_faits = facts(conn, document_id) if actif and facts is not None else 0
     return outcome, nb_faits, detail
 
 
-def ingest_file(
+Extracted = tuple[str, Extraction, float]
+
+
+def extract_timed(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
+    """Extraction seule (sans base) : exécutable dans un autre processus."""
+    start = time.monotonic()
+    plugin_name, extraction = extract_document(path, plugins)
+    return plugin_name, extraction, time.monotonic() - start
+
+
+def _complete(
     engine: Engine,
     path: Path,
+    digest: str,
+    document_id: int,
     *,
+    run: Callable[[], Extracted],
     plugins: Sequence[ExtractorPlugin],
-    facts: FactLoader | None = None,
-    storage_dir: Path | None = None,
+    facts: FactLoader | None,
+    storage_dir: Path | None,
 ) -> IngestResult:
-    """Importe un PDF. Ne lève pas d'exception : un échec devient un résultat « erreur »."""
-    digest = sha256_file(path)
-    document_id, done = _register(engine, path, digest)
-    if done is not None or document_id is None:
-        return done or IngestResult(path, Outcome.ERROR, message="enregistrement impossible")
+    """Récupère l'extraction (`run`) puis l'enregistre ; un échec devient un résultat « erreur »."""
     start = time.monotonic()
     try:
-        plugin_name, extraction = extract_document(path, plugins)
+        plugin_name, extraction, duree = run()
         version = next(p.version for p in plugins if p.name == plugin_name)
-        duree = time.monotonic() - start
         outcome, nb_faits, detail = _store(
             engine, document_id, plugin_version=version, extraction=extraction, duree_s=duree, facts=facts
         )
@@ -329,6 +343,31 @@ def ingest_file(
     )
 
 
+def ingest_file(
+    engine: Engine,
+    path: Path,
+    *,
+    plugins: Sequence[ExtractorPlugin],
+    facts: FactLoader | None = None,
+    storage_dir: Path | None = None,
+) -> IngestResult:
+    """Importe un PDF. Ne lève pas d'exception : un échec devient un résultat « erreur »."""
+    digest = sha256_file(path)
+    document_id, done = _register(engine, path, digest)
+    if done is not None or document_id is None:
+        return done or IngestResult(path, Outcome.ERROR, message="enregistrement impossible")
+    return _complete(
+        engine,
+        path,
+        digest,
+        document_id,
+        run=lambda: extract_timed(path, plugins),
+        plugins=plugins,
+        facts=facts,
+        storage_dir=storage_dir,
+    )
+
+
 def ordered_for_import(paths: Iterable[Path], plugins: Sequence[ExtractorPlugin]) -> list[Path]:
     """Ordre d'import déterministe : les fichiers dont le nom est cohérent avec la
     campagne lue dans la fiche passent en premier, pour qu'ils deviennent le
@@ -354,15 +393,60 @@ def ingest_paths(
     facts: FactLoader | None = None,
     storage_dir: Path | None = None,
     on_result: Callable[[IngestResult], None] | None = None,
+    workers: int = 1,
 ) -> list[IngestResult]:
-    """Importe plusieurs PDF, chacun dans ses propres transactions."""
+    """Importe plusieurs PDF, chacun dans ses propres transactions.
+
+    Avec `workers > 1`, les extractions (le plus long) tournent dans des processus
+    séparés ; l'enregistrement en base reste séquentiel et suit l'ordre de
+    `ordered_for_import`, si bien que le résultat est le même qu'en série.
+    """
     active_plugins = list(plugins) if plugins is not None else discover_plugins()
     with engine.begin() as conn:
         sync_reference_data(conn)
-    results = []
-    for path in ordered_for_import(paths, active_plugins):
-        result = ingest_file(engine, path, plugins=active_plugins, facts=facts, storage_dir=storage_dir)
+    ordered = ordered_for_import(paths, active_plugins)
+    results: list[IngestResult] = []
+
+    def emit(result: IngestResult) -> None:
         results.append(result)
         if on_result is not None:
             on_result(result)
+
+    if workers <= 1:
+        for path in ordered:
+            emit(ingest_file(engine, path, plugins=active_plugins, facts=facts, storage_dir=storage_dir))
+        return results
+
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        queue: list[tuple[Path, str, int | None, IngestResult | Future[Extracted]]] = []
+        for path in ordered:
+            digest = sha256_file(path)
+            document_id, done = _register(engine, path, digest)
+            if done is not None or document_id is None:
+                queue.append(
+                    (
+                        path,
+                        digest,
+                        None,
+                        done or IngestResult(path, Outcome.ERROR, message="enregistrement impossible"),
+                    )
+                )
+            else:
+                queue.append((path, digest, document_id, pool.submit(extract_timed, path, active_plugins)))
+        for path, digest, document_id, item in queue:
+            if isinstance(item, IngestResult) or document_id is None:
+                emit(item if isinstance(item, IngestResult) else IngestResult(path, Outcome.ERROR))
+                continue
+            emit(
+                _complete(
+                    engine,
+                    path,
+                    digest,
+                    document_id,
+                    run=item.result,
+                    plugins=active_plugins,
+                    facts=facts,
+                    storage_dir=storage_dir,
+                )
+            )
     return results

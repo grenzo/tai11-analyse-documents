@@ -8,7 +8,7 @@ import pytest
 from ingestion import plugins as plugins_module
 from ingestion.model import Cell, DocumentMeta
 from ingestion.plugins import FirstPage, UnknownDocumentError, discover_plugins, select_plugin
-from ingestion.plugins.cti import CTIPlugin
+from ingestion.plugins.cti import CTIPlugin, _is_title_anchor
 from ingestion.plugins.defi import DEFIPlugin
 from ingestion.schools import identify_school, load_schools
 
@@ -122,3 +122,20 @@ def test_schools_reference() -> None:
     # « Grenoble » est l'académie d'Annecy-Chambéry : seul le nom d'établissement compte.
     assert identify_school("ECOLE POLYTECHNIQUE UNIVERSITAIRE DE SAVOIE") == "ANNECY-CHAMBERY"
     assert identify_school("École inconnue") is None
+
+
+def _word(text: str, x0: float, top: float) -> dict[str, object]:
+    return {"text": text, "x0": x0, "top": top}
+
+
+def test_title_anchor_split_over_two_lines_is_recognised() -> None:
+    """À partir de D10, le PDF coupe le code en « II.1-D10- » puis « 1 » à la ligne."""
+    anchor = _word("II.1-D10-", 15, 427)
+    words = [anchor, _word("1", 15, 437), _word("Intitulé", 60, 433)]
+    match = _is_title_anchor(anchor, words)
+    assert match is not None
+    assert match.group(1) == "10"
+    assert _is_title_anchor(_word("II.1-D6-1", 15, 300), []) is not None
+    # « II.1-D10- » suivi d'un autre numéro (rubrique 2, 3…) n'est pas l'intitulé.
+    other = _word("II.1-D10-", 15, 467)
+    assert _is_title_anchor(other, [other, _word("2", 15, 477)]) is None

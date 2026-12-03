@@ -71,7 +71,10 @@ UNIT_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
 
 def unit_of(label: str) -> str:
     folded = fold(label)
-    return next((unit for words, unit in UNIT_RULES if any(w in folded for w in words)), "")
+    for words, unit in UNIT_RULES:
+        if any(re.search(r"\b" + re.escape(w), folded) for w in words):
+            return unit
+    return ""
 
 
 def section_of(code: str) -> str:
