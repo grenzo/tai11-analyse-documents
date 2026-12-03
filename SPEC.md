@@ -1,6 +1,6 @@
 # SPEC — TAI 11 « Analyse de documents complexes assistée par IA »
 
-> Statut : **proposition v0.1 (26/11/2026), en attente de validation**. Ce document est la définition de « fini » : toute fonctionnalité absente d'ici est ajoutée ici (avec accord si elle change le périmètre) ou n'est pas faite.
+> Statut : **v1.0 validée le 03/12/2026** (proposition v0.1 du 26/11/2026, fusion de la PR #1). Ce document est la définition de « fini » : toute fonctionnalité absente d'ici est ajoutée ici (avec accord si elle change le périmètre) ou n'est pas faite.
 > Entrées : [énoncé officiel](docs/prompt-maitre.md), [audit](docs/audit.md), [ADR 0001](docs/adr/0001-refonte-ou-reprise.md), [ADR 0002](docs/adr/0002-fournisseurs-llm-gratuits.md), [modèle de menace](docs/threat-model.md).
 
 ## 1. Objet

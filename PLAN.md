@@ -1,13 +1,13 @@
 # PLAN — TAI 11 (26/11/2026 → 29/01/2027)
 
-> Version 0.1 du 26/11/2026, mise à jour à chaque fin de phase. Les réunions et rendus intermédiaires fixés par les encadrants (S. Ayache, J.-M. Latarjet) seront ajoutés ici dès qu'ils seront connus : **aucun n'est fixé à ce jour, et aucune technologie n'est imposée** (confirmé le 26/11/2026).
+> Version 0.2 du 03/12/2026 (v0.1 du 26/11/2026), mise à jour à chaque fin de phase. Les réunions et rendus intermédiaires fixés par les encadrants (S. Ayache, J.-M. Latarjet) seront ajoutés ici dès qu'ils seront connus : **aucun n'est fixé à ce jour, et aucune technologie n'est imposée** (confirmé le 26/11/2026).
 
 ## 1. Jalons
 
 | Jalon | Date | Contenu | Critère de passage |
 |---|---|---|---|
 | **J0** | jeu. 26/11 | Phases 0–1 : audit, ADR 0001–0002, SPEC, PLAN, modèle de menace, protocole (PR `docs/cadrage`) | PR ouverte |
-| **J1** | lun. 30/11 | Validation de SPEC.md et de l'ADR 0001 ; réponses aux questions de cadrage | PR fusionnée ; prototype déplacé dans `legacy/` |
+| **J1** | lun. 30/11 (atteint le 03/12) | Validation de SPEC.md et de l'ADR 0001 ; réponses aux questions de cadrage | PR fusionnée ; prototype déplacé dans `legacy/` |
 | **J2** | ven. 04/12 | Phase 2 : fondations (dev container, Makefile, CI, pre-commit, `CLAUDE.md`, `.claude/`), contrat OpenAPI v1 et moteur simulé | CI verte sur `main` ; `make check` passe depuis l'hôte |
 | **J3** | mer. 09/12 | MCD/MLD validés (Mermaid) ; schéma `analytics` v1 figé (interface entre binômes) | Validation écrite dans la PR du MCD |
 | **J4** | ven. 18/12 | Démo interne de bout en bout : 43 documents ingérés, moteur S2 réel, page Question et réponse branchée | Parcours « poser une question » vert en local |
@@ -104,8 +104,8 @@ Le suivi au jour le jour se fait sur GitHub :
 
 | Phase | Statut | Date | Compte rendu |
 |---|---|---|---|
-| 0 — Audit | ✅ fait (mesure « avant » en attente de la clé Groq) | 26/11 | [docs/audit.md](docs/audit.md) |
-| 1 — Spécification et plan | ✅ proposé, en attente de validation | 26/11 | PR `docs/cadrage` |
+| 0 — Audit | ✅ fait (mesure « avant » lancée le 03/12, ≈ 3 jours de quota) | 26/11 | [docs/audit.md](docs/audit.md) |
+| 1 — Spécification et plan | ✅ validé (SPEC v1.0, ADR 0001 et 0002 acceptés) | 03/12 | PR #1 |
 | 2 — Fondations | à faire | — | — |
 | 3 — Modélisation et ingestion | à faire | — | — |
 | 4 — Moteur Text-to-SQL | à faire | — | — |
