@@ -58,9 +58,7 @@ def scan_pdf(path: Path) -> list[dict[str, object]]:
     major = ""
     with pdfplumber.open(path) as pdf:
         for page_no, page in enumerate(pdf.pages, start=1):
-            lines = sorted(
-                page.extract_text_lines(strip=True), key=lambda line: (line["top"], line["x0"])
-            )
+            lines = sorted(page.extract_text_lines(strip=True), key=lambda line: (line["top"], line["x0"]))
             anchors: list[tuple[str, float, str]] = []
             skip: set[int] = set()
             for i, line in enumerate(lines):
@@ -95,9 +93,7 @@ def scan_pdf(path: Path) -> list[dict[str, object]]:
                     and not re.fullmatch(r"[\d\s.,%/€-]+", line["text"].strip())
                 ]
                 label = re.sub(r"\s+", " ", " ".join(parts))[:220]
-                rows.append(
-                    {"page": page_no, "code": code, "major_section": major_code, "label": label}
-                )
+                rows.append({"page": page_no, "code": code, "major_section": major_code, "label": label})
     return rows
 
 
@@ -145,8 +141,16 @@ def main(argv: list[str]) -> int:
         writer = csv.DictWriter(
             handle,
             fieldnames=[
-                "file", "school", "source", "campaign", "filename_year", "page",
-                "code", "code_normalized", "major_section", "label",
+                "file",
+                "school",
+                "source",
+                "campaign",
+                "filename_year",
+                "page",
+                "code",
+                "code_normalized",
+                "major_section",
+                "label",
             ],
         )
         writer.writeheader()
@@ -187,7 +191,14 @@ def main(argv: list[str]) -> int:
                 lb = max(set(labels[(source, code, b)]), key=labels[(source, code, b)].count)
                 ratio = SequenceMatcher(None, fold(la)[:120], fold(lb)[:120]).ratio()
                 if ratio < 0.6:
-                    relabelled.append({"code": code, f"label_{a}": la[:120], f"label_{b}": lb[:120], "similarity": round(ratio, 2)})
+                    relabelled.append(
+                        {
+                            "code": code,
+                            f"label_{a}": la[:120],
+                            f"label_{b}": lb[:120],
+                            "similarity": round(ratio, 2),
+                        }
+                    )
             norm_a = {normalize_code(c) for c in set_a}
             norm_b = {normalize_code(c) for c in set_b}
             pairs[f"{a}-{b}"] = {
@@ -214,12 +225,23 @@ def main(argv: list[str]) -> int:
     matches = []
     for dcode, dlabel in sorted(defi_rep.items()):
         best = max(
-            ((ccode, SequenceMatcher(None, fold(dlabel)[:100], fold(clabel)[:100]).ratio()) for ccode, clabel in cti_rep.items()),
+            (
+                (ccode, SequenceMatcher(None, fold(dlabel)[:100], fold(clabel)[:100]).ratio())
+                for ccode, clabel in cti_rep.items()
+            ),
             key=lambda item: item[1],
             default=("", 0.0),
         )
         if best[1] >= 0.75:
-            matches.append({"defi_code": dcode, "cti_code": best[0], "similarity": round(best[1], 2), "defi_label": dlabel[:100], "cti_label": cti_rep[best[0]][:100]})
+            matches.append(
+                {
+                    "defi_code": dcode,
+                    "cti_code": best[0],
+                    "similarity": round(best[1], 2),
+                    "defi_label": dlabel[:100],
+                    "cti_label": cti_rep[best[0]][:100],
+                }
+            )
     summary["cti_defi_overlap"] = {
         "cti_codes_total": len(cti_rep),
         "defi_codes_total": len(defi_rep),
@@ -230,7 +252,11 @@ def main(argv: list[str]) -> int:
     (OUT_DIR / "indicator_inventory.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print(json.dumps({k: v for k, v in summary.items() if k != "stability"}, ensure_ascii=False, indent=1)[:3000])
+    print(
+        json.dumps({k: v for k, v in summary.items() if k != "stability"}, ensure_ascii=False, indent=1)[
+            :3000
+        ]
+    )
     return 0
 
 
