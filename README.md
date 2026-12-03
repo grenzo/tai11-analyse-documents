@@ -115,6 +115,7 @@ flowchart LR
 │   ├── audit/              données et scripts reproductibles de l'audit
 │   ├── benchmark/          protocole du banc d'évaluation
 │   ├── audit.md            état des lieux du prototype
+│   ├── data-model.md       modèle de données (MCD, MLD, vues, rôles)
 │   └── threat-model.md     menaces, parades et vérifications
 ├── scripts/                dev.ps1 / dev.sh (relais vers le conteneur), check-fast.sh (vérification rapide)
 ├── .devcontainer/          image de développement (Python, uv, Node, client PostgreSQL)
@@ -207,6 +208,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | [SPEC.md](SPEC.md) | Personas, cas d'usage, exigences numérotées et critères d'acceptation, contrats d'interface |
 | [PLAN.md](PLAN.md) | Jalons datés, lots des deux binômes, risques et plans B |
 | [docs/audit.md](docs/audit.md) | Audit chiffré du prototype : extraction, moteur, sécurité, dette technique |
+| [docs/data-model.md](docs/data-model.md) | Modèle de données : MCD, MLD par schéma, vues `analytics`, rôles, cycle de vie d'un document |
 | [docs/adr/](docs/adr/README.md) | Décisions d'architecture |
 | [docs/threat-model.md](docs/threat-model.md) | Menaces (injection de prompt, SQL destructeur, exfiltration…), parades, vérifications |
 | [docs/benchmark/protocol.md](docs/benchmark/protocol.md) | Protocole du banc d'évaluation (pré-enregistré avant les mesures) |

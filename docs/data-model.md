@@ -1,0 +1,235 @@
+# Modèle de données
+
+> Phase 3 (lot A2, #12). Décision et options écartées : [ADR 0004](adr/0004-modele-de-donnees.md). Exigences couvertes : F2–F9, F35, F42 ; interface entre binômes : [SPEC §8.2](../SPEC.md#82-schéma-analytics-première-ébauche-figée-à-la-fin-du-mcd-en-phase-3).
+
+## 1. Principes
+
+1. **Pensé pour les questions, pas pour la mise en page.** Une valeur est un *fait* : quelle école, quelle campagne, quel indicateur, pour quelle formation, quelle voie, quel sexe. Le prototype créait une table par section de PDF (681 tables) ; ici, une seule table de faits et des dimensions partagées.
+2. **Provenance totale.** Chaque fait référence la cellule extraite, son document et sa page (F6) ; l'interface peut ouvrir le PDF à la bonne page.
+3. **La campagne est celle écrite dans le PDF**, jamais celle du nom de fichier ; un écart est signalé (F3).
+4. **Un seul document actif par (école, source, campagne)** : un second document pour le même triplet attend une décision et n'alimente pas les faits (F4). Fin du double comptage de Dijon 2026.
+5. **Trois couches** : `raw` garde ce que l'extracteur a lu, tel quel ; `core` le structure ; `analytics` le présente. Le LLM ne voit **que** `analytics` (modèle de menace T5).
+6. **Le catalogue d'indicateurs est la clé des comparaisons** : un code stable sans indice de diplôme (`II.1-D6-7-1` → `II.1-D*-7-1`), des correspondances explicites quand un code DEFI change de sens d'une campagne à l'autre, et un marquage des rubriques personnelles (F9).
+
+## 2. Modèle conceptuel (MCD)
+
+```mermaid
+erDiagram
+  DOCUMENT ||--o{ CELLULE : "contient"
+  DOCUMENT ||--o{ ANOMALIE : "signale"
+  DOCUMENT }o--|| ECOLE : "décrit"
+  DOCUMENT }o--|| CAMPAGNE : "porte sur"
+  DOCUMENT }o--|| SOURCE : "est de type"
+  CELLULE ||--o| FAIT : "devient"
+  FAIT }o--|| INDICATEUR : "mesure"
+  FAIT }o--o| FORMATION : "concerne"
+  FAIT }o--o| VOIE : "concerne"
+  FORMATION }o--|| ECOLE : "est délivrée par"
+  INDICATEUR }o--|| SOURCE : "appartient à"
+  INDICATEUR ||--o{ CORRESPONDANCE : "est désigné par"
+  CORRESPONDANCE }o--|| CAMPAGNE : "vaut pour"
+```
+
+| Entité | Sens | Identifiant naturel |
+|---|---|---|
+| Document | Un fichier PDF importé | empreinte sha256 |
+| Cellule | Une valeur lue par l'extracteur, avec ses libellés de ligne et de colonne | document + rang |
+| Anomalie | Correction ou doute signalé par l'extracteur | — |
+| École | Établissement (réseau Polytech ou non) | code (`MARSEILLE`) |
+| Campagne | Année de collecte inscrite sur la fiche | année |
+| Source | CTI ou DEFI | code |
+| Indicateur | Rubrique codée et stable du formulaire | source + code normalisé |
+| Correspondance | Code brut d'une campagne → indicateur (renumérotations DEFI) | source + campagne + code brut |
+| Formation | Diplôme ou spécialité d'une école, reconnu d'une campagne à l'autre par son intitulé | école + intitulé normalisé |
+| Voie | FISE, FISA, FISEA, FC | code |
+| Fait | Valeur d'un indicateur pour une école, une campagne et des dimensions | cellule d'origine |
+
+## 3. Modèle logique (MLD) — PostgreSQL 16
+
+### 3.1 Schéma `raw` : ce que l'extracteur a lu
+
+```mermaid
+erDiagram
+  raw_documents {
+    int id PK
+    char64 sha256 UK
+    text nom_fichier
+    text source "cti | defi"
+    text ecole_code
+    int campagne "lue dans le PDF"
+    int campagne_nom_fichier
+    int nb_pages
+    text statut "en_attente | en_cours | extrait | erreur | doublon | a_decider"
+    text statut_detail
+    bool actif "un seul actif par (ecole, source, campagne)"
+    text version_extracteur
+    timestamptz importe_le
+    float duree_extraction_s
+  }
+  raw_cellules {
+    bigint id PK
+    int document_id FK
+    int rang
+    int page
+    text code_brut
+    text section_majeure
+    text titre_section
+    text ligne_groupe
+    text ligne
+    text colonne_chemin
+    text valeur_texte
+    numeric valeur_num
+    text type_valeur
+    text methode
+    real confiance
+  }
+  raw_anomalies {
+    bigint id PK
+    int document_id FK
+    int page
+    text code
+    text gravite
+    text message
+  }
+  raw_documents ||--o{ raw_cellules : ""
+  raw_documents ||--o{ raw_anomalies : ""
+```
+
+- `UNIQUE (sha256)` : réimporter le même fichier ne crée rien (F2).
+- `UNIQUE (ecole_code, source, campagne) WHERE actif` : au plus un document actif par triplet (F4) ; un second document reçoit le statut `a_decider` et reste inactif.
+- `raw_cellules` reproduit les `Record` du prototype : c'est la base du test oracle (F10) et de la traçabilité.
+
+### 3.2 Schéma `core` : le modèle en étoile
+
+```mermaid
+erDiagram
+  dim_ecole {
+    int id PK
+    text code UK
+    text nom
+    text nom_officiel
+    text ville
+    bool reseau_polytech
+  }
+  dim_campagne {
+    int annee PK
+    text annee_universitaire_mesure
+  }
+  dim_source {
+    text code PK
+    text libelle
+  }
+  dim_indicateur {
+    int id PK
+    text source FK
+    text code UK "code normalisé, sans indice de diplôme"
+    text libelle
+    text section
+    text theme
+    text unite
+    text type_valeur "numerique | texte | booleen | date"
+    text definition
+    bool par_formation
+    bool personnel "jamais envoyé à une API externe (F9)"
+  }
+  correspondance_code {
+    text source PK
+    int campagne PK
+    text code_brut_normalise PK
+    int indicateur_id FK
+  }
+  dim_formation {
+    int id PK
+    int ecole_id FK
+    text intitule
+    text intitule_normalise
+  }
+  formation_indice {
+    int document_id PK
+    text indice PK "D1, D2…"
+    int formation_id FK
+  }
+  dim_voie {
+    text code PK "FISE | FISA | FISEA | FC"
+    text libelle
+  }
+  fait_valeur {
+    bigint id PK
+    bigint cellule_id FK "UK"
+    int document_id FK
+    int ecole_id FK
+    int campagne FK
+    text source FK
+    int indicateur_id FK
+    int formation_id FK "nullable"
+    text voie FK "nullable"
+    text sexe "H | F | T, nullable"
+    text ligne
+    text colonne
+    numeric valeur_num
+    text valeur_texte
+    int page
+  }
+  dim_ecole ||--o{ dim_formation : ""
+  dim_indicateur ||--o{ correspondance_code : ""
+  dim_formation ||--o{ formation_indice : ""
+  dim_ecole ||--o{ fait_valeur : ""
+  dim_campagne ||--o{ fait_valeur : ""
+  dim_source ||--o{ fait_valeur : ""
+  dim_indicateur ||--o{ fait_valeur : ""
+  dim_formation ||--o{ fait_valeur : ""
+  dim_voie ||--o{ fait_valeur : ""
+```
+
+- **Indicateur** : `code` est le code normalisé (indice de diplôme remplacé par `D*`). Une rubrique éclatée en plusieurs cellules (tableau) garde un seul indicateur ; les axes du tableau vont dans les dimensions (`voie`, `sexe`, `formation`) et, à défaut, dans `ligne` et `colonne` (libellés normalisés).
+- **Correspondance** : pour CTI, l'identité (code normalisé = indicateur) ; pour DEFI, une table relue à la main couvre la renumérotation de la section II entre 2024 et 2025 (audit §4.2). Un code brut sans correspondance est chargé dans `raw` et signalé, jamais rattaché au hasard.
+- **Formation** : l'indice `D6` n'a de sens que dans une fiche. `formation_indice` le relie, document par document, à une formation identifiée par son intitulé (« spécialité informatique ») : les comparaisons entre campagnes suivent le diplôme, pas son numéro.
+- **Dimensions tirées des libellés** : règles déterministes et testées (`FISE`, « sous statut d'étudiant » → `FISE` ; « sous statut d'apprenti » → `FISA` ; `H`, « Hommes » → `H`…). Ce qui ne correspond à aucune règle reste dans `ligne` ou `colonne`, sans perte.
+- **Faits** : seules les cellules non vides des documents **actifs** sont chargées. `UNIQUE (cellule_id)` rend le chargement rejouable.
+
+### 3.3 Schéma `analytics` : la seule surface vue par le LLM
+
+Vues lisibles, une par thème, avec un `COMMENT ON` sur chaque vue et chaque colonne (sens, unité, exemples). Toutes exposent `ecole`, `campagne`, `source`, `reseau_polytech`, `est_derniere_campagne`, `document_id` et `page`.
+
+| Vue | Grain | Rubriques d'origine (exemples) |
+|---|---|---|
+| `ecoles` | école | `dim_ecole` |
+| `documents` | document actif | `raw.documents` |
+| `catalogue_indicateurs` | indicateur | `dim_indicateur` (hors rubriques personnelles) |
+| `effectifs` | école × campagne × source × sexe | CTI `I.16.a` ; DEFI `I.1`, `I.1.bis`, `I.5` |
+| `personnels` | école × campagne | CTI `I.17.a`, `I.18.a`, `I.18.b`, `I.19` |
+| `formations` | école × campagne × formation × voie | CTI `II.1-D*` (accréditation, dernière rentrée, site) |
+| `reussite` | école × campagne × année d'études | CTI `IV.6.*`, `IV.7` |
+| `insertion_salaires` | école × campagne × formation × voie × sexe × prime | CTI `VIII-D*` |
+| `international` | école × campagne × formation | CTI `III.4`, `VII-D*` ; DEFI section VI |
+| `ouverture_sociale` | école × campagne × sexe | CTI `V.*` |
+| `recherche_innovation` | école × campagne | CTI `III.*`, `VI.*` ; DEFI `II.*`, `IV.2`, `IV.3` |
+| `indicateurs` | fait élémentaire | vue générique sur `fait_valeur` pour les rubriques rares, avec libellés |
+
+Les vues thématiques exactes (colonnes, sélecteurs de cellules) sont fixées dans la migration qui les crée, et vérifiées par un test : les questions de référence de l'audit (B01–B18) doivent trouver leur réponse attendue avec une requête simple sur ces vues.
+
+### 3.4 Schéma `app` (phase 6, lot B1)
+
+`utilisateurs`, `roles`, `tableaux_de_bord`, `widgets` (requête SQL validée stockée, pas le résultat : F35), `partages`, `journal_questions` (utilisateur pseudonymisé, stratégie, modèle, SQL, durée, coût, statut : F42), `retours`, `exemples_few_shot` (avec un vecteur `pgvector` de la question).
+
+## 4. Rôles PostgreSQL
+
+| Rôle | Droits | Usage |
+|---|---|---|
+| `tai11_owner` | propriétaire des schémas | migrations Alembic |
+| `tai11_app` | lecture `raw`, `core`, `analytics` ; lecture-écriture `app` ; écriture `raw` et `core` pour l'ingestion | API et ingestion |
+| `nl2sql_reader` | `USAGE` + `SELECT` sur `analytics` seulement ; `default_transaction_read_only = on` ; `statement_timeout = 5s` ; `search_path = analytics` | exécution des requêtes générées (F17, phase 4) |
+
+## 5. Cycle de vie d'un document
+
+```mermaid
+stateDiagram-v2
+  [*] --> en_attente : import (sha256 nouveau)
+  [*] --> doublon : sha256 déjà connu
+  en_attente --> en_cours : extraction
+  en_cours --> erreur : exception (détail conservé, reprise possible)
+  en_cours --> extrait : cellules chargées, document actif
+  en_cours --> a_decider : (école, source, campagne) déjà couvert par un document actif
+  a_decider --> extrait : un éditeur l'active (l'autre devient inactif)
+  erreur --> en_attente : nouvelle tentative
+```
