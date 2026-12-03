@@ -7,5 +7,6 @@ Chaque choix structurant fait l'objet d'un ADR court : contexte, options, décis
 | [0001](0001-refonte-ou-reprise.md) | Refonte ciblée plutôt que reprise du prototype | accepté | 03/12/2026 |
 | [0002](0002-fournisseurs-llm-gratuits.md) | Fournisseurs LLM gratuits et règles d'envoi des données | accepté | 03/12/2026 |
 | [0003](0003-organisation-du-depot-et-outillage.md) | Organisation du dépôt et outillage de développement | accepté | 03/12/2026 |
+| [0004](0004-modele-de-donnees.md) | Modèle de données : faits d'indicateurs et vues thématiques | accepté | 03/12/2026 |
 
 Modèle de nommage : `NNNN-titre-en-kebab-case.md`. Une décision remplacée n'est pas supprimée : son statut devient « remplacé par NNNN ».
