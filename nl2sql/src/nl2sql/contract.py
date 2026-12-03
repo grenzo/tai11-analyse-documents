@@ -29,7 +29,9 @@ Scalar = str | int | float | bool | None
 
 
 class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    # En sortie, les champs à valeur par défaut sont toujours présents : le schéma
+    # OpenAPI les déclare requis, et les types TypeScript générés n'ont pas de undefined.
+    model_config = ConfigDict(extra="forbid", frozen=True, json_schema_serialization_defaults_required=True)
 
 
 class ResponseStatus(StrEnum):

@@ -70,7 +70,10 @@
           }
         },
         "required": [
-          "type"
+          "type",
+          "x",
+          "y",
+          "series"
         ],
         "title": "ChartSuggestion",
         "type": "object"
@@ -134,7 +137,8 @@
         },
         "required": [
           "name",
-          "type"
+          "type",
+          "unit"
         ],
         "title": "Column",
         "type": "object"
@@ -298,6 +302,7 @@
         },
         "required": [
           "request_id",
+          "contract_version",
           "strategy",
           "strategy_hash",
           "model",
@@ -336,6 +341,7 @@
           }
         },
         "required": [
+          "type",
           "title",
           "status",
           "detail",
@@ -480,6 +486,15 @@
           "status",
           "question",
           "interpretation",
+          "sql",
+          "assumptions",
+          "confidence",
+          "result",
+          "chart_suggestion",
+          "sources",
+          "warnings",
+          "clarification",
+          "abstention",
           "meta"
         ],
         "title": "QuestionResponse",
