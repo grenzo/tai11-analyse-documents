@@ -1,0 +1,18 @@
+{
+  "status": "clarification",
+  "question": "Quelle est la meilleure école Polytech ?",
+  "interpretation": "Classement des écoles Polytech, selon un critère à préciser.",
+  "sql": null,
+  "assumptions": [],
+  "confidence": null,
+  "result": null,
+  "chart_suggestion": null,
+  "sources": [],
+  "warnings": [],
+  "clarification": {
+    "question": "« Meilleure » selon quel critère ?",
+    "options": ["Insertion professionnelle (taux d'emploi à 6 mois)", "Salaire brut médian des diplômés", "Taux de réussite en fin de cursus", "Nombre d'enseignants-chercheurs par étudiant"]
+  },
+  "abstention": null,
+  "meta": {"request_id": "00000000-0000-0000-0000-000000000004", "contract_version": "1.0.0", "strategy": "s6", "strategy_hash": "fake", "model": "fake", "latency_ms": 890, "tokens_in": 640, "tokens_out": 74, "cost_usd": 0.0}
+}

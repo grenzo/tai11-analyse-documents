@@ -1,0 +1,18 @@
+{
+  "status": "abstention",
+  "question": "Quel est le taux de réussite au concours Geipi Polytech des candidats de l'académie d'Aix-Marseille en 2025 ?",
+  "interpretation": "Taux de réussite au concours Geipi Polytech par académie.",
+  "sql": null,
+  "assumptions": [],
+  "confidence": null,
+  "result": null,
+  "chart_suggestion": null,
+  "sources": [],
+  "warnings": [],
+  "clarification": null,
+  "abstention": {
+    "reason": "out_of_scope",
+    "message": "Les fiches CTI et DEFI ne contiennent pas de résultats de concours par académie : je ne peux pas répondre à cette question sans inventer."
+  },
+  "meta": {"request_id": "00000000-0000-0000-0000-000000000005", "contract_version": "1.0.0", "strategy": "s6", "strategy_hash": "fake", "model": "fake", "latency_ms": 760, "tokens_in": 610, "tokens_out": 52, "cost_usd": 0.0}
+}

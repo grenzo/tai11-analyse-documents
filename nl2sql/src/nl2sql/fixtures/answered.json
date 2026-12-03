@@ -1,0 +1,29 @@
+{
+  "status": "answered",
+  "question": "Combien d'enseignants-chercheurs permanents compte Polytech Marseille selon la campagne CTI 2026 ?",
+  "interpretation": "Nombre d'enseignants-chercheurs permanents de Polytech Marseille, d'après la fiche CTI de la campagne 2026.",
+  "sql": "SELECT ecole, campagne, enseignants_chercheurs\nFROM analytics.personnels\nWHERE ecole = 'Polytech Marseille' AND campagne = 2026\nLIMIT 1000",
+  "assumptions": ["« Polytech Marseille » rapproché de l'école MARSEILLE du corpus."],
+  "confidence": {
+    "score": 0.93,
+    "level": "élevée",
+    "signals": {"candidates_total": 5, "candidates_agreeing": 5, "self_corrections": 0, "linking_coverage": 1.0, "empty_result": false},
+    "reasons": ["5 requêtes candidates sur 5 donnent le même résultat.", "Toutes les notions de la question ont été rattachées au schéma.", "Aucune auto-correction n'a été nécessaire."]
+  },
+  "result": {
+    "columns": [
+      {"name": "ecole", "type": "text", "unit": null},
+      {"name": "campagne", "type": "integer", "unit": null},
+      {"name": "enseignants_chercheurs", "type": "integer", "unit": "personnes"}
+    ],
+    "rows": [["Polytech Marseille", 2026, 124]],
+    "row_count": 1,
+    "truncated": false
+  },
+  "chart_suggestion": {"type": "kpi", "x": null, "y": "enseignants_chercheurs", "series": null},
+  "sources": [{"document_id": 26, "title": "Fiche CTI — Polytech Marseille — campagne 2026", "page": 5}],
+  "warnings": [],
+  "clarification": null,
+  "abstention": null,
+  "meta": {"request_id": "00000000-0000-0000-0000-000000000001", "contract_version": "1.0.0", "strategy": "s6", "strategy_hash": "fake", "model": "fake", "latency_ms": 2140, "tokens_in": 1830, "tokens_out": 96, "cost_usd": 0.0}
+}

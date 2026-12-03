@@ -1,0 +1,29 @@
+{
+  "status": "empty",
+  "question": "Combien d'enseignants-chercheurs permanents à Polytech Nice en 2019 ?",
+  "interpretation": "Nombre d'enseignants-chercheurs permanents de Polytech Nice pour la campagne 2019.",
+  "sql": "SELECT ecole, campagne, enseignants_chercheurs\nFROM analytics.personnels\nWHERE ecole = 'Polytech Nice' AND campagne = 2019\nLIMIT 1000",
+  "assumptions": [],
+  "confidence": {
+    "score": 0.74,
+    "level": "moyenne",
+    "signals": {"candidates_total": 5, "candidates_agreeing": 5, "self_corrections": 0, "linking_coverage": 1.0, "empty_result": true},
+    "reasons": ["5 requêtes candidates sur 5 donnent le même résultat.", "Le résultat est vide : la donnée n'existe pas dans les fiches importées."]
+  },
+  "result": {
+    "columns": [
+      {"name": "ecole", "type": "text", "unit": null},
+      {"name": "campagne", "type": "integer", "unit": null},
+      {"name": "enseignants_chercheurs", "type": "integer", "unit": "personnes"}
+    ],
+    "rows": [],
+    "row_count": 0,
+    "truncated": false
+  },
+  "chart_suggestion": {"type": "table", "x": null, "y": null, "series": null},
+  "sources": [],
+  "warnings": [{"code": "empty_result", "message": "Aucune fiche de la campagne 2019 n'a été importée ; les campagnes disponibles sont 2024 à 2026."}],
+  "clarification": null,
+  "abstention": null,
+  "meta": {"request_id": "00000000-0000-0000-0000-000000000003", "contract_version": "1.0.0", "strategy": "s6", "strategy_hash": "fake", "model": "fake", "latency_ms": 1980, "tokens_in": 1790, "tokens_out": 88, "cost_usd": 0.0}
+}

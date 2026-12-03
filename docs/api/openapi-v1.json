@@ -1,0 +1,753 @@
+{
+  "components": {
+    "schemas": {
+      "Abstention": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AbstentionReason"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "Abstention",
+        "type": "object"
+      },
+      "AbstentionReason": {
+        "enum": [
+          "out_of_scope",
+          "no_data",
+          "unsafe_request",
+          "low_confidence"
+        ],
+        "title": "AbstentionReason",
+        "type": "string"
+      },
+      "ChartSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChartType"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ChartSuggestion",
+        "type": "object"
+      },
+      "ChartType": {
+        "enum": [
+          "bar",
+          "line",
+          "pie",
+          "kpi",
+          "table"
+        ],
+        "title": "ChartType",
+        "type": "string"
+      },
+      "Clarification": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "options"
+        ],
+        "title": "Clarification",
+        "type": "object"
+      },
+      "Column": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ColumnType"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "Column",
+        "type": "object"
+      },
+      "ColumnType": {
+        "enum": [
+          "integer",
+          "number",
+          "text",
+          "boolean",
+          "date"
+        ],
+        "title": "ColumnType",
+        "type": "string"
+      },
+      "Confidence": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/ConfidenceLevel"
+          },
+          "reasons": {
+            "description": "Raisons lisibles, affichées au survol du badge (F25).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "score": {
+            "description": "Score calibré sur le jeu de dev (F20).",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "signals": {
+            "$ref": "#/components/schemas/ConfidenceSignals"
+          }
+        },
+        "required": [
+          "score",
+          "level",
+          "signals",
+          "reasons"
+        ],
+        "title": "Confidence",
+        "type": "object"
+      },
+      "ConfidenceLevel": {
+        "enum": [
+          "élevée",
+          "moyenne",
+          "faible"
+        ],
+        "title": "ConfidenceLevel",
+        "type": "string"
+      },
+      "ConfidenceSignals": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates_agreeing": {
+            "description": "Candidates qui donnent le même résultat que la requête retenue.",
+            "minimum": 0.0,
+            "title": "Candidates Agreeing",
+            "type": "integer"
+          },
+          "candidates_total": {
+            "description": "Nombre de requêtes candidates générées.",
+            "minimum": 0.0,
+            "title": "Candidates Total",
+            "type": "integer"
+          },
+          "empty_result": {
+            "title": "Empty Result",
+            "type": "boolean"
+          },
+          "linking_coverage": {
+            "description": "Part des notions de la question rattachées au schéma.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Linking Coverage",
+            "type": "number"
+          },
+          "self_corrections": {
+            "description": "Tentatives d'auto-correction (au plus 2).",
+            "minimum": 0.0,
+            "title": "Self Corrections",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "candidates_total",
+          "candidates_agreeing",
+          "self_corrections",
+          "linking_coverage",
+          "empty_result"
+        ],
+        "title": "ConfidenceSignals",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Meta": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_version": {
+            "default": "1.0.0",
+            "title": "Contract Version",
+            "type": "string"
+          },
+          "cost_usd": {
+            "minimum": 0.0,
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "latency_ms": {
+            "minimum": 0.0,
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "model": {
+            "description": "Identifiant exact du modèle (F21).",
+            "title": "Model",
+            "type": "string"
+          },
+          "request_id": {
+            "description": "Identifiant de la question dans le journal (F42).",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "strategy_hash": {
+            "title": "Strategy Hash",
+            "type": "string"
+          },
+          "tokens_in": {
+            "minimum": 0.0,
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "minimum": 0.0,
+            "title": "Tokens Out",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "request_id",
+          "strategy",
+          "strategy_hash",
+          "model",
+          "latency_ms",
+          "tokens_in",
+          "tokens_out",
+          "cost_usd"
+        ],
+        "title": "Meta",
+        "type": "object"
+      },
+      "Problem": {
+        "additionalProperties": false,
+        "description": "Erreur au format RFC 9457 (application/problem+json).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "default": "about:blank",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "QuestionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "description": "Question en français, telle que saisie.",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "strategy": {
+            "anyOf": [
+              {
+                "pattern": "^s[0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stratégie forcée (s0 à s6) ; défaut : production.",
+            "title": "Strategy"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "QuestionRequest",
+        "type": "object"
+      },
+      "QuestionResponse": {
+        "additionalProperties": false,
+        "description": "Réponse complète à une question (F19, F23 à F30).",
+        "properties": {
+          "abstention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Abstention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "chart_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clarification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clarification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interpretation": {
+            "description": "« Ce que j'ai compris » (F23).",
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Result"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ResponseStatus"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ResponseWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "question",
+          "interpretation",
+          "meta"
+        ],
+        "title": "QuestionResponse",
+        "type": "object"
+      },
+      "ResponseStatus": {
+        "description": "Nature de la réponse, qui décide de l'affichage.",
+        "enum": [
+          "answered",
+          "empty",
+          "clarification",
+          "abstention"
+        ],
+        "title": "ResponseStatus",
+        "type": "string"
+      },
+      "ResponseWarning": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ResponseWarning",
+        "type": "object"
+      },
+      "Result": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "row_count": {
+            "description": "Lignes renvoyées (après plafond).",
+            "minimum": 0.0,
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "truncated": {
+            "description": "Vrai si le plafond de lignes a coupé le résultat.",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "row_count",
+          "truncated"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "description": "Page du PDF d'où vient la valeur (F28).",
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "summary": "Questions en français sur les fiches CTI et DEFI, réponses vérifiables.",
+    "title": "TAI 11 — Analyse de documents complexes assistée par IA",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "description": "Sonde de vie pour les healthchecks (F51).",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Api Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "supervision"
+        ]
+      }
+    },
+    "/api/v1/questions": {
+      "post": {
+        "description": "Pose une question en français et renvoie la réponse complète (F19, F23 à F30).",
+        "operationId": "ask_api_v1_questions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Quota du fournisseur ou limite de débit atteint"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Erreur interne du moteur"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Modèle de langage indisponible"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "questions"
+        ]
+      }
+    }
+  }
+}
