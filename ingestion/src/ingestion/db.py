@@ -284,21 +284,37 @@ def make_engine(url: str | None = None) -> Engine:
 
 
 READER_ROLE = "nl2sql_reader"
+APP_ROLE = "app_rw"
+INGEST_ROLE = "ingest_rw"
+# Rôle créé sans connexion par une migration -> variable qui porte son mot de passe.
+ROLE_PASSWORDS = {
+    READER_ROLE: "NL2SQL_READER_PASSWORD",
+    APP_ROLE: "APP_RW_PASSWORD",
+    INGEST_ROLE: "INGEST_RW_PASSWORD",
+}
 
 
-def configure_reader_role(conn: Connection, password: str) -> None:
-    """Donne au rôle `nl2sql_reader` (migration 0003) son mot de passe et le droit de connexion.
+def configure_role(conn: Connection, role: str, password: str) -> None:
+    """Donne à un rôle des migrations (0003 et 0005) son mot de passe et le droit de connexion.
 
-    Appelée à chaque migration depuis `NL2SQL_READER_PASSWORD` : le secret ne
+    Appelée à chaque migration depuis la variable de `ROLE_PASSWORDS` : le secret ne
     figure dans aucune migration. Seul un vérificateur SCRAM, calculé par libpq
     côté client, part au serveur : le mot de passe n'apparaît pas dans ses journaux.
     """
+    if role not in ROLE_PASSWORDS:
+        msg = f"rôle inconnu : {role}"
+        raise ValueError(msg)
     driver = conn.connection.driver_connection
     if not isinstance(driver, psycopg.Connection):
         msg = "pilote psycopg 3 attendu"
         raise TypeError(msg)
-    verifier = driver.pgconn.encrypt_password(password.encode(), READER_ROLE.encode(), b"scram-sha-256")
+    verifier = driver.pgconn.encrypt_password(password.encode(), role.encode(), b"scram-sha-256")
     statement = psql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
-        psql.Identifier(READER_ROLE), psql.Literal(verifier.decode())
+        psql.Identifier(role), psql.Literal(verifier.decode())
     )
     driver.execute(statement)
+
+
+def configure_reader_role(conn: Connection, password: str) -> None:
+    """Mot de passe du rôle `nl2sql_reader` (migration 0003), depuis `NL2SQL_READER_PASSWORD`."""
+    configure_role(conn, READER_ROLE, password)

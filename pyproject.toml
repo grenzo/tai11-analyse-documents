@@ -40,6 +40,8 @@ ignore = [
 # Tests du moteur : requêtes SQL (hostiles ou générées) gardées sur une ligne, mot de
 # passe de développement du rôle nl2sql_reader (aucun secret : voir compose.dev.yaml).
 "nl2sql/tests/**" = ["E501", "S105", "S608"]
+# Tests de l'API : comptes jetables et mots de passe de développement (aucun secret).
+"backend/tests/**" = ["S105", "S106"]
 # Tests du client LLM : réponses de fournisseurs et configurations TOML gardées sur une ligne.
 "llm/tests/**" = ["E501"]
 # Migrations : SQL et commentaires de colonnes (destinés au LLM) gardés sur une ligne.

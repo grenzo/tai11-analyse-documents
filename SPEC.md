@@ -1,6 +1,6 @@
 # SPEC — TAI 11 « Analyse de documents complexes assistée par IA »
 
-> Statut : **v1.0 validée le 03/12/2026** (proposition v0.1 du 26/11/2026, fusion de la PR #1) ; F16 et F17 précisés le 04/12/2026 sans changement de périmètre. Ce document est la définition de « fini » : toute fonctionnalité absente d'ici est ajoutée ici (avec accord si elle change le périmètre) ou n'est pas faite.
+> Statut : **v1.0 validée le 03/12/2026** (proposition v0.1 du 26/11/2026, fusion de la PR #1) ; F16 et F17 précisés le 04/12/2026 sans changement de périmètre ; erreurs de la route des questions avec comptes ajoutées au §8.1 le 04/12/2026 (ADR 0007). Ce document est la définition de « fini » : toute fonctionnalité absente d'ici est ajoutée ici (avec accord si elle change le périmètre) ou n'est pas faite.
 > Entrées : [énoncé officiel](docs/prompt-maitre.md), [audit](docs/audit.md), [ADR 0001](docs/adr/0001-refonte-ou-reprise.md), [ADR 0002](docs/adr/0002-fournisseurs-llm-gratuits.md), [modèle de menace](docs/threat-model.md).
 
 ## 1. Objet
@@ -213,6 +213,8 @@ Invariants vérifiés par le modèle (tests `nl2sql/tests/test_contract.py`) :
 - champs inconnus refusés (`extra = forbid`), question de 1 à 1 000 caractères, stratégie `s0` à `s9`.
 
 Les erreurs qui empêchent toute réponse sont renvoyées au format RFC 9457 (`application/problem+json` : `type`, `title`, `status`, `detail`, `code`) : `429 quota_exceeded`, `503 llm_unavailable`, `503 database_unavailable`, `500 engine_error`, et `400 strategy_unavailable` quand une stratégie non livrée (`s7` à `s9`) est demandée à un moteur qui accepte la stratégie de l'appelant (banc, diagnostic). Par défaut, le moteur réel ignore le champ `strategy` (modèle de menace, T7). *`database_unavailable` et `strategy_unavailable` ajoutés le 04/12/2026 (phase 4, ADR 0006), sans changement de forme du contrat ; l'avertissement `sources_truncated` aussi.*
+
+Avec des comptes ([ADR 0007](docs/adr/0007-comptes-sessions-journal.md)), la même route peut aussi répondre `401 authentication_required` (pas de session), `403 csrf_failed` (en-tête `X-CSRF-Token` absent ou faux) et `429 rate_limited` (30 questions par heure et par utilisateur, en-tête `Retry-After`). Les routes de comptes, de retours et d'administration sont décrites dans le [README du backend](backend/README.md) et dans l'instantané OpenAPI. *(Ajouté le 04/12/2026, ADR 0007, sans changement de forme de la réponse.)*
 
 Écarts volontaires par rapport au contrat du cadrage, décidés à la phase 2 :
 

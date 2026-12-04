@@ -11,12 +11,15 @@ from pathlib import Path
 from typing import Any
 
 from tai_api.app import create_app
+from tai_api.settings import EngineKind, Settings
 
 SNAPSHOT = Path(__file__).resolve().parents[3] / "docs" / "api" / "openapi-v1.json"
 
 
 def current_schema() -> dict[str, Any]:
-    schema: dict[str, Any] = create_app().openapi()
+    # Réglages explicites : l'instantané ne dépend ni de l'environnement ni de .env.
+    settings = Settings(_env_file=None, engine=EngineKind.FAKE, database_url=None, pseudonym_secret=None)
+    schema: dict[str, Any] = create_app(settings).openapi()
     return schema
 
 

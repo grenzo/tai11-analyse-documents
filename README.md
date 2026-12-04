@@ -55,10 +55,10 @@ Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-we
 | 0 — Audit | Prototype lancé, mesuré et cartographié ; ADR « refonte ou reprise » | ✅ (mesure « avant » en cours, [#2](https://github.com/grenzo/tai11-analyse-documents/issues/2)) |
 | 1 — Spécification | [SPEC](SPEC.md) (F1–F53, NF1–NF17), [PLAN](PLAN.md), modèle de menace, protocole du banc | ✅ validée le 03/12/2026 |
 | 2 — Fondations | Monorepo uv, conteneur de dev, CI, contrat de réponse v1, API et moteur simulés, squelette de l'interface | ✅ |
-| 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | en cours : modèle de données ✅, ingestion ✅, vues `analytics` ✅ ; qualité d'extraction à venir |
+| 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | en cours : modèle de données ✅, ingestion ✅, vues `analytics` ✅, schéma `app` et rôles de connexion ✅ ; qualité d'extraction à venir |
 | 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | en cours : validateur SQL, rôle `nl2sql_reader`, bac à sable et corpus adversarial de 77 requêtes ✅ ([#31](https://github.com/grenzo/tai11-analyse-documents/pull/31)) ; abstraction des fournisseurs LLM ✅ ([#34](https://github.com/grenzo/tai11-analyse-documents/pull/34)) ; pipeline S0–S6, provenance et confiance provisoire ✅ ([ADR 0006](docs/adr/0006-pipeline-provenance-vote-confiance.md)) ; calibration en phase 5 |
 | 5 — Banc | 150–200 questions doublement validées, matrice modèles × stratégies, rapport | à venir |
-| 6 — Interface | Pages Question, Tableaux de bord, Documents, Administration | à venir |
+| 6 — Interface | API complète, pages Question, Tableaux de bord, Documents, Administration | en cours : comptes et rôles, sessions, CSRF, journal pseudonymisé, limite de 30 questions par heure, routes d'administration ✅ ([ADR 0007](docs/adr/0007-comptes-sessions-journal.md)) ; documents, tableaux de bord et pages à venir |
 | 7 — Déploiement | Production, charge, recette avec des collègues | à venir |
 | 8 — Livrables | Rapport, vidéo, poster, archive | à venir |
 
@@ -88,6 +88,7 @@ flowchart LR
 
 - Le LLM ne voit que le schéma `analytics` : une douzaine de vues lisibles, commentées colonne par colonne, au lieu des 681 tables du prototype.
 - Toute requête générée passe par **deux barrières indépendantes** : un validateur syntaxique (`sqlglot`) puis un rôle PostgreSQL en lecture seule avec délai maximal ([modèle de menace](docs/threat-model.md)).
+- Chaque composant se connecte à PostgreSQL avec **son propre rôle** : `app_rw` (API, schéma `app`), `ingest_rw` (ingestion, `raw` et `core`), `nl2sql_reader` (moteur, vues `analytics`) ; les comptes de l'application (argon2id, rôles lecteur, éditeur, administrateur) et le journal pseudonymisé des questions vivent dans `app` ([ADR 0007](docs/adr/0007-comptes-sessions-journal.md)).
 - Le frontend et l'API se parlent selon un **contrat versionné** ([SPEC §8.1](SPEC.md#81-contrat-de-réponse-de-lapi-v100-figé-le-03122026), [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json)) ; un moteur simulé permet de développer l'interface avant que le vrai moteur soit prêt.
 
 ## 5. Organisation du dépôt
@@ -95,15 +96,16 @@ flowchart LR
 ```text
 .
 ├── backend/                API FastAPI (paquet tai11-api)
-│   ├── src/tai_api/        application, configuration, export OpenAPI
-│   └── tests/
+│   ├── src/tai_api/        application, routes (questions, comptes, administration), sécurité, journal,
+│   │                       schéma app, commande d'administration tai-api-admin, export OpenAPI
+│   └── tests/              dont la matrice de droits par rôle, contre PostgreSQL
 ├── nl2sql/                 moteur Text-to-SQL (paquet tai11-nl2sql, testable sans le web)
 │   ├── src/nl2sql/         contrat v1, pipeline S0–S6, validateur SQL, bac à sable, provenance, moteur simulé
 │   │   ├── strategies/     stratégies S0 à S6 (YAML versionnés, hachés dans chaque réponse)
 │   │   ├── examples/       exemples few-shot validés
 │   │   └── fixtures/       réponses enregistrées : succès, vide, clarification, abstention
 │   └── tests/              dont le corpus adversarial (77 requêtes hostiles)
-├── ingestion/              PDF → PostgreSQL : extracteurs en plugins, migrations, catalogue d'indicateurs
+├── ingestion/              PDF → PostgreSQL : extracteurs en plugins, migrations (dont schéma app et rôles), catalogue
 ├── llm/                    fournisseurs LLM (paquet tai11-llm) : configuration, cache, limiteur, coût, plafond
 ├── eval/                   (phase 5) banc d'évaluation
 ├── frontend/               interface React + TypeScript + Vite (squelette ; pages complètes en phase 6)
@@ -161,7 +163,7 @@ Avec VS Code, « Reopen in Container » ouvre directement le projet dans le cont
 - Interface : http://localhost:5173
 - Documentation interactive de l'API : http://localhost:8000/docs
 
-L'API seule se lance aussi sur l'hôte, sans Docker : `uv run uvicorn tai_api.app:create_app --factory --reload`. Par défaut, l'API répond avec le **moteur simulé** (le vrai moteur s'active avec `TAI_ENGINE=pipeline`, une base ingérée, `NL2SQL_DATABASE_URL` et une clé de fournisseur exportées dans le terminal : le moteur lit ces variables dans l'environnement du processus, pas dans `.env` : voir le [README du moteur](nl2sql/README.md#utilisation)) : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
+L'API seule se lance aussi sur l'hôte, sans Docker : `uv run uvicorn tai_api.app:create_app --factory --reload`. Par défaut, l'API répond avec le **moteur simulé** (le vrai moteur s'active avec `TAI_ENGINE=pipeline`, une base ingérée, `NL2SQL_DATABASE_URL`, une clé de fournisseur et des comptes, ou bien `TAI_ALLOW_ANONYMOUS_PIPELINE=true` sur un poste de développement, exportés dans le terminal : le moteur lit ces variables dans l'environnement du processus, pas dans `.env` : voir le [README du moteur](nl2sql/README.md#utilisation)) : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
 
 | La question contient… | Réponse simulée |
 |---|---|
@@ -176,6 +178,17 @@ L'API seule se lance aussi sur l'hôte, sans Docker : `uv run uvicorn tai_api.ap
 curl -s http://localhost:8000/api/v1/questions -H "Content-Type: application/json" \
   -d '{"question": "Quelle est la meilleure école Polytech ?"}'
 ```
+
+### Comptes, journal et administration
+
+Sans configuration, l'API tourne en **mode démonstration** : questions anonymes, ni comptes ni journal (`GET /api/health` renvoie `"accounts": "off"`). Avec `TAI_DATABASE_URL` (rôle `app_rw`) et `TAI_PSEUDONYM_SECRET`, elle exige une connexion, protège les requêtes qui écrivent par un jeton CSRF, limite chaque utilisateur à 30 questions par heure, inscrit chaque question au journal sous un pseudonyme et ouvre les routes d'administration (comptes, indicateurs, retours négatifs). Le vrai moteur (`TAI_ENGINE=pipeline`) n'est admis qu'avec des comptes.
+
+```bash
+uv run tai-ingest --migrer-seulement                       # schéma app et mots de passe des rôles (APP_RW_PASSWORD…)
+uv run tai-api-admin create-user --email admin@exemple.fr --role admin   # mot de passe demandé sans écho
+```
+
+Variables, routes, matrice de droits et codes d'erreur : [README du backend](backend/README.md).
 
 ## 7. Commandes
 
@@ -195,6 +208,8 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make ingest` | Importe les PDF de `documents_brut/` (migrations comprises ; idempotent) |
 | `make ingest-reload` | Recharge les faits après une modification du catalogue d'indicateurs |
 | `make oracle` | Compare l'extraction au prototype sur tout le corpus (`docs/ingestion/oracle.md`) |
+| `uv run tai-api-admin create-user --email … --role admin` | Crée un compte (rôles `lecteur`, `editeur`, `admin`) ; `set-password` change un mot de passe et ferme les sessions |
+| `uv run tai-api-admin purge` | Applique la conservation de 12 mois au journal et supprime les sessions expirées (à planifier chaque jour) |
 | `uv run nl2sql ask "…" --strategy s4` | Pose une question au vrai moteur depuis le terminal (`--json`, `--trace`, `--model`) ; voir aussi `nl2sql strategies` et `nl2sql schema` |
 | `make up` / `make down` | Démarre / arrête PostgreSQL |
 | `make openapi` | Régénère l'instantané du contrat après un changement voulu |
@@ -207,6 +222,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 - **pre-commit** (`uv run pre-commit install`) : mêmes règles au moment du commit, plus gitleaks et contrôle des gros fichiers.
 - **Secrets** : uniquement dans `.env` (jamais commité ; modèle documenté dans [`.env.example`](.env.example)).
 - **Défense en profondeur** du moteur, **budget de tokens**, **données personnelles** : voir le [modèle de menace](docs/threat-model.md) et l'[ADR 0002](docs/adr/0002-fournisseurs-llm-gratuits.md).
+- **Comptes** : mots de passe en argon2id, sessions en base révocables, cookies `HttpOnly` / `Secure` / `SameSite=Strict`, jeton CSRF, 10 échecs de connexion par adresse en 15 minutes, 30 questions par heure et par utilisateur, journal pseudonymisé par HMAC et conservé 12 mois ; matrice de droits testée route par route ([README du backend](backend/README.md), [ADR 0007](docs/adr/0007-comptes-sessions-journal.md)).
 - **Moteur** : toute requête générée passe par le validateur, puis s'exécute avec le rôle `nl2sql_reader` dans une transaction en lecture seule annulée. Un job CI dédié rejoue le corpus adversarial et exige zéro violation ([README du moteur](nl2sql/README.md)).
 - **Coûts** : plafond de dépense journalier à 0 $ par défaut, vérifié avant chaque appel ; quotas par modèle ; cache des réponses ; clés jamais écrites ni journalisées ([README de `llm/`](llm/README.md), [ADR 0005](docs/adr/0005-client-llm-maison.md)).
 
@@ -218,6 +234,8 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | [PLAN.md](PLAN.md) | Jalons datés, lots des deux binômes, risques et plans B |
 | [docs/audit.md](docs/audit.md) | Audit chiffré du prototype : extraction, moteur, sécurité, dette technique |
 | [docs/data-model.md](docs/data-model.md) | Modèle de données : MCD, MLD par schéma, vues `analytics`, rôles, cycle de vie d'un document |
+| [backend/README.md](backend/README.md) | API : modes démonstration et comptes, routes et matrice de droits, codes d'erreur, variables, `tai-api-admin` |
+| [ingestion/README.md](ingestion/README.md) | Ingestion : chaîne de traitement, plugins, migrations et rôles, oracle d'extraction |
 | [nl2sql/README.md](nl2sql/README.md) | Moteur : pipeline S0–S6, couches de sécurité (validateur, rôle, bac à sable), commande `nl2sql`, tests |
 | [llm/README.md](llm/README.md) | Fournisseurs LLM : configuration, cache, limites, coût et plafond, garanties testées |
 | [docs/adr/](docs/adr/README.md) | Décisions d'architecture |

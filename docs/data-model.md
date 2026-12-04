@@ -203,13 +203,51 @@ Principes de construction :
 
 Le test `ingestion/tests/test_analytics.py` importe les 27 fiches utiles et vérifie que les questions de référence de l'audit (B01–B19) trouvent leur réponse attendue par une requête simple sur ces vues.
 
-### 3.4 Schéma `app` (phase 6, lot B1)
+### 3.4 Schéma `app` (lot B1)
 
-`utilisateurs`, `roles`, `tableaux_de_bord`, `widgets` (requête SQL validée stockée, pas le résultat : F35), `partages`, `journal_questions` (utilisateur pseudonymisé, stratégie, modèle, SQL, durée, coût, statut : F42), `retours`, `exemples_few_shot` (avec un vecteur `pgvector` de la question).
+Le schéma appartient au backend : son modèle de référence est [`backend/src/tai_api/db.py`](../backend/src/tai_api/db.py), la migration `0005` le crée dans la chaîne Alembic commune, et un test d'intégration du backend vérifie qu'ils concordent ([ADR 0007](adr/0007-comptes-sessions-journal.md)).
+
+```mermaid
+erDiagram
+  roles ||--o{ utilisateurs : "role"
+  utilisateurs ||--o{ sessions : "ouvre"
+  journal_questions ||--o| retours : "reçoit"
+  roles { text code PK "admin, editeur, lecteur" }
+  utilisateurs { bigint id PK
+    text email UK "minuscules"
+    text mot_de_passe "empreinte argon2id"
+    bool actif }
+  sessions { text id PK "SHA-256 du jeton du cookie"
+    text csrf
+    timestamptz expire_le }
+  tentatives_connexion { text email
+    text ip
+    bool succes }
+  journal_questions { uuid request_id UK "meta.request_id"
+    text utilisateur "pseudonyme HMAC"
+    text statut "réponse, erreur ou en_cours"
+    text sql
+    int latence_ms
+    numeric cout_usd }
+  retours { uuid request_id FK
+    smallint note "-1 ou 1"
+    bool traite }
+```
+
+| Table | Contenu | Exigences |
+|---|---|---|
+| `roles` | liste fixe des rôles, en lecture seule pour l'API | F41 |
+| `utilisateurs` | adresse (unique, en minuscules), nom, rôle, empreinte argon2id, état | F41, NF8 |
+| `sessions` | SHA-256 du jeton du cookie (le jeton n'est jamais stocké), jeton CSRF, expiration ; 10 au plus par compte | T8 |
+| `tentatives_connexion` | adresse, IP, succès : limite de 10 échecs par 15 minutes ; purgées après un jour | NF8 |
+| `journal_questions` | une ligne par question : pseudonyme HMAC de l'utilisateur, question, statut ou code d'erreur, stratégie, empreinte, modèle, SQL, confiance, latence, tokens, coût ; sert aussi de compteur pour la limite de 30 questions par heure ; purgé après 12 mois | F42, F43, NF8, NF9 |
+| `retours` | un 👍/👎 par question, commentaire, traité ou non ; supprimé avec sa question | F42, F43 |
+
+À venir avec leurs routes : `tableaux_de_bord`, `widgets` (requête SQL validée stockée, pas le résultat : F35), `partages` (F37), `exemples_few_shot` (avec un vecteur `pgvector` de la question : F44). L'extension `vector` est déjà installée, dans le schéma `app`, que `nl2sql_reader` ne voit pas.
 
 ## 4. Rôles PostgreSQL
 
-Les rôles sont communs à tout le serveur (bases de développement et de test) : la migration `0003` crée `nl2sql_reader` s'il n'existe pas, et son retour arrière retire les droits sans supprimer le rôle. `tai11_owner` et `tai11_app` restent à créer (issue #12) ; en attendant, le compte de `DATABASE_URL` joue les deux rôles.
+Les rôles sont communs à tout le serveur (bases de développement et de test) : les migrations `0003` et `0005` créent les rôles de connexion s'ils n'existent pas, et leur retour arrière retire les droits sans supprimer les rôles. Le propriétaire des schémas est le compte de `DATABASE_URL`, qui lance les migrations ; les composants se connectent chacun avec leur rôle ([ADR 0007](adr/0007-comptes-sessions-journal.md)). Les trois rôles de connexion sont créés sans droit de connexion ; `tai-ingest`, à chaque migration, leur donne leur mot de passe depuis `NL2SQL_READER_PASSWORD`, `APP_RW_PASSWORD` et `INGEST_RW_PASSWORD` (vérificateur SCRAM calculé côté client) : aucun secret dans les migrations.
 
 Sur la base de l'application, la migration `0003` retire aussi à PUBLIC la connexion (accordée ensuite rôle par rôle), les tables temporaires et l'exécution des fonctions qui écrivent des objets volumineux (`lo_create`, `lo_from_bytea`…) : un rôle sans droit qui passerait en lecture-écriture (`SET TRANSACTION READ WRITE`) n'a ainsi plus rien à écrire. La migration `0004` place toutes les vues `analytics` en `security_barrier` : leurs conditions, dont l'exclusion des rubriques personnelles (F9), passent avant tout prédicat de la requête appelante.
 
@@ -220,9 +258,10 @@ Pour les migrations suivantes :
 
 | Rôle | Droits | Usage |
 |---|---|---|
-| `tai11_owner` | propriétaire des schémas | migrations Alembic |
-| `tai11_app` | lecture `raw`, `core`, `analytics` ; lecture-écriture `app` ; écriture `raw` et `core` pour l'ingestion | API et ingestion |
-| `nl2sql_reader` | `USAGE` + `SELECT` sur `analytics` seulement, vues futures comprises (droits par défaut) ; aucun attribut privilégié, `NOINHERIT`, 10 connexions au plus ; `default_transaction_read_only = on`, `statement_timeout = 5s`, `idle_in_transaction_session_timeout = 10s`, `lock_timeout = 1s`, `work_mem = 16MB`, `temp_file_limit = 64MB`, `search_path = analytics` | exécution des requêtes générées (F17) ; créé sans droit de connexion par la migration `0003`, mot de passe appliqué à chaque `tai-ingest` depuis `NL2SQL_READER_PASSWORD` (vérificateur SCRAM calculé côté client) : aucun secret dans les migrations |
+| propriétaire (`DATABASE_URL`) | propriétaire des schémas ; superutilisateur en développement (création de l'extension `vector`) | migrations Alembic, commande `tai-ingest` |
+| `app_rw` | `USAGE` sur `app` ; `SELECT`, `INSERT`, `UPDATE`, `DELETE` sur ses tables et ses séquences (tables futures comprises), `SELECT` seul sur `app.roles` ; rien sur `raw`, `core`, `analytics` ; `NOINHERIT`, 20 connexions au plus ; `search_path = app`, `statement_timeout = 10s`, `idle_in_transaction_session_timeout = 60s`, `lock_timeout = 10s` | API (`TAI_DATABASE_URL`) |
+| `ingest_rw` | `USAGE` sur `raw` et `core` ; `SELECT`, `INSERT`, `UPDATE`, `DELETE` sur leurs tables et séquences (tables futures comprises) ; rien sur `app` ni `analytics` ; `NOINHERIT`, 5 connexions au plus ; `search_path = core, raw`, `statement_timeout = 5min`, `idle_in_transaction_session_timeout = 60s`, `lock_timeout = 10s` | worker d'import lancé par l'API (UC1, phase 6) |
+| `nl2sql_reader` | `USAGE` + `SELECT` sur `analytics` seulement, vues futures comprises (droits par défaut) ; aucun attribut privilégié, `NOINHERIT`, 10 connexions au plus ; `default_transaction_read_only = on`, `statement_timeout = 5s`, `idle_in_transaction_session_timeout = 10s`, `lock_timeout = 1s`, `work_mem = 16MB`, `temp_file_limit = 64MB`, `search_path = analytics` | exécution des requêtes générées (F17) ; créé par la migration `0003` |
 
 ## 5. Cycle de vie d'un document
 

@@ -19,7 +19,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from ingestion.db import configure_reader_role, database_url, make_engine
+from ingestion.db import ROLE_PASSWORDS, configure_role, database_url, make_engine
 from ingestion.facts import load_document_facts, reload_all_facts, sync_catalogue
 from ingestion.pipeline import IngestResult, Outcome, ingest_paths
 
@@ -34,11 +34,13 @@ def alembic_config(url: str | None = None) -> Config:
 
 def migrate(url: str | None = None) -> None:
     command.upgrade(alembic_config(url), "head")
-    # Mot de passe du rôle de lecture du moteur (F17) : jamais dans les migrations.
-    password = os.environ.get("NL2SQL_READER_PASSWORD")
-    if password:
+    # Mots de passe des rôles du moteur (F17) et de l'API (ADR 0007) : jamais dans les migrations.
+    passwords = {role: os.environ.get(variable) for role, variable in ROLE_PASSWORDS.items()}
+    if any(passwords.values()):
         with make_engine(url).begin() as conn:
-            configure_reader_role(conn, password)
+            for role, password in passwords.items():
+                if password:
+                    configure_role(conn, role, password)
 
 
 def collect_pdfs(inputs: Sequence[str]) -> list[Path]:

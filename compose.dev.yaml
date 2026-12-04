@@ -26,8 +26,10 @@ services:
     command: sleep infinity
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-tai11}:${POSTGRES_PASSWORD:-tai11-dev}@db:5432/${POSTGRES_DB:-tai11}
-      # Rôle de lecture du moteur (F17) : mot de passe appliqué par `tai-ingest` à chaque migration.
+      # Rôles de connexion (ADR 0007) : mots de passe appliqués par `tai-ingest` à chaque migration.
       NL2SQL_READER_PASSWORD: ${NL2SQL_READER_PASSWORD:-tai11-reader-dev}
+      APP_RW_PASSWORD: ${APP_RW_PASSWORD:-tai11-app-dev}
+      INGEST_RW_PASSWORD: ${INGEST_RW_PASSWORD:-tai11-ingest-dev}
       NL2SQL_DATABASE_URL: postgresql://nl2sql_reader:${NL2SQL_READER_PASSWORD:-tai11-reader-dev}@db:5432/${POSTGRES_DB:-tai11}
       # Modèle local (Ollama ou llama.cpp) lancé sur l'hôte. Sous Linux, ne pas exposer Ollama
       # sur toutes les interfaces (OLLAMA_HOST=0.0.0.0) : son API n'a pas d'authentification.

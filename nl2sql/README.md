@@ -7,7 +7,9 @@ SPEC F13 à F22). Ce paquet ne dépend ni de l'API ni de l'interface.
 État au 04/12/2026 : la **chaîne d'exécution sécurisée** et le **pipeline S0 à S6**
 sont en place et testés. Le score de confiance est provisoire : sa calibration viendra
 avec le banc (phase 5). L'API utilise le vrai moteur avec `TAI_ENGINE=pipeline`, et le
-moteur simulé ([`fake.py`](src/nl2sql/fake.py)) par défaut.
+moteur simulé ([`fake.py`](src/nl2sql/fake.py)) par défaut. Le vrai moteur exige des comptes
+(`TAI_DATABASE_URL`, `TAI_PSEUDONYM_SECRET` : [README du backend](../backend/README.md)), ou
+`TAI_ALLOW_ANONYMOUS_PIPELINE=true` sur un poste de développement.
 
 ## Pipeline ([`pipeline.py`](src/nl2sql/pipeline.py), F13 à F20, [ADR 0006](../docs/adr/0006-pipeline-provenance-vote-confiance.md))
 

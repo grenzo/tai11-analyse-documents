@@ -7,11 +7,14 @@ from fastapi.testclient import TestClient
 
 from nl2sql.contract import QuestionResponse
 from tai_api.app import create_app
+from tai_api.settings import EngineKind, Settings
 
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(create_app())
+    # Mode démonstration explicite, quel que soit l'environnement du terminal.
+    settings = Settings(_env_file=None, engine=EngineKind.FAKE, database_url=None, pseudonym_secret=None)
+    return TestClient(create_app(settings))
 
 
 def test_health(client: TestClient) -> None:
@@ -19,6 +22,26 @@ def test_health(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
     assert response.json()["contract"] == "1.0.0"
+    assert response.json()["accounts"] == "off"
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/api/v1/auth/login"),
+        ("GET", "/api/v1/auth/me"),
+        ("POST", "/api/v1/auth/logout"),
+        ("GET", "/api/v1/admin/users"),
+        ("GET", "/api/v1/admin/stats"),
+        ("POST", "/api/v1/questions/00000000-0000-4000-8000-000000000000/feedback"),
+    ],
+)
+def test_demo_mode_has_no_accounts(client: TestClient, method: str, path: str) -> None:
+    """Sans TAI_DATABASE_URL : questions anonymes, et les routes de comptes répondent 404."""
+    body = {"email": "a@exemple.fr", "password": "x"} if path.endswith("login") else {"note": 1}
+    response = client.request(method, path, json=body if method == "POST" else None)
+    assert response.status_code == 404
+    assert response.json()["code"] == "accounts_disabled"
 
 
 @pytest.mark.parametrize(
@@ -60,7 +83,9 @@ def test_moteur_reel_construit_depuis_l_environnement(monkeypatch: pytest.Monkey
 
     sentinel = object()
     monkeypatch.setattr(module.PipelineEngine, "from_env", classmethod(lambda _cls: sentinel))
-    assert module.build_engine(Settings(engine=EngineKind.PIPELINE)) is sentinel
+    assert (
+        module.build_engine(Settings(engine=EngineKind.PIPELINE, allow_anonymous_pipeline=True)) is sentinel
+    )
 
 
 def test_strategie_non_livree_en_problem_json(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -71,7 +96,7 @@ def test_strategie_non_livree_en_problem_json(monkeypatch: pytest.MonkeyPatch) -
 
     engine = PipelineEngine(SchemaCatalog(()), None, allow_request_strategy=True)  # type: ignore[arg-type]
     monkeypatch.setattr(module.PipelineEngine, "from_env", classmethod(lambda _cls: engine))
-    client = TestClient(create_app(Settings(engine=EngineKind.PIPELINE)))
+    client = TestClient(create_app(Settings(engine=EngineKind.PIPELINE, allow_anonymous_pipeline=True)))
     response = client.post("/api/v1/questions", json={"question": "Combien ?", "strategy": "s7"})
     assert response.status_code == 400
     assert response.headers["content-type"].startswith("application/problem+json")
