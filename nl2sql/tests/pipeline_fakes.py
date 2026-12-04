@@ -152,6 +152,7 @@ def engine(llm: FakeLLM, database: FakeDatabase | None = None, **options: Any) -
         llm,  # type: ignore[arg-type]
         examples=options.pop("examples", ExampleStore.load()),
         executor=database or FakeDatabase(),
-        monotonic=Clock(),
+        monotonic=options.pop("monotonic", Clock()),
+        allow_request_strategy=options.pop("allow_request_strategy", True),
         **options,
     )

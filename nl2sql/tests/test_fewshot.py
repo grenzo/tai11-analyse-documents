@@ -65,3 +65,26 @@ def test_fichier_invalide_refuse(tmp_path: Path) -> None:
 
 def test_normalisation_sans_accents_ni_casse() -> None:
     assert normalize("  Écoles   d'INGÉNIEURS ") == "ecoles d'ingenieurs"
+
+
+def test_controle_de_recouvrement_du_protocole() -> None:
+    """Protocole §2.5 : cosinus < 0,9 et SQL différent, sinon l'exemple recoupe la question."""
+    store = ExampleStore.load()
+    first = store.examples[0]
+    near = first.question.replace("?", "").strip() + " ?"
+    found = store.overlapping(
+        [
+            (near, "SELECT 1"),
+            ("Quel temps fait-il à Brest ?", first.sql.lower() + ";"),
+            ("Quel temps fait-il à Brest ?", "SELECT 2"),
+        ]
+    )
+    assert found == [(first.id, near), (first.id, "Quel temps fait-il à Brest ?")]
+    assert store.similarities(first.question)[0] == pytest.approx(1.0)
+
+
+def test_empreinte_des_exemples() -> None:
+    store = ExampleStore.load()
+    assert store.fingerprint == ExampleStore.load().fingerprint
+    assert len(store.fingerprint) == 64
+    assert ExampleStore(store.examples[1:]).fingerprint != store.fingerprint

@@ -85,15 +85,17 @@ def _print_trace(run: PipelineRun, out: TextIO) -> None:
     for step in run.trace:
         where = f"[{step.candidate}]" if step.candidate is not None else ""
         cached = " (cache)" if step.cached else ""
+        sampling = f", t={step.temperature} graine {step.seed}" if step.temperature is not None else ""
         print(
             f"{step.step}{where} {step.outcome} : {step.tokens_in}+{step.tokens_out} tokens, "
-            f"{step.latency_ms} ms{cached}",
+            f"{step.latency_ms} ms{sampling}{cached}",
             file=out,
         )
 
 
 def _ask(arguments: argparse.Namespace, build: Callable[[], PipelineEngine], out: TextIO) -> int:
     engine = build()
+    engine.allow_request_strategy = True  # la commande est un outil de diagnostic local (F15)
     request = QuestionRequest(question=arguments.question, strategy=arguments.strategy)
     strategy = engine.strategy_for(request)
     if arguments.model:

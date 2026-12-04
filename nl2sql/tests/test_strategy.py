@@ -43,7 +43,10 @@ def test_empreintes_distinctes_et_stables() -> None:
     ("step", "field", "value"),
     [
         ("intent", "intent", False),
+        ("linking", "linking", False),
+        ("enriched_schema", "enriched_schema", False),
         ("few_shot", "few_shot", 0),
+        ("decomposition", "decomposition", False),
         ("self_correction", "self_correction", 0),
         ("vote", "candidates", 1),
     ],

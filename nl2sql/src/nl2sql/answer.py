@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
+
+import sqlglot
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
 
 from nl2sql.contract import ChartSuggestion, ChartType, Column, ColumnType, ResponseWarning, WarningCode
 from nl2sql.fewshot import normalize
 from nl2sql.provenance import DocumentInfo
 from nl2sql.sandbox import QueryResult
+from nl2sql.validator import DIALECT
 
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 _UNITS = (("_pct", "%"), ("_eur", "€"), ("_ans", "ans"), ("_mois", "mois"), ("_etp", "ETP"))
@@ -20,6 +25,8 @@ LABELS = frozenset(LABEL_PREFERENCE) | {"indicateur_libelle", "valeur_texte", "p
 MAX_BAR_ROWS = 25
 _EVOLUTION = re.compile(r"\b(evolu\w*|progress\w*|chang\w*|entre|depuis|tendance)\b")
 _YEAR = re.compile(r"\b20[12]\d\b")
+# Colonnes dont les valeurs demandées doivent se retrouver dans le résultat (F29).
+FILTERED: dict[str, Callable[[str], str]] = {"ecole": str.upper, "campagne": str}
 
 
 def column_type(values: Sequence[Any]) -> ColumnType:
@@ -87,12 +94,68 @@ def _campaigns(result: QueryResult, documents: Sequence[DocumentInfo]) -> set[in
     return {document.campagne for document in documents}
 
 
+def _value_scope(node: exp.Expr, tree: exp.Expr) -> bool:
+    """Le filtre décide-t-il des lignes du résultat ? Faux dans une sous-requête de comparaison
+    (« plus que Marseille ») : l'école citée n'a pas à figurer dans le résultat."""
+    select = node.find_ancestor(exp.Select)
+    while select is not None and select is not tree:
+        parent = select.parent
+        derived = isinstance(parent, exp.Subquery) and isinstance(parent.parent, exp.From | exp.Join)
+        if not (derived or isinstance(parent, exp.CTE | exp.SetOperation)):
+            return False
+        select = select.find_ancestor(exp.Select)
+    return True
+
+
+def requested_values(sql: str) -> dict[str, set[str]]:
+    """Écoles et campagnes fixées par un filtre positif (`=` ou `IN` sur des constantes)."""
+    try:
+        tree = sqlglot.parse_one(sql, read=DIALECT)
+    except SqlglotError:
+        return {}
+    found: dict[str, set[str]] = {}
+    for node in tree.find_all(exp.EQ, exp.In):
+        if node.find_ancestor(exp.Not) is not None or not _value_scope(node, tree):
+            continue
+        if isinstance(node, exp.EQ):
+            left, right = node.this, node.expression
+            if isinstance(right, exp.Column):
+                left, right = right, left
+            values = [right]
+        else:
+            left, values = node.this, list(node.expressions)
+        if not isinstance(left, exp.Column) or left.name not in FILTERED or not values:
+            continue
+        if all(isinstance(value, exp.Literal) for value in values):
+            found.setdefault(left.name, set()).update(FILTERED[left.name](v.this) for v in values)
+    return found
+
+
+def _missing(result: QueryResult, sql: str | None) -> list[str]:
+    """Écoles ou campagnes demandées par le SQL qui n'ont aucune ligne dans le résultat (F29)."""
+    if sql is None:
+        return []
+    missing = []
+    for column, wanted in requested_values(sql).items():
+        if column not in result.columns or len(wanted) < 2:
+            continue  # une seule valeur demandée et des lignes : elle est présente
+        index = result.columns.index(column)
+        present = {FILTERED[column](str(row[index])) for row in result.rows if row[index] is not None}
+        absent = sorted(wanted - present)
+        if absent:
+            label = "école" if column == "ecole" else "campagne"
+            missing.append(f"{label}{'s' if len(absent) > 1 else ''} {', '.join(absent)}")
+    return missing
+
+
 def warnings_for(
     question: str,
     result: QueryResult,
     columns: Sequence[Column],
     documents: Sequence[DocumentInfo],
     max_rows: int,
+    *,
+    sql: str | None = None,
 ) -> list[ResponseWarning]:
     warnings = []
     if result.truncated:
@@ -116,6 +179,9 @@ def warnings_for(
     ]
     if any(row[i] is None for row in result.rows for i in measures):
         message = "Certaines valeurs sont absentes des fiches (cases vides ou non renseignées)."
+        warnings.append(ResponseWarning(code=WarningCode.MISSING_DATA, message=message))
+    if missing := _missing(result, sql):
+        message = f"Aucune donnée dans les fiches pour : {' ; '.join(missing)}."
         warnings.append(ResponseWarning(code=WarningCode.MISSING_DATA, message=message))
     campaigns = _campaigns(result, documents)
     asked = normalize(question)

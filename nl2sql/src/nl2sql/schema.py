@@ -21,23 +21,18 @@ from pathlib import Path
 import psycopg
 from psycopg import sql
 
+from nl2sql.sandbox import READER_ROLE, READER_URL_ENV
+
 SCHEMA = "analytics"
 # Colonnes dont les valeurs distinctes peuvent figurer dans le prompt : catégorielles,
-# publiques, sans donnée personnelle (T2 : longueur et jeu de caractères filtrés aussi).
+# publiques, sans donnée personnelle, et fixées par le code ou le catalogue curé plutôt que
+# par le texte libre des PDF (T2 : `formation`, recopiée des fiches, n'y figure donc pas).
+# Longueur et jeu de caractères sont filtrés en plus, et chaque valeur est rendue comme un
+# littéral SQL (apostrophes doublées) : elle ne peut pas fermer sa citation.
 SAMPLE_COLUMNS = frozenset(
-    {
-        "ecole",
-        "source",
-        "campagne",
-        "perimetre",
-        "sexe",
-        "voie",
-        "promotion",
-        "recrutement",
-        "theme",
-        "formation",
-    }
+    {"ecole", "source", "campagne", "perimetre", "sexe", "voie", "promotion", "recrutement", "theme"}
 )
+SAMPLES_ENV = "NL2SQL_SCHEMA_SAMPLES"  # « off » : aucune valeur d'exemple dans les prompts (T2, T6)
 MAX_SAMPLES = 40
 MAX_SAMPLE_LENGTH = 60
 _SAFE_SAMPLE = re.compile(r"^[\w '’().,+/&-]+$")
@@ -57,11 +52,17 @@ COMMON_COLUMNS = (
 GLOSSARY = (
     "CTI : fiche certifiée pour la Commission des titres d'ingénieur ; "
     "DEFI : fiche « Données des écoles françaises d'ingénieurs » (CDEFI-CGE-CTI).",
-    "Campagne : année de collecte lue dans la fiche (2024 à 2026) ; une école n'a pas toutes les campagnes.",
+    "Campagne : année de collecte lue dans la fiche ({campaigns}) ; une école n'a pas toutes les campagnes.",
     "FISE : sous statut étudiant ; FISA : par apprentissage ; FISEA : mixte ; FC : formation continue.",
     "sexe = 'T' : total tous sexes (à utiliser sauf si la question distingue femmes et hommes).",
     "Polytech <Ville> se désigne par le code école en majuscules (ex. 'MARSEILLE', 'ANNECY-CHAMBERY').",
+    "Les vues se joignent sur ecole, campagne et source, plus formation et voie quand les deux en ont.",
 )
+
+
+class CatalogError(RuntimeError):
+    """Catalogue illisible. Le message ne reprend jamais celui de libpq, qui peut citer l'URL."""
+
 
 _CATALOG_SQL = """
 SELECT c.relname, obj_description(c.oid, 'pg_class'), a.attname,
@@ -108,6 +109,11 @@ def _safe_sample(value: object) -> str | None:
     return text
 
 
+def _literal(value: str) -> str:
+    """Valeur rendue comme un littéral SQL : une apostrophe ne peut pas fermer la citation (T2)."""
+    return "'" + value.replace("'", "''") + "'"
+
+
 @dataclass(frozen=True)
 class SchemaCatalog:
     views: tuple[ViewInfo, ...]
@@ -116,9 +122,21 @@ class SchemaCatalog:
 
     @classmethod
     def from_database(cls, url: str, *, samples: bool = True) -> SchemaCatalog:
-        """Lit le catalogue avec le rôle de lecture (l'URL de NL2SQL_DATABASE_URL)."""
+        """Lit le catalogue avec le rôle de lecture (l'URL de NL2SQL_DATABASE_URL), et lui seul."""
+        try:
+            return cls._read(url, samples=samples)
+        except psycopg.Error:
+            # Le message de libpq peut citer l'URL, mot de passe compris si elle est mal formée.
+            raise CatalogError(f"catalogue illisible : vérifier {READER_URL_ENV}") from None
+
+    @classmethod
+    def _read(cls, url: str, *, samples: bool) -> SchemaCatalog:
         with psycopg.connect(url, connect_timeout=5) as connection:
             connection.read_only = True
+            session = connection.execute("SELECT current_user, session_user").fetchone()
+            if session is None or tuple(session) != (READER_ROLE, READER_ROLE):
+                # Échouer au démarrage plutôt qu'à la première question (le bac à sable refuserait).
+                raise CatalogError(f"connexion attendue avec le seul rôle {READER_ROLE}")
             grouped: dict[str, tuple[str, list[tuple[str, str, str]]]] = {}
             for view, view_comment, column, column_type, comment in connection.execute(
                 _CATALOG_SQL, (SCHEMA,)
@@ -178,6 +196,22 @@ class SchemaCatalog:
     def names(self) -> frozenset[str]:
         return frozenset(view.name for view in self.views)
 
+    def samples_of(self, column: str) -> list[str]:
+        """Valeurs d'exemple d'une colonne, réunies sur toutes les vues."""
+        return sorted({s for view in self.views if (c := view.column(column)) is not None for s in c.samples})
+
+    @property
+    def campaigns(self) -> str:
+        """Campagnes présentes, pour le glossaire et l'intention (« 2024 à 2026 »)."""
+        years = sorted(int(value) for value in self.samples_of("campagne") if value.isdigit())
+        if not years:
+            return "campagnes disponibles dans la base"
+        return str(years[0]) if len(years) == 1 else f"{years[0]} à {years[-1]}"
+
+    @property
+    def school_count(self) -> int:
+        return len(self.samples_of("ecole"))
+
     def view(self, name: str) -> ViewInfo | None:
         return next((view for view in self.views if view.name == name), None)
 
@@ -197,7 +231,7 @@ class SchemaCatalog:
 
     def render_enriched(self) -> str:
         """Schéma commenté et compact : colonnes communes une fois, puis chaque vue (S1 et suivantes)."""
-        parts = ["Glossaire :", *(f"- {entry}" for entry in GLOSSARY), ""]
+        parts = self._glossary()
         common = self._common_columns()
         if common:
             parts.append("Colonnes communes à la plupart des vues :")
@@ -214,6 +248,31 @@ class SchemaCatalog:
             )
             parts.append("")
         return "\n".join(parts).rstrip()
+
+    def render_summary(self) -> str:
+        """Schéma résumé et borné : glossaire, colonnes communes, puis une ligne par vue.
+
+        Repli du schema linking quand sa sortie est inutilisable (NF4) : le schéma enrichi
+        complet dépasserait le budget de tokens d'un appel.
+        """
+        parts = self._glossary()
+        common = self._common_columns()
+        if common:
+            parts.append("Colonnes communes à la plupart des vues :")
+            parts.extend(self._column_line(column) for column in common)
+            parts.append("")
+        parts.append("Vues (colonnes propres à chacune) :")
+        common_names = {column.name for column in common}
+        for view in self.views:
+            columns = ", ".join(column.name for column in view.columns if column.name not in common_names)
+            parts.append(
+                f"- {SCHEMA}.{view.name} : {_first_sentence(view.comment, 160)}. Colonnes : {columns}"
+            )
+        return "\n".join(parts)
+
+    def _glossary(self) -> list[str]:
+        entries = [entry.format(campaigns=self.campaigns) for entry in GLOSSARY]
+        return ["Glossaire :", *(f"- {entry}" for entry in entries), ""]
 
     def render_overview(self) -> str:
         """Liste courte des vues et de leurs colonnes, pour l'intention et le schema linking."""
@@ -242,7 +301,7 @@ class SchemaCatalog:
             line += f" : {_first_sentence(column.comment)}"
         if column.samples:
             numeric = column.type.startswith(_NUMERIC_TYPES)
-            values = column.samples if numeric else [f"'{value}'" for value in column.samples]
+            values = column.samples if numeric else [_literal(value) for value in column.samples]
             line += f". Valeurs : {', '.join(values)}"
         return line
 

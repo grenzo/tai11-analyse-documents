@@ -12,6 +12,7 @@ from vues_analytics import ANALYTICS_VIEWS
 from nl2sql.provenance import (
     MAX_SOURCES,
     DocumentInfo,
+    collect_sources,
     describe_documents,
     find_sources,
     provenance_queries,
@@ -123,3 +124,12 @@ def test_requetes_de_provenance_executables_en_base(reader_url: str) -> None:
         execute(validate_sql(sql, ANALYTICS_VIEWS), url=reader_url)
         for _, query in provenance_queries(sql, CATALOG):
             execute(validate_sql(query, ANALYTICS_VIEWS), url=reader_url)
+
+
+def test_sources_tronquees_signalees() -> None:
+    sql = validate_sql("SELECT count(*) FROM effectifs WHERE campagne = 2026", CATALOG.names).sql
+    many = FakeDatabase(provenance=[[document, 2] for document in range(1, 30)])
+    found = collect_sources(sql, CATALOG, many)
+    assert (len(found.pairs), found.truncated) == (MAX_SOURCES, True)
+    few = collect_sources(sql, CATALOG, FakeDatabase(provenance=[[4, 2], [5, 3]]))
+    assert (few.pairs, few.truncated) == ([(4, 2), (5, 3)], False)

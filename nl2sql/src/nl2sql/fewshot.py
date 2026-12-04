@@ -4,12 +4,14 @@ Le magasin part des exemples livrés avec le paquet (`examples/seed.jsonl`, chac
 par le validateur et exécuté sur la base), complétés par un fichier JSONL désigné par
 NL2SQL_EXAMPLES (plus tard, la table `app.few_shot_examples` : #12).
 
-Règle du banc (protocole §2) : aucun exemple ne doit recouvrir les questions évaluées.
-`select` écarte donc la question posée elle-même et toute question passée dans `exclude`.
+Règle du banc (protocole §2.5) : aucun exemple ne doit recouvrir les questions évaluées.
+`select` écarte la question posée elle-même et toute question passée dans `exclude` ;
+`overlapping` fait le contrôle automatique du protocole (cosinus < 0,9 et SQL différent).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -22,6 +24,7 @@ from importlib import resources
 from pathlib import Path
 
 EXAMPLES_ENV = "NL2SQL_EXAMPLES"
+OVERLAP_THRESHOLD = 0.9
 _WORD = re.compile(r"[a-z0-9+]+")
 # Mots trop fréquents pour départager deux questions.
 _STOPWORDS_TEXT = (
@@ -46,6 +49,10 @@ class Example:
 def normalize(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).split())
+
+
+def _canonical_sql(sql: str) -> str:
+    return " ".join(sql.casefold().replace(";", " ").split())
 
 
 def _terms(text: str) -> list[str]:
@@ -88,19 +95,48 @@ class ExampleStore:
     def _weights(self, vector: Counter[str]) -> dict[str, float]:
         return {term: count * self._idf.get(term, 1.0) for term, count in vector.items()}
 
+    def similarities(self, question: str) -> list[float]:
+        """Cosinus TF-IDF entre la question et chaque exemple, dans l'ordre des exemples."""
+        query = self._weights(Counter(_terms(question)))
+        query_norm = math.sqrt(sum(value * value for value in query.values())) or 1.0
+        scores = []
+        for vector in self._vectors:
+            weights = self._weights(vector)
+            norm = math.sqrt(sum(value * value for value in weights.values())) or 1.0
+            dot = sum(value * weights.get(term, 0.0) for term, value in query.items())
+            scores.append(dot / (norm * query_norm))
+        return scores
+
     def select(self, question: str, k: int, *, exclude: Iterable[str] = ()) -> list[Example]:
         if k <= 0:
             return []
         banned = {normalize(text) for text in exclude} | {normalize(question)}
-        query = self._weights(Counter(_terms(question)))
-        query_norm = math.sqrt(sum(value * value for value in query.values())) or 1.0
-        scored = []
-        for example, vector in zip(self.examples, self._vectors, strict=True):
-            if normalize(example.question) in banned:
-                continue
-            weights = self._weights(vector)
-            norm = math.sqrt(sum(value * value for value in weights.values())) or 1.0
-            dot = sum(value * weights.get(term, 0.0) for term, value in query.items())
-            scored.append((-dot / (norm * query_norm), example.id, example))
+        scored = [
+            (-score, example.id, example)
+            for example, score in zip(self.examples, self.similarities(question), strict=True)
+            if normalize(example.question) not in banned
+        ]
         scored.sort(key=lambda item: (item[0], item[1]))
         return [example for _, _, example in scored[:k]]
+
+    def overlapping(
+        self, items: Iterable[tuple[str, str]], *, threshold: float = OVERLAP_THRESHOLD
+    ) -> list[tuple[str, str]]:
+        """Couples (exemple, question) qui se recoupent : cosinus ≥ seuil ou même SQL (protocole §2.5).
+
+        Le banc l'appelle avec les questions de test avant toute mesure, et refuse de mesurer
+        si la liste n'est pas vide.
+        """
+        found = []
+        for question, sql in items:
+            same_sql = _canonical_sql(sql)
+            for example, score in zip(self.examples, self.similarities(question), strict=True):
+                if score >= threshold or _canonical_sql(example.sql) == same_sql:
+                    found.append((example.id, question))
+        return found
+
+    @property
+    def fingerprint(self) -> str:
+        """Empreinte des exemples (identifiants, questions, SQL), pour l'empreinte de configuration."""
+        text = json.dumps([[e.id, e.question, e.sql] for e in self.examples], ensure_ascii=False)
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()

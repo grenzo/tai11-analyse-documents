@@ -18,9 +18,10 @@ from tai_api.settings import EngineKind, Settings
 PROBLEM_RESPONSES: dict[int | str, dict[str, object]] = {
     status: {"model": Problem, "content": {"application/problem+json": {}}, "description": description}
     for status, description in (
+        (400, "Stratégie demandée non livrée (seulement si le moteur accepte celle de l'appelant)"),
         (429, "Quota du fournisseur ou limite de débit atteint"),
         (500, "Erreur interne du moteur"),
-        (503, "Modèle de langage indisponible"),
+        (503, "Modèle de langage ou base de données indisponible"),
     )
 }
 

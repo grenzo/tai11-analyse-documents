@@ -61,3 +61,18 @@ def test_moteur_reel_construit_depuis_l_environnement(monkeypatch: pytest.Monkey
     sentinel = object()
     monkeypatch.setattr(module.PipelineEngine, "from_env", classmethod(lambda _cls: sentinel))
     assert module.build_engine(Settings(engine=EngineKind.PIPELINE)) is sentinel
+
+
+def test_strategie_non_livree_en_problem_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nl2sql.pipeline import PipelineEngine  # noqa: PLC0415
+    from nl2sql.schema import SchemaCatalog  # noqa: PLC0415
+    from tai_api import app as module  # noqa: PLC0415
+    from tai_api.settings import EngineKind, Settings  # noqa: PLC0415
+
+    engine = PipelineEngine(SchemaCatalog(()), None, allow_request_strategy=True)  # type: ignore[arg-type]
+    monkeypatch.setattr(module.PipelineEngine, "from_env", classmethod(lambda _cls: engine))
+    client = TestClient(create_app(Settings(engine=EngineKind.PIPELINE)))
+    response = client.post("/api/v1/questions", json={"question": "Combien ?", "strategy": "s7"})
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["code"] == "strategy_unavailable"

@@ -11,8 +11,12 @@ principale, on en dérive des requêtes de provenance, sans rien demander au LLM
 - la vue `documents` (sans colonne `page`) cite la page 1, la couverture de la fiche ;
 - seul le niveau le plus externe qui produit des sources est cité : pour « l'école qui a
   le maximum », la ligne retenue, et non toutes celles qu'a parcourues la sous-requête.
-  Les branches d'un UNION sont au même niveau. Limite connue : un « top 3 » calculé
-  hors d'une CTE cite toutes les lignes de la CTE (au plus MAX_SOURCES).
+  Les branches d'un UNION sont au même niveau.
+
+Limite connue : un SELECT agrégé (« les 3 écoles qui ont le plus de… ») cite les lignes
+qui passent ses filtres, y compris celles des groupes écartés par son tri et sa limite.
+Au-delà de MAX_SOURCES couples, la liste est coupée et `Sources.truncated` le signale :
+le pipeline émet alors l'avertissement `sources_truncated`.
 
 Chaque requête dérivée repasse par le validateur et le bac à sable, comme celle du LLM.
 Une requête qui échoue (sous-requête corrélée sortie de son contexte, par exemple) est
@@ -132,9 +136,20 @@ def _pairs(result: QueryResult) -> Iterable[tuple[int, int]]:
             yield document, page
 
 
+@dataclass(frozen=True)
+class Sources:
+    pairs: list[tuple[int, int]]
+    truncated: bool = False  # plus de MAX_SOURCES couples : seuls les premiers sont cités
+
+
 def find_sources(sql: str, catalog: SchemaCatalog, executor: Executor) -> list[tuple[int, int]]:
     """Couples (document, page) du niveau le plus externe qui en produit, au plus MAX_SOURCES, triés."""
+    return collect_sources(sql, catalog, executor).pairs
+
+
+def collect_sources(sql: str, catalog: SchemaCatalog, executor: Executor) -> Sources:
     found: dict[int, set[tuple[int, int]]] = {}
+    clipped: set[int] = set()
     for depth, query in provenance_queries(sql, catalog):
         if found and min(found) < depth:
             break  # un niveau plus externe a déjà donné ses sources
@@ -146,7 +161,13 @@ def find_sources(sql: str, catalog: SchemaCatalog, executor: Executor) -> list[t
         pairs = set(_pairs(result))
         if pairs:
             found.setdefault(depth, set()).update(pairs)
-    return sorted(found[min(found)])[:MAX_SOURCES] if found else []
+            if result.truncated:
+                clipped.add(depth)
+    if not found:
+        return Sources([])
+    depth = min(found)
+    ordered = sorted(found[depth])
+    return Sources(ordered[:MAX_SOURCES], truncated=len(ordered) > MAX_SOURCES or depth in clipped)
 
 
 def describe_documents(

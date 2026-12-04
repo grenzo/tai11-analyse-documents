@@ -342,6 +342,16 @@ export interface operations {
                     "application/json": components["schemas"]["QuestionResponse"];
                 };
             };
+            /** @description Stratégie demandée non livrée (seulement si le moteur accepte celle de l'appelant) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -371,7 +381,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Modèle de langage indisponible */
+            /** @description Modèle de langage ou base de données indisponible */
             503: {
                 headers: {
                     [name: string]: unknown;

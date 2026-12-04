@@ -81,6 +81,7 @@ class WarningCode(StrEnum):
     MIXED_CAMPAIGNS = "mixed_campaigns"
     LOW_CONFIDENCE = "low_confidence"
     ASSUMPTION = "assumption"
+    SOURCES_TRUNCATED = "sources_truncated"
 
 
 class QuestionRequest(_Model):

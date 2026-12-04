@@ -714,6 +714,17 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Stratégie demandée non livrée (seulement si le moteur accepte celle de l'appelant)"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -755,7 +766,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Modèle de langage indisponible"
+            "description": "Modèle de langage ou base de données indisponible"
           }
         },
         "summary": "Ask",

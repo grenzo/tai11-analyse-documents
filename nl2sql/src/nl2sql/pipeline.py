@@ -16,10 +16,15 @@ Le pipeline n'envoie au LLM que la question, le schéma et des exemples ; aucune
 résultat (T6, ADR 0002). Un échec du fournisseur devient `LLMUnavailableError` ou
 `QuotaExceededError` (problem+json 503 ou 429) ; un échec du modèle à produire une
 requête valide devient une abstention motivée.
+
+Garde-fous de coût (T7, NF8) : la stratégie demandée par l'appelant n'est suivie que si
+`allow_request_strategy` est vrai (banc, commande `nl2sql`), et une échéance par question
+arrête les auto-corrections et les candidates restantes une fois dépassée.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -52,18 +57,23 @@ from nl2sql.contract import (
 from nl2sql.engine import EngineError, LLMUnavailableError, QuotaExceededError
 from nl2sql.fewshot import ExampleStore
 from nl2sql.prompts import Generation, IntentDecision, Linking
-from nl2sql.provenance import describe_documents, find_sources
+from nl2sql.provenance import collect_sources, describe_documents
 from nl2sql.sandbox import QueryResult, SandboxError, execute, reader_url
-from nl2sql.schema import SchemaCatalog, render
-from nl2sql.strategy import Strategy, load_strategy
+from nl2sql.schema import SAMPLES_ENV, SchemaCatalog, render
+from nl2sql.strategy import Strategy, StrategyError, load_strategy
 from nl2sql.validator import DEFAULT_MAX_ROWS, SQLRejectedError, ValidatedSQL, validate_sql
 from tai_llm import LLMClient, Message
 
 logger = logging.getLogger(__name__)
 
 MODEL_ENV = "NL2SQL_MODEL"
+DEADLINE_ENV = "NL2SQL_DEADLINE_S"
+REQUEST_STRATEGY_ENV = "NL2SQL_ALLOW_REQUEST_STRATEGY"
+DEFAULT_DEADLINE_S = 90.0
 MAX_ASSUMPTIONS = 5
-MAX_LINKED_VIEWS = 6
+# Au-delà, le schéma des vues retenues dépasserait le budget d'un appel (NF4 : 2 500 tokens) ;
+# le prompt de linking demande d'ailleurs 1 à 4 vues.
+MAX_LINKED_VIEWS = 4
 # Erreurs d'infrastructure : le modèle n'y peut rien, inutile de lui demander une correction.
 _INFRASTRUCTURE = frozenset(
     {"connexion_impossible", "role_incorrect", "encodage_incorrect", "requete_non_validee"}
@@ -82,6 +92,9 @@ FAILED_MESSAGE = (
     "Essayez de la reformuler, en précisant l'école, la campagne ou l'indicateur."
 )
 OUT_OF_SCOPE_MESSAGE = "Les fiches CTI et DEFI ne permettent pas de répondre à cette question."
+SOURCES_TRUNCATED_MESSAGE = (
+    "Seules les premières pages sources sont citées : le calcul s'appuie sur d'autres pages des fiches."
+)
 
 Executor = Callable[[ValidatedSQL], QueryResult]
 
@@ -90,6 +103,12 @@ class ModelConfigurationError(EngineError):
     code = "engine_error"
     http_status = 500
     title = "Modèle mal configuré"
+
+
+class StrategyUnavailableError(EngineError):
+    code = "strategy_unavailable"
+    http_status = 400
+    title = "Stratégie indisponible"
 
 
 class DatabaseUnavailableError(EngineError):
@@ -112,6 +131,9 @@ class StepTrace:
     latency_ms: int = 0
     cached: bool = False
     sql: str | None = None
+    temperature: float | None = None
+    seed: int | None = None
+    system_fingerprint: str | None = None
 
 
 @dataclass
@@ -119,10 +141,20 @@ class _Run:
     question: str
     strategy: Strategy
     started: float
+    fingerprint: str = ""
     trace: list[StepTrace] = field(default_factory=list)
     model: str | None = None
 
-    def record(self, step: str, completion: tai_llm.Completion, outcome: str, candidate: int | None) -> None:
+    def record(
+        self,
+        step: str,
+        completion: tai_llm.Completion,
+        outcome: str,
+        candidate: int | None,
+        *,
+        temperature: float,
+        seed: int,
+    ) -> None:
         self.model = completion.model or self.model
         self.trace.append(
             StepTrace(
@@ -135,6 +167,9 @@ class _Run:
                 cost_usd=completion.cost_usd,
                 latency_ms=completion.latency_ms,
                 cached=completion.cached,
+                temperature=temperature,
+                seed=seed,
+                system_fingerprint=completion.system_fingerprint,
             )
         )
 
@@ -161,6 +196,11 @@ class PipelineRun:
     response: QuestionResponse
     trace: tuple[StepTrace, ...]
     candidates: tuple[Candidate, ...] = ()
+
+    @property
+    def fingerprint(self) -> str:
+        """Empreinte de la configuration effective (`meta.strategy_hash`), pour le banc."""
+        return self.response.meta.strategy_hash
 
 
 class _Fixable(Exception):
@@ -213,6 +253,8 @@ class PipelineEngine:
         model: str | None = None,
         exclude_examples: Iterable[str] = (),
         max_rows: int = DEFAULT_MAX_ROWS,
+        allow_request_strategy: bool = False,
+        deadline_s: float = DEFAULT_DEADLINE_S,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.catalog = catalog
@@ -223,19 +265,31 @@ class PipelineEngine:
         self.model = model
         self.exclude_examples = tuple(exclude_examples)
         self.max_rows = max_rows
+        self.allow_request_strategy = allow_request_strategy
+        self.deadline_s = deadline_s
         self._monotonic = monotonic
+        self._overview = catalog.render_overview()
+        self._catalog_hash = hashlib.sha256(catalog.to_json().encode("utf-8")).hexdigest()
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> PipelineEngine:
         """Moteur de production : catalogue lu avec le rôle de lecture, client LLM, exemples livrés."""
         env = os.environ if env is None else env
         url = reader_url(env.get("NL2SQL_DATABASE_URL"))
-        catalog = SchemaCatalog.from_database(url)
+        samples = env.get(SAMPLES_ENV, "on").strip().lower() not in {"off", "0", "false", "non"}
+        try:
+            strategy = load_strategy(env.get("NL2SQL_STRATEGY") or None)
+        except StrategyError as error:
+            raise ModelConfigurationError(str(error)) from None
+        catalog = SchemaCatalog.from_database(url, samples=samples)
         return cls(
             catalog,
             LLMClient.from_env(env),
             executor=lambda query: execute(query, url=url),
+            strategy=strategy,
             model=env.get(MODEL_ENV) or None,
+            allow_request_strategy=env.get(REQUEST_STRATEGY_ENV, "").strip().lower() in {"1", "true", "oui"},
+            deadline_s=float(env.get(DEADLINE_ENV) or DEFAULT_DEADLINE_S),
         )
 
     # --- Interface Engine ----------------------------------------------------------------
@@ -244,46 +298,83 @@ class PipelineEngine:
         return self.run(request).response
 
     def strategy_for(self, request: QuestionRequest) -> Strategy:
-        strategy = (
-            load_strategy(request.strategy)
-            if request.strategy
-            else (self.default_strategy or load_strategy())
-        )
+        """Stratégie de la requête si l'appelant y est autorisé, sinon celle du moteur (T7)."""
+        try:
+            if request.strategy and self.allow_request_strategy:
+                strategy = load_strategy(request.strategy)
+            else:
+                strategy = self.default_strategy or load_strategy()
+        except StrategyError:
+            raise StrategyUnavailableError(
+                f"La stratégie {request.strategy or 'par défaut'} n'est pas livrée (s0 à s6)."
+            ) from None
         return strategy.with_model(self.model) if self.model else strategy
+
+    def fingerprint(self, strategy: Strategy) -> str:
+        """`meta.strategy_hash` : empreinte de la stratégie, puis de tout ce qui façonne les prompts.
+
+        Les 16 premiers caractères sont ceux de `Strategy.hash` (`nl2sql strategies`) ; les 8
+        suivants couvrent les gabarits, les exemples, le schéma vu par le modèle et le plafond
+        de tokens effectif (NF16 : deux réponses de même empreinte ont eu les mêmes entrées).
+        """
+        parts = [prompts.PROMPTS_HASH, self.examples.fingerprint, self._catalog_hash]
+        parts.append(str(self._output_limit(strategy)))
+        rest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:8]
+        return f"{strategy.hash}.{rest}"
 
     def run(self, request: QuestionRequest, *, strategy: Strategy | None = None) -> PipelineRun:
         strategy = strategy or self.strategy_for(request)
-        run = _Run(question=request.question, strategy=strategy, started=self._monotonic())
+        run = _Run(
+            question=request.question,
+            strategy=strategy,
+            started=self._monotonic(),
+            fingerprint=self.fingerprint(strategy),
+        )
         steps = strategy.steps
-        overview = self.catalog.render_overview()
 
         if steps.intent:
-            decision = self._call(
-                run, "intent", IntentDecision, prompts.intent_messages(overview, run.question)
+            messages = prompts.intent_messages(
+                self._overview,
+                run.question,
+                campaigns=self.catalog.campaigns,
+                schools=self.catalog.school_count or "plusieurs",
             )
-            early = self._intent_response(run, decision)
+            early = self._intent_response(run, self._call(run, "intent", IntentDecision, messages))
             if early is not None:
                 return PipelineRun(early, tuple(run.trace))
 
         views: list[str] | None = None
-        coverage = 1.0
+        coverage: float | None = None  # None : couverture non mesurée (pas de linking exploitable)
         if steps.linking:
-            linking = self._call(run, "linking", Linking, prompts.linking_messages(overview, run.question))
-            views, coverage = self._linked(linking)
+            messages = prompts.linking_messages(self._overview, run.question)
+            views, coverage = self._linked(self._call(run, "linking", Linking, messages))
 
-        schema = render(self.catalog, enriched=steps.enriched_schema, views=views)
+        schema = self._schema(steps.enriched_schema, views, linked=steps.linking)
         examples = self.examples.select(run.question, steps.few_shot, exclude=self.exclude_examples)
         messages = prompts.generation_messages(
             schema, examples, run.question, decomposition=steps.decomposition
         )
-        candidates = tuple(self._candidate(run, index, messages) for index in range(steps.candidates))
+        found: list[Candidate] = []
+        for index in range(steps.candidates):
+            if found and self._late(run):
+                run.note("echeance", f"{steps.candidates - index} candidates non générées")
+                break
+            found.append(self._candidate(run, index, messages))
+        candidates = tuple(found)
         winner, agreeing = vote(candidates)
         if winner is None:
             return PipelineRun(self._failure(run, candidates), tuple(run.trace), candidates)
-        response = self._answer(
-            run, winner, agreeing, len(candidates), coverage, linking_measured=steps.linking
-        )
+        response = self._answer(run, winner, agreeing, len(candidates), coverage)
         return PipelineRun(response, tuple(run.trace), candidates)
+
+    def _schema(self, enriched: bool, views: list[str] | None, *, linked: bool) -> str:
+        """Schéma de la génération : vues retenues, ou repli borné si le linking a échoué (NF4)."""
+        if views is None and linked and enriched:
+            return self.catalog.render_summary()
+        return render(self.catalog, enriched=enriched, views=views)
+
+    def _late(self, run: _Run) -> bool:
+        return self._monotonic() - run.started >= self.deadline_s
 
     # --- Étapes --------------------------------------------------------------------------
 
@@ -298,17 +389,21 @@ class PipelineEngine:
     ) -> T | None:
         strategy = run.strategy
         later = candidate is not None and candidate > 0
+        temperature = strategy.candidate_temperature if later else strategy.temperature
+        seed = strategy.seed + (candidate or 0)
         try:
             structured = self.llm.structured(
                 strategy.model,
                 messages,
                 schema,
                 max_tokens=self._output_limit(strategy),
-                temperature=strategy.candidate_temperature if later else strategy.temperature,
-                seed=strategy.seed + (candidate or 0),
+                temperature=temperature,
+                seed=seed,
             )
         except tai_llm.LLMOutputError as error:
-            run.record(step, error.completion, "sortie_invalide", candidate)
+            run.record(
+                step, error.completion, "sortie_invalide", candidate, temperature=temperature, seed=seed
+            )
             return None
         except tai_llm.ConfigError as error:
             # Modèle inconnu ou URL refusée : le message peut citer la configuration, il reste au journal.
@@ -320,7 +415,7 @@ class PipelineEngine:
         except tai_llm.LLMError as error:
             logger.warning("fournisseur LLM indisponible (%s) : %s", error.code, error.detail)
             raise LLMUnavailableError(UNAVAILABLE_MESSAGE) from None
-        run.record(step, structured.completion, "ok", candidate)
+        run.record(step, structured.completion, "ok", candidate, temperature=temperature, seed=seed)
         return structured.value
 
     def _output_limit(self, strategy: Strategy) -> int:
@@ -354,9 +449,10 @@ class PipelineEngine:
             abstention=Abstention(reason=reason, message=message or OUT_OF_SCOPE_MESSAGE),
         )
 
-    def _linked(self, linking: Linking | None) -> tuple[list[str] | None, float]:
+    def _linked(self, linking: Linking | None) -> tuple[list[str] | None, float | None]:
+        """Vues retenues (None : repli sur le schéma résumé) et couverture (None : non mesurée)."""
         if linking is None:
-            return None, 1.0
+            return None, None
         names = self.catalog.names
         mapped = 0
         views = {view for view in linking.views if view in names}
@@ -370,7 +466,7 @@ class PipelineEngine:
                 views.add(view)
             elif not view and any(info.column(column) for info in self.catalog.views):
                 mapped += 1
-        coverage = mapped / len(linking.notions) if linking.notions else 1.0
+        coverage = mapped / len(linking.notions) if linking.notions else None
         if not views or len(views) > MAX_LINKED_VIEWS:
             return None, coverage
         return sorted(views), coverage
@@ -422,6 +518,9 @@ class PipelineEngine:
                     feedback = prompts.EMPTY_FEEDBACK
             if attempt == budget:
                 break
+            if self._late(run):
+                run.note("echeance", "correction abandonnée", candidate=index)
+                break
             corrections += 1
             messages = prompts.correction_messages(messages, output, feedback)
         return empty or Candidate(index, last_output, corrections=corrections, error=last_error)
@@ -432,7 +531,7 @@ class PipelineEngine:
         meta = Meta(
             request_id=str(uuid.uuid4()),
             strategy=run.strategy.name,
-            strategy_hash=run.strategy.hash,
+            strategy_hash=run.fingerprint,
             model=run.model or run.strategy.model,
             latency_ms=max(0, round((self._monotonic() - run.started) * 1000)),
             tokens_in=sum(step.tokens_in for step in run.trace),
@@ -449,11 +548,12 @@ class PipelineEngine:
         interpretation = (
             output.interpretation.strip() if output and output.interpretation.strip() else message
         )
+        # Aucun SQL dans cette abstention : seules des requêtes refusées ou en échec ont été écrites,
+        # et un SQL non validé n'est jamais montré comme s'il avait été exécuté (il reste dans la trace).
         return self._response(
             run,
             status=ResponseStatus.ABSTENTION,
             interpretation=interpretation,
-            sql=None if out_of_scope or output is None else output.sql,
             abstention=Abstention(reason=reason, message=message),
         )
 
@@ -463,9 +563,7 @@ class PipelineEngine:
         winner: Candidate,
         agreeing: int,
         total: int,
-        coverage: float,
-        *,
-        linking_measured: bool,
+        coverage: float | None,
     ) -> QuestionResponse:
         output, validated, result = winner.output, winner.validated, winner.result
         if output is None or validated is None or result is None:
@@ -475,8 +573,10 @@ class PipelineEngine:
         status = ResponseStatus.ANSWERED if result.row_count else ResponseStatus.EMPTY
         sources: list[Source] = []
         documents = []
+        clipped = False
         if status is ResponseStatus.ANSWERED:
-            pairs = find_sources(validated.sql, self.catalog, self.executor)
+            found = collect_sources(validated.sql, self.catalog, self.executor)
+            pairs, clipped = found.pairs, found.truncated
             infos = describe_documents((document for document, _ in pairs), self.catalog, self.executor)
             documents = list(infos.values())
             sources = [
@@ -498,11 +598,18 @@ class PipelineEngine:
             candidates_total=total,
             candidates_agreeing=agreeing,
             self_corrections=winner.corrections,
-            linking_coverage=round(min(max(coverage, 0.0), 1.0), 3),
+            # Non mesurée : 1,0 par convention du contrat ; le score la tient pour neutre.
+            linking_coverage=1.0 if coverage is None else round(min(max(coverage, 0.0), 1.0), 3),
             empty_result=result.row_count == 0,
         )
-        confidence = assess(signals, linking_measured=linking_measured, assumptions=len(assumptions))
-        warnings = answer.warnings_for(run.question, result, columns, documents, self.max_rows)
+        confidence = assess(signals, linking_measured=coverage is not None, assumptions=len(assumptions))
+        warnings = answer.warnings_for(
+            run.question, result, columns, documents, self.max_rows, sql=validated.sql
+        )
+        if clipped:
+            warnings.append(
+                ResponseWarning(code=WarningCode.SOURCES_TRUNCATED, message=SOURCES_TRUNCATED_MESSAGE)
+            )
         if confidence.level is ConfidenceLevel.FAIBLE:
             warnings.append(ResponseWarning(code=WarningCode.LOW_CONFIDENCE, message=LOW_CONFIDENCE_MESSAGE))
         return self._response(

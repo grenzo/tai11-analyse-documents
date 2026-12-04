@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from nl2sql.answer import column_type, columns_of, suggest_chart, unit_of, warnings_for
+from nl2sql.answer import (
+    column_type,
+    columns_of,
+    requested_values,
+    suggest_chart,
+    unit_of,
+    warnings_for,
+)
 from nl2sql.contract import ChartType, ColumnType
 from nl2sql.provenance import DocumentInfo
 from nl2sql.sandbox import QueryResult
@@ -96,3 +103,42 @@ def test_avertissements() -> None:
     assert codes("Compare Lyon et Nice", result(["nom_ecole", "effectif"], [["Lyon", 1]]), documents) == [
         "mixed_campaigns"
     ]
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        (
+            "SELECT ecole FROM effectifs WHERE ecole IN ('MARSEILLE', 'nice') AND campagne = 2026",
+            {"ecole": {"MARSEILLE", "NICE"}, "campagne": {"2026"}},
+        ),
+        ("SELECT * FROM (SELECT * FROM effectifs WHERE 'LYON' = ecole) AS s", {"ecole": {"LYON"}}),
+        ("WITH t AS (SELECT * FROM effectifs WHERE ecole = 'TOURS') SELECT * FROM t", {"ecole": {"TOURS"}}),
+        # Comparaison à une école de référence : elle n'a pas à figurer dans le résultat.
+        (
+            "SELECT ecole FROM personnels WHERE enseignants_chercheurs > "
+            "(SELECT enseignants_chercheurs FROM personnels WHERE ecole = 'MARSEILLE')",
+            {},
+        ),
+        ("SELECT ecole FROM effectifs WHERE ecole NOT IN ('A', 'B')", {}),
+        ("SELECT ecole FROM effectifs WHERE ecole IN (SELECT ecole FROM ecoles)", {}),
+        ("pas du SQL (", {}),
+    ],
+)
+def test_ecoles_et_campagnes_demandees(sql: str, expected: dict[str, set[str]]) -> None:
+    assert requested_values(sql) == expected
+
+
+def test_avertissement_ecole_ou_campagne_sans_donnee() -> None:
+    """F29 : trois écoles demandées, une sans donnée ; deux campagnes, une absente."""
+    sql = (
+        "SELECT ecole, campagne, effectif FROM effectifs "
+        "WHERE ecole IN ('MARSEILLE', 'LYON', 'NICE') AND campagne IN (2025, 2026)"
+    )
+    rows = result(["ecole", "campagne", "effectif"], [["MARSEILLE", 2026, 900], ["LYON", 2026, 1200]])
+    warnings = warnings_for("Effectifs 2025 et 2026 ?", rows, columns_of(rows), [], 1000, sql=sql)
+    missing = [w.message for w in warnings if w.code == "missing_data"]
+    assert missing == ["Aucune donnée dans les fiches pour : école NICE ; campagne 2025."]
+    single = result(["ecole", "effectif"], [["MARSEILLE", 900]])
+    sql_one = "SELECT ecole, effectif FROM effectifs WHERE ecole = 'MARSEILLE'"
+    assert warnings_for("q", single, columns_of(single), [], 1000, sql=sql_one) == []
