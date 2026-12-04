@@ -29,6 +29,18 @@ services:
       # Rôle de lecture du moteur (F17) : mot de passe appliqué par `tai-ingest` à chaque migration.
       NL2SQL_READER_PASSWORD: ${NL2SQL_READER_PASSWORD:-tai11-reader-dev}
       NL2SQL_DATABASE_URL: postgresql://nl2sql_reader:${NL2SQL_READER_PASSWORD:-tai11-reader-dev}@db:5432/${POSTGRES_DB:-tai11}
+      # Modèle local (Ollama ou llama.cpp) lancé sur l'hôte. Sous Linux, ne pas exposer Ollama
+      # sur toutes les interfaces (OLLAMA_HOST=0.0.0.0) : son API n'a pas d'authentification.
+      TAI_LLM_LOCAL_URL: ${TAI_LLM_LOCAL_URL:-http://host.docker.internal:11434/v1}
+      # Clés des fournisseurs LLM, nommées une à une : Compose les lit dans .env s'il existe.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - .:/workspace
       # Environnement Linux séparé de celui de l'hôte (.venv Windows) et caches persistants.
