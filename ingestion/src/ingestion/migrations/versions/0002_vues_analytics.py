@@ -292,14 +292,17 @@ VIEWS: list[tuple[str, str, str, dict[str, str]]] = [
         "Diplômes d'ingénieur par voie : accréditation CTI, anglais exigé, frais (CTI, rubriques II.1-Dn).",
         rf"""
         WITH agg AS (
+            -- Les libellés sur deux lignes sortent parfois dans le désordre
+            -- (« d'accréditation Durée CTI ») : les filtres ne dépendent pas de l'ordre des mots.
             SELECT {_FACTS_COLUMNS}, formation, voie, min(page) AS page,
                    max(valeur_texte) FILTER (
-                       WHERE indicateur_code = 'II.1-D*-7-1' AND ligne ILIKE 'dur_e d%') AS duree_accreditation,
+                       WHERE indicateur_code = 'II.1-D*-7-1' AND ligne ILIKE '%dur_e%'
+                         AND ligne ILIKE '%accr_ditation%') AS duree_accreditation,
                    max(valeur_num) FILTER (
-                       WHERE indicateur_code = 'II.1-D*-7-1' AND ligne ILIKE 'derni_re rentr_e%')
-                       AS derniere_rentree_accreditee,
+                       WHERE indicateur_code = 'II.1-D*-7-1' AND ligne ILIKE '%derni_re%'
+                         AND ligne ILIKE '%rentr_e%') AS derniere_rentree_accreditee,
                    max(valeur_texte) FILTER (
-                       WHERE indicateur_code = 'II.1-D*-7-1' AND ligne ILIKE 'site%') AS sites,
+                       WHERE indicateur_code = 'II.1-D*-7-1' AND ligne ILIKE '%site(s)%') AS sites,
                    max(valeur_texte) FILTER (
                        WHERE indicateur_code = 'II.1-D*-8.a' AND ligne ILIKE '%nom%'
                          AND ligne NOT ILIKE '%niveau%') AS test_anglais,

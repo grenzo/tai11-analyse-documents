@@ -215,6 +215,10 @@ def test_accreditation_split_over_two_lines_is_read_whole(db: Engine) -> None:
         "WHERE ecole = 'MARSEILLE' AND campagne = 2026 AND voie = 'FC' "
         "AND formation IN ('Informatique', 'Mécanique et énergétique') ORDER BY formation",
     ) == [("Informatique", 5, "maximale"), ("Mécanique et énergétique", 5, "maximale")]
+    # Libellés dans le désordre (« d'accréditation Durée CTI ») compris : aucune durée perdue.
+    assert rows(db, "SELECT count(*) FROM analytics.formations WHERE duree_accreditation_ans IS NULL") == [
+        (0,)
+    ]
 
 
 def test_every_view_and_column_is_commented(db: Engine) -> None:
