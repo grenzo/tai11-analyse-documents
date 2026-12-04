@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from pipeline_fakes import (
     MODEL_ID,
@@ -19,7 +21,7 @@ import tai_llm
 from nl2sql import prompts
 from nl2sql.contract import AbstentionReason, QuestionRequest, ResponseStatus
 from nl2sql.engine import LLMUnavailableError, QuotaExceededError
-from nl2sql.pipeline import Candidate, DatabaseUnavailableError, signature, vote
+from nl2sql.pipeline import Candidate, DatabaseUnavailableError, ModelConfigurationError, signature, vote
 from nl2sql.prompts import Generation, IntentDecision, Linking, Notion
 from nl2sql.sandbox import QueryResult, SandboxError
 from nl2sql.strategy import load_strategy
@@ -378,3 +380,18 @@ def test_hypotheses_et_campagnes_melangees() -> None:
     assert "mixed_campaigns" in [warning.code for warning in response.warnings]
     assert response.chart_suggestion is not None
     assert response.chart_suggestion.type == "line"
+
+
+def test_max_tokens_ramene_au_plafond_du_modele_et_modele_inconnu() -> None:
+    llm = FakeLLM({Generation: [generation()]})
+    llm.config = SimpleNamespace(models={"groq-gpt-oss-20b": SimpleNamespace(max_output_tokens=512)})
+    ask(llm, "s0")
+    assert llm.calls[0].max_tokens == 512
+    llm = FakeLLM({Generation: [generation()]})
+    ask(llm, "s0")
+    assert llm.calls[0].max_tokens == load_strategy("s0").max_tokens
+    unknown = FakeLLM({Generation: [tai_llm.ConfigError("modèle inconnu 'x' ; connus : a, b")]})
+    with pytest.raises(ModelConfigurationError) as raised:
+        ask(unknown, "s0")
+    assert raised.value.http_status == 500
+    assert "connus" not in raised.value.detail

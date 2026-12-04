@@ -48,7 +48,7 @@ class Strategy(BaseModel):
     temperature: Annotated[float, Field(ge=0, le=2)] = 0.0  # premier candidat
     candidate_temperature: Annotated[float, Field(ge=0, le=2)] = 0.7  # candidats suivants
     seed: int = 20270127
-    max_tokens: Annotated[int, Field(gt=0, le=8192)] = 1024
+    max_tokens: Annotated[int, Field(gt=0, le=8192)] = 2048
 
     @property
     def hash(self) -> str:

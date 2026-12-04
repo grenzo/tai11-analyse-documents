@@ -86,6 +86,12 @@ OUT_OF_SCOPE_MESSAGE = "Les fiches CTI et DEFI ne permettent pas de répondre à
 Executor = Callable[[ValidatedSQL], QueryResult]
 
 
+class ModelConfigurationError(EngineError):
+    code = "engine_error"
+    http_status = 500
+    title = "Modèle mal configuré"
+
+
 class DatabaseUnavailableError(EngineError):
     code = "database_unavailable"
     http_status = 503
@@ -297,13 +303,17 @@ class PipelineEngine:
                 strategy.model,
                 messages,
                 schema,
-                max_tokens=strategy.max_tokens,
+                max_tokens=self._output_limit(strategy),
                 temperature=strategy.candidate_temperature if later else strategy.temperature,
                 seed=strategy.seed + (candidate or 0),
             )
         except tai_llm.LLMOutputError as error:
             run.record(step, error.completion, "sortie_invalide", candidate)
             return None
+        except tai_llm.ConfigError as error:
+            # Modèle inconnu ou URL refusée : le message peut citer la configuration, il reste au journal.
+            logger.error("configuration du modèle %s invalide : %s", strategy.model, error)
+            raise ModelConfigurationError(f"Le modèle {strategy.model!r} est mal configuré.") from None
         except tai_llm.QuotaExceededError as error:
             logger.warning("quota LLM atteint (%s) : %s", error.limit, error.detail)
             raise QuotaExceededError(QUOTA_MESSAGE) from None
@@ -312,6 +322,12 @@ class PipelineEngine:
             raise LLMUnavailableError(UNAVAILABLE_MESSAGE) from None
         run.record(step, structured.completion, "ok", candidate)
         return structured.value
+
+    def _output_limit(self, strategy: Strategy) -> int:
+        """`max_tokens` de la stratégie, ramené au plafond du modèle (un modèle local en a un plus bas)."""
+        models: Any = getattr(getattr(self.llm, "config", None), "models", None)
+        model = models.get(strategy.model) if isinstance(models, dict) else None
+        return min(strategy.max_tokens, model.max_output_tokens) if model is not None else strategy.max_tokens
 
     def _intent_response(self, run: _Run, decision: IntentDecision | None) -> QuestionResponse | None:
         if decision is None or decision.decision == "answer":

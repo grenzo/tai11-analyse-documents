@@ -13,4 +13,4 @@ steps:
 temperature: 0.0
 candidate_temperature: 0.7
 seed: 20270127
-max_tokens: 1024
+max_tokens: 2048  # le raisonnement de gpt-oss compte dans les tokens de sortie

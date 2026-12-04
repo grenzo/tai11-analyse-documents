@@ -65,6 +65,7 @@ class Call:
     schema: type[BaseModel]
     temperature: float
     seed: int | None
+    max_tokens: int | None = None
 
     @property
     def text(self) -> str:
@@ -80,6 +81,7 @@ class FakeLLM:
 
     script: dict[type[BaseModel], list[Scripted]]
     calls: list[Call] = field(default_factory=list)
+    config: Any = None  # comme LLMClient.config : plafonds de sortie des modèles
 
     def structured(
         self,
@@ -92,8 +94,8 @@ class FakeLLM:
         seed: int | None = None,
         use_cache: bool = True,
     ) -> Structured[Any]:
-        del max_tokens, use_cache
-        self.calls.append(Call(model_key, list(messages), schema, temperature, seed))
+        del use_cache
+        self.calls.append(Call(model_key, list(messages), schema, temperature, seed, max_tokens))
         queue = self.script[schema]
         item = queue.pop(0) if len(queue) > 1 else queue[0]
         if isinstance(item, Exception):
