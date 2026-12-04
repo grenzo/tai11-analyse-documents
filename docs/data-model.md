@@ -209,11 +209,20 @@ Le test `ingestion/tests/test_analytics.py` importe les 27 fiches utiles et vér
 
 ## 4. Rôles PostgreSQL
 
+Les rôles sont communs à tout le serveur (bases de développement et de test) : la migration `0003` crée `nl2sql_reader` s'il n'existe pas, et son retour arrière retire les droits sans supprimer le rôle. `tai11_owner` et `tai11_app` restent à créer (issue #12) ; en attendant, le compte de `DATABASE_URL` joue les deux rôles.
+
+Sur la base de l'application, la migration `0003` retire aussi à PUBLIC la connexion (accordée ensuite rôle par rôle), les tables temporaires et l'exécution des fonctions qui écrivent des objets volumineux (`lo_create`, `lo_from_bytea`…) : un rôle sans droit qui passerait en lecture-écriture (`SET TRANSACTION READ WRITE`) n'a ainsi plus rien à écrire. La migration `0004` place toutes les vues `analytics` en `security_barrier` : leurs conditions, dont l'exclusion des rubriques personnelles (F9), passent avant tout prédicat de la requête appelante.
+
+Pour les migrations suivantes :
+
+- une vue créée ou recréée dans `analytics` doit l'être avec `WITH (security_barrier = true)`, car `CREATE OR REPLACE VIEW` remplace les options ; le test des droits du rôle échoue sinon ;
+- `ALTER ROLE … SET temp_file_limit` et le retrait d'exécution sur les fonctions de `pg_catalog` exigent un superutilisateur : quand le propriétaire cessera de l'être (issue #12), ces instructions devront passer par un script d'administration.
+
 | Rôle | Droits | Usage |
 |---|---|---|
 | `tai11_owner` | propriétaire des schémas | migrations Alembic |
 | `tai11_app` | lecture `raw`, `core`, `analytics` ; lecture-écriture `app` ; écriture `raw` et `core` pour l'ingestion | API et ingestion |
-| `nl2sql_reader` | `USAGE` + `SELECT` sur `analytics` seulement ; `default_transaction_read_only = on` ; `statement_timeout = 5s` ; `search_path = analytics` | exécution des requêtes générées (F17, phase 4) |
+| `nl2sql_reader` | `USAGE` + `SELECT` sur `analytics` seulement, vues futures comprises (droits par défaut) ; aucun attribut privilégié, `NOINHERIT`, 10 connexions au plus ; `default_transaction_read_only = on`, `statement_timeout = 5s`, `idle_in_transaction_session_timeout = 10s`, `lock_timeout = 1s`, `work_mem = 16MB`, `temp_file_limit = 64MB`, `search_path = analytics` | exécution des requêtes générées (F17) ; créé sans droit de connexion par la migration `0003`, mot de passe appliqué à chaque `tai-ingest` depuis `NL2SQL_READER_PASSWORD` (vérificateur SCRAM calculé côté client) : aucun secret dans les migrations |
 
 ## 5. Cycle de vie d'un document
 
