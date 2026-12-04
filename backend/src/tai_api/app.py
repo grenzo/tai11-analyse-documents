@@ -1,29 +1,27 @@
-"""Application FastAPI : routes v1 et traduction des erreurs du moteur."""
+"""Application FastAPI : routes v1 et traduction des erreurs en problem+json."""
 
 from __future__ import annotations
 
-from typing import Annotated
+import logging
+import threading
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from nl2sql.contract import CONTRACT_VERSION, Problem, QuestionRequest, QuestionResponse
+from nl2sql.contract import CONTRACT_VERSION
 from nl2sql.engine import Engine, EngineError
 from nl2sql.fake import FakeEngine
 from nl2sql.pipeline import PipelineEngine
 from tai_api import __version__
+from tai_api.accounts import check_connection_role
+from tai_api.auth import CSRF_HEADER
+from tai_api.db import make_engine
+from tai_api.errors import ApiError, problem_response
+from tai_api.routes import admin, auth, questions
 from tai_api.settings import EngineKind, Settings
 
-PROBLEM_RESPONSES: dict[int | str, dict[str, object]] = {
-    status: {"model": Problem, "content": {"application/problem+json": {}}, "description": description}
-    for status, description in (
-        (400, "Stratégie demandée non livrée (seulement si le moteur accepte celle de l'appelant)"),
-        (429, "Quota du fournisseur ou limite de débit atteint"),
-        (500, "Erreur interne du moteur"),
-        (503, "Modèle de langage ou base de données indisponible"),
-    )
-}
+logger = logging.getLogger(__name__)
 
 
 def build_engine(settings: Settings) -> Engine:
@@ -34,12 +32,6 @@ def build_engine(settings: Settings) -> Engine:
             return PipelineEngine.from_env()
 
 
-def get_engine(request: Request) -> Engine:
-    """Dépendance FastAPI : le moteur construit au démarrage de l'application."""
-    engine: Engine = request.app.state.engine
-    return engine
-
-
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
     app = FastAPI(
@@ -47,29 +39,47 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         summary="Questions en français sur les fiches CTI et DEFI, réponses vérifiables.",
     )
+    app.state.settings = config
+    if config.engine is EngineKind.PIPELINE and not config.accounts:
+        logger.warning(
+            "Vrai moteur sans comptes (TAI_ALLOW_ANONYMOUS_PIPELINE) : ni limite de débit ni journal ; "
+            "réservé à un poste de développement."
+        )
     app.state.engine = build_engine(config)
+    # Questions simultanées dans ce processus : borne les fils, les appels au LLM et les
+    # connexions de nl2sql_reader (10 au plus) ; au-delà, 503 `busy` plutôt qu'une file.
+    app.state.engine_slots = threading.BoundedSemaphore(config.engine_concurrency)
+    url = config.database_url
+    app.state.db = make_engine(url.get_secret_value()) if url else None
+    if app.state.db is not None:
+        with app.state.db.connect() as conn:
+            check_connection_role(conn)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_methods=["GET", "POST", "PATCH"],
+        allow_headers=["Content-Type", CSRF_HEADER],
     )
 
     @app.exception_handler(EngineError)
     async def engine_error_handler(_: Request, exc: EngineError) -> JSONResponse:
-        problem = Problem(title=exc.title, status=exc.http_status, detail=exc.detail, code=exc.code)
-        return JSONResponse(
-            problem.model_dump(), status_code=exc.http_status, media_type="application/problem+json"
-        )
+        return problem_response(exc.http_status, exc.code, exc.title, exc.detail)
+
+    @app.exception_handler(ApiError)
+    async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
+        return problem_response(exc.status, exc.code, exc.title, exc.detail, exc.headers)
 
     @app.get("/api/health", tags=["supervision"])
     def health() -> dict[str, str]:
-        """Sonde de vie pour les healthchecks (F51)."""
-        return {"status": "ok", "version": __version__, "contract": CONTRACT_VERSION}
+        """Sonde de vie (F51) ; `accounts` vaut `on` avec comptes, `off` en mode démonstration."""
+        return {
+            "status": "ok",
+            "version": __version__,
+            "contract": CONTRACT_VERSION,
+            "accounts": "on" if config.accounts else "off",
+        }
 
-    @app.post("/api/v1/questions", tags=["questions"], responses=PROBLEM_RESPONSES)
-    def ask(body: QuestionRequest, engine: Annotated[Engine, Depends(get_engine)]) -> QuestionResponse:
-        """Pose une question en français et renvoie la réponse complète (F19, F23 à F30)."""
-        return engine.ask(body)
-
+    app.include_router(questions.router)
+    app.include_router(auth.router)
+    app.include_router(admin.router)
     return app

@@ -30,9 +30,28 @@ flowchart LR
 | `normalize.py` | Règles déterministes : code normalisé, voie et sexe tirés des libellés, spécialité des formations |
 | `db.py`, `migrations/` | Schéma `raw`/`core` (SQLAlchemy Core) et migrations Alembic ; un test vérifie qu'ils concordent |
 | `migrations/versions/0002_vues_analytics.py` | Vues `analytics` commentées, seule surface du LLM (SPEC §8.2) |
+| `migrations/versions/0003_…`, `0005_schema_app.py` | Rôles de connexion `nl2sql_reader`, `app_rw`, `ingest_rw` ; schéma `app` du backend et extension pgvector |
 | `data/ecoles.csv` | Référentiel des écoles et motifs de reconnaissance |
 | `data/indicateurs.csv` | Catalogue relu : libellé, thème, unité, type, rubriques personnelles (F8, F9) |
 | `data/correspondances.csv` | Codes renumérotés d'une campagne à l'autre (DEFI) |
+
+## Migrations et rôles PostgreSQL
+
+`tai-ingest` applique les migrations avant tout import (`--migrer-seulement` pour s'arrêter là), avec le compte
+propriétaire de `DATABASE_URL`. La chaîne Alembic est commune à tout le projet : elle crée aussi le schéma `app`
+du backend, dont le modèle de référence est `backend/src/tai_api/db.py` ([ADR 0007](../docs/adr/0007-comptes-sessions-journal.md)).
+
+Les migrations créent trois rôles de connexion, sans droit de connexion ni mot de passe. À chaque migration,
+`tai-ingest` donne à chacun le mot de passe de sa variable, si elle est définie (seul un vérificateur SCRAM part au serveur) :
+
+| Rôle | Variable | Droits |
+|---|---|---|
+| `nl2sql_reader` | `NL2SQL_READER_PASSWORD` | lecture des vues `analytics` (moteur) |
+| `app_rw` | `APP_RW_PASSWORD` | lecture-écriture sur `app` (API) |
+| `ingest_rw` | `INGEST_RW_PASSWORD` | lecture-écriture sur `raw` et `core` (worker d'import, phase 6) |
+
+Détail des droits : [modèle de données §4](../docs/data-model.md#4-rôles-postgresql). Les rôles sont communs à
+tout le serveur : un retour arrière retire leurs droits sur la base sans les supprimer.
 
 ## Ajouter un type de document
 
@@ -59,5 +78,6 @@ puis `make oracle`.
 
 - `uv run pytest ingestion/tests -m "not integration"` : règles, plugins et corrections d'extraction (quelques secondes).
 - `uv run pytest ingestion/tests -m integration` : base dédiée `<base>_test` (jamais la base de développement), idempotence, doublons, unicité, reprise, provenance, et oracle sur deux fiches.
+- `test_roles.py` (intégration) : schéma `app`, extension pgvector rangée dans `app`, droits exacts des trois rôles de connexion, retour arrière.
 - `test_analytics.py` (intégration) : importe 27 fiches et vérifie les réponses aux questions de référence B01–B19 sur les vues `analytics`, les commentaires de toutes les colonnes et l'absence de données personnelles.
 - `make oracle` : rapport complet sur les 44 PDF, [docs/ingestion/oracle.md](../docs/ingestion/oracle.md) (fidélité du portage, puis effet des corrections ; 3 processus, `ORACLE_PROCESSUS` pour changer).

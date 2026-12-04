@@ -72,4 +72,4 @@ La calibration (isotonique ou Platt, mesurée par l'ECE) remplacera ces poids en
 - Chaque réponse non vide cite au moins une page de PDF obtenue par une requête vérifiable, ou bien le pipeline s'abstient.
 - Le banc (phase 5) peut rejouer chaque stratégie, chaque ablation (`Strategy.without`) et chaque modèle, avec la trace des étapes (`PipelineRun.trace`).
 - À reprendre en phase 5 : la calibration du score, le seuil d'abstention sur confiance faible, et la sur-citation des agrégats triés et limités (restreindre la provenance aux groupes du résultat).
-- Avant d'exposer `TAI_ENGINE=pipeline` hors du poste de développement : la limite de débit par utilisateur (NF8, phase 6).
+- Avant d'exposer `TAI_ENGINE=pipeline` hors du poste de développement : la limite de débit par utilisateur (NF8, phase 6). Fait : [ADR 0007](0007-comptes-sessions-journal.md), le vrai moteur exige désormais des comptes.

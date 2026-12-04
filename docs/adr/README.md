@@ -10,5 +10,6 @@ Chaque choix structurant fait l'objet d'un ADR court : contexte, options, décis
 | [0004](0004-modele-de-donnees.md) | Modèle de données : faits d'indicateurs et vues thématiques | accepté | 03/12/2026 |
 | [0005](0005-client-llm-maison.md) | Client LLM maison sur la bibliothèque standard, plutôt que LiteLLM ou les SDK | accepté | 04/12/2026 |
 | [0006](0006-pipeline-provenance-vote-confiance.md) | Pipeline S0–S6 : provenance dérivée du SQL, vote sur le résultat, abstention sans source | accepté | 04/12/2026 |
+| [0007](0007-comptes-sessions-journal.md) | Comptes locaux, sessions en base, journal pseudonymisé et rôles de connexion séparés | accepté | 04/12/2026 |
 
 Modèle de nommage : `NNNN-titre-en-kebab-case.md`. Une décision remplacée n'est pas supprimée : son statut devient « remplacé par NNNN ».
