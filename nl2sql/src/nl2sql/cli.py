@@ -126,7 +126,7 @@ def _schema(arguments: argparse.Namespace, out: TextIO) -> int:
         else SchemaCatalog.from_database(reader_url())
     )
     if arguments.save:
-        arguments.save.write_text(catalog.to_json(), encoding="utf-8")
+        arguments.save.write_text(catalog.to_json(), encoding="utf-8", newline="\n")
     views = [view.strip() for view in arguments.views.split(",")] if arguments.views else None
     text = render(catalog, enriched=not arguments.raw, views=views)
     print(text, file=out)

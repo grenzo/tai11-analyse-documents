@@ -157,8 +157,8 @@ from nl2sql.pipeline import PipelineEngine
 
 engine = PipelineEngine.from_env()
 run = engine.run(QuestionRequest(question="…", strategy="s5"))
-run.response   # QuestionResponse (contrat v1)
-run.trace      # étapes, tokens, latences, issues : pour le banc
+run.response  # QuestionResponse (contrat v1)
+run.trace  # étapes, tokens, latences, issues : pour le banc
 ```
 
 Exécuter une requête validée, sans LLM :

@@ -56,7 +56,7 @@ Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-we
 | 1 — Spécification | [SPEC](SPEC.md) (F1–F53, NF1–NF17), [PLAN](PLAN.md), modèle de menace, protocole du banc | ✅ validée le 03/12/2026 |
 | 2 — Fondations | Monorepo uv, conteneur de dev, CI, contrat de réponse v1, API et moteur simulés, squelette de l'interface | ✅ |
 | 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | en cours : modèle de données ✅, ingestion ✅, vues `analytics` ✅ ; qualité d'extraction à venir |
-| 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | en cours : validateur SQL, rôle `nl2sql_reader`, bac à sable et corpus adversarial de 77 requêtes ✅ ([#31](https://github.com/grenzo/tai11-analyse-documents/pull/31)) ; abstraction des fournisseurs LLM ✅ ([#34](https://github.com/grenzo/tai11-analyse-documents/pull/34)) ; pipeline S0–S6 et confiance en cours |
+| 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | en cours : validateur SQL, rôle `nl2sql_reader`, bac à sable et corpus adversarial de 77 requêtes ✅ ([#31](https://github.com/grenzo/tai11-analyse-documents/pull/31)) ; abstraction des fournisseurs LLM ✅ ([#34](https://github.com/grenzo/tai11-analyse-documents/pull/34)) ; pipeline S0–S6, provenance et confiance provisoire ✅ ([ADR 0006](docs/adr/0006-pipeline-provenance-vote-confiance.md)) ; calibration en phase 5 |
 | 5 — Banc | 150–200 questions doublement validées, matrice modèles × stratégies, rapport | à venir |
 | 6 — Interface | Pages Question, Tableaux de bord, Documents, Administration | à venir |
 | 7 — Déploiement | Production, charge, recette avec des collègues | à venir |
@@ -98,7 +98,9 @@ flowchart LR
 │   ├── src/tai_api/        application, configuration, export OpenAPI
 │   └── tests/
 ├── nl2sql/                 moteur Text-to-SQL (paquet tai11-nl2sql, testable sans le web)
-│   ├── src/nl2sql/         contrat de réponse v1, validateur SQL, bac à sable d'exécution, moteur simulé
+│   ├── src/nl2sql/         contrat v1, pipeline S0–S6, validateur SQL, bac à sable, provenance, moteur simulé
+│   │   ├── strategies/     stratégies S0 à S6 (YAML versionnés, hachés dans chaque réponse)
+│   │   ├── examples/       exemples few-shot validés
 │   │   └── fixtures/       réponses enregistrées : succès, vide, clarification, abstention
 │   └── tests/              dont le corpus adversarial (77 requêtes hostiles)
 ├── ingestion/              PDF → PostgreSQL : extracteurs en plugins, migrations, catalogue d'indicateurs
@@ -159,7 +161,7 @@ Avec VS Code, « Reopen in Container » ouvre directement le projet dans le cont
 - Interface : http://localhost:5173
 - Documentation interactive de l'API : http://localhost:8000/docs
 
-L'API seule se lance aussi sur l'hôte, sans Docker : `uv run uvicorn tai_api.app:create_app --factory --reload`. Pour l'instant, l'API répond avec le **moteur simulé** : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
+L'API seule se lance aussi sur l'hôte, sans Docker : `uv run uvicorn tai_api.app:create_app --factory --reload`. Par défaut, l'API répond avec le **moteur simulé** (le vrai moteur s'active avec `TAI_ENGINE=pipeline`, une base ingérée et une clé de fournisseur dans `.env` : voir le [README du moteur](nl2sql/README.md#utilisation)) : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
 
 | La question contient… | Réponse simulée |
 |---|---|
@@ -193,6 +195,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make ingest` | Importe les PDF de `documents_brut/` (migrations comprises ; idempotent) |
 | `make ingest-reload` | Recharge les faits après une modification du catalogue d'indicateurs |
 | `make oracle` | Compare l'extraction au prototype sur tout le corpus (`docs/ingestion/oracle.md`) |
+| `uv run nl2sql ask "…" --strategy s4` | Pose une question au vrai moteur depuis le terminal (`--json`, `--trace`, `--model`) ; voir aussi `nl2sql strategies` et `nl2sql schema` |
 | `make up` / `make down` | Démarre / arrête PostgreSQL |
 | `make openapi` | Régénère l'instantané du contrat après un changement voulu |
 | `make bench`, `bench-test`, `e2e`, `deploy`, `zip` | Réservées aux phases suivantes (elles l'indiquent) |
@@ -215,7 +218,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | [PLAN.md](PLAN.md) | Jalons datés, lots des deux binômes, risques et plans B |
 | [docs/audit.md](docs/audit.md) | Audit chiffré du prototype : extraction, moteur, sécurité, dette technique |
 | [docs/data-model.md](docs/data-model.md) | Modèle de données : MCD, MLD par schéma, vues `analytics`, rôles, cycle de vie d'un document |
-| [nl2sql/README.md](nl2sql/README.md) | Moteur : couches de sécurité (validateur, rôle, bac à sable), utilisation, tests |
+| [nl2sql/README.md](nl2sql/README.md) | Moteur : pipeline S0–S6, couches de sécurité (validateur, rôle, bac à sable), commande `nl2sql`, tests |
 | [llm/README.md](llm/README.md) | Fournisseurs LLM : configuration, cache, limites, coût et plafond, garanties testées |
 | [docs/adr/](docs/adr/README.md) | Décisions d'architecture |
 | [docs/threat-model.md](docs/threat-model.md) | Menaces (injection de prompt, SQL destructeur, exfiltration…), parades, vérifications |
