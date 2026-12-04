@@ -161,7 +161,7 @@ Avec VS Code, « Reopen in Container » ouvre directement le projet dans le cont
 - Interface : http://localhost:5173
 - Documentation interactive de l'API : http://localhost:8000/docs
 
-L'API seule se lance aussi sur l'hôte, sans Docker : `uv run uvicorn tai_api.app:create_app --factory --reload`. Par défaut, l'API répond avec le **moteur simulé** (le vrai moteur s'active avec `TAI_ENGINE=pipeline`, une base ingérée, `NL2SQL_DATABASE_URL` et une clé de fournisseur exportées dans le terminal, car uvicorn lancé ainsi ne lit pas `.env` : voir le [README du moteur](nl2sql/README.md#utilisation)) : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
+L'API seule se lance aussi sur l'hôte, sans Docker : `uv run uvicorn tai_api.app:create_app --factory --reload`. Par défaut, l'API répond avec le **moteur simulé** (le vrai moteur s'active avec `TAI_ENGINE=pipeline`, une base ingérée, `NL2SQL_DATABASE_URL` et une clé de fournisseur exportées dans le terminal : le moteur lit ces variables dans l'environnement du processus, pas dans `.env` : voir le [README du moteur](nl2sql/README.md#utilisation)) : des réponses enregistrées, construites à partir de vraies valeurs des fiches. Le scénario dépend de mots-clés de la question, ce qui permet de voir tous les états de l'interface :
 
 | La question contient… | Réponse simulée |
 |---|---|

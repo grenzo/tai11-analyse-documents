@@ -19,7 +19,9 @@ requête valide devient une abstention motivée.
 
 Garde-fous de coût (T7, NF8) : la stratégie demandée par l'appelant n'est suivie que si
 `allow_request_strategy` est vrai (banc, commande `nl2sql`), et une échéance par question
-arrête les auto-corrections et les candidates restantes une fois dépassée.
+arrête les auto-corrections et les candidates restantes une fois dépassée (API seulement :
+le banc tourne sans échéance, protocole §7). Elle est vérifiée entre les étapes et
+n'interrompt pas un appel en cours, borné par le client LLM.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import os
 import time
 import uuid
@@ -59,7 +62,7 @@ from nl2sql.fewshot import ExampleStore
 from nl2sql.prompts import Generation, IntentDecision, Linking
 from nl2sql.provenance import collect_sources, describe_documents
 from nl2sql.sandbox import QueryResult, SandboxError, execute, reader_url
-from nl2sql.schema import SAMPLES_ENV, SchemaCatalog, render
+from nl2sql.schema import GLOSSARY, SAMPLES_ENV, SchemaCatalog, render
 from nl2sql.strategy import Strategy, StrategyError, load_strategy
 from nl2sql.validator import DEFAULT_MAX_ROWS, SQLRejectedError, ValidatedSQL, validate_sql
 from tai_llm import LLMClient, Message
@@ -69,7 +72,8 @@ logger = logging.getLogger(__name__)
 MODEL_ENV = "NL2SQL_MODEL"
 DEADLINE_ENV = "NL2SQL_DEADLINE_S"
 REQUEST_STRATEGY_ENV = "NL2SQL_ALLOW_REQUEST_STRATEGY"
-DEFAULT_DEADLINE_S = 90.0
+DEFAULT_DEADLINE_S = 90.0  # défaut de `from_env` (API) ; le constructeur n'en impose aucune
+MAX_DEADLINE_S = 600.0
 MAX_ASSUMPTIONS = 5
 # Au-delà, le schéma des vues retenues dépasserait le budget d'un appel (NF4 : 2 500 tokens) ;
 # le prompt de linking demande d'ailleurs 1 à 4 vues.
@@ -115,6 +119,22 @@ class DatabaseUnavailableError(EngineError):
     code = "database_unavailable"
     http_status = 503
     title = "Base de données indisponible"
+
+
+def _deadline(raw: str | None) -> float | None:
+    """`NL2SQL_DEADLINE_S` : secondes (1 à 600), `off` pour aucune échéance, 90 s si absente."""
+    text = (raw or "").strip().lower()
+    if not text:
+        return DEFAULT_DEADLINE_S
+    if text in {"off", "aucune", "none"}:
+        return None
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not (math.isfinite(value) and 0 < value <= MAX_DEADLINE_S):
+        raise ModelConfigurationError(f"{DEADLINE_ENV} : nombre de secondes entre 1 et 600, ou « off ».")
+    return value
 
 
 @dataclass(frozen=True)
@@ -254,7 +274,7 @@ class PipelineEngine:
         exclude_examples: Iterable[str] = (),
         max_rows: int = DEFAULT_MAX_ROWS,
         allow_request_strategy: bool = False,
-        deadline_s: float = DEFAULT_DEADLINE_S,
+        deadline_s: float | None = None,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self.catalog = catalog
@@ -266,7 +286,14 @@ class PipelineEngine:
         self.exclude_examples = tuple(exclude_examples)
         self.max_rows = max_rows
         self.allow_request_strategy = allow_request_strategy
+        if deadline_s is not None and not (math.isfinite(deadline_s) and 0 <= deadline_s <= MAX_DEADLINE_S):
+            raise ValueError(f"échéance hors de [0, {MAX_DEADLINE_S:g}] s : {deadline_s!r}")
         self.deadline_s = deadline_s
+        self._known = {
+            column: frozenset(values)
+            for column in ("ecole", "campagne")
+            if (values := catalog.samples_of(column))
+        }
         self._monotonic = monotonic
         self._overview = catalog.render_overview()
         self._catalog_hash = hashlib.sha256(catalog.to_json().encode("utf-8")).hexdigest()
@@ -281,6 +308,7 @@ class PipelineEngine:
             strategy = load_strategy(env.get("NL2SQL_STRATEGY") or None)
         except StrategyError as error:
             raise ModelConfigurationError(str(error)) from None
+        deadline = _deadline(env.get(DEADLINE_ENV))
         catalog = SchemaCatalog.from_database(url, samples=samples)
         return cls(
             catalog,
@@ -289,7 +317,7 @@ class PipelineEngine:
             strategy=strategy,
             model=env.get(MODEL_ENV) or None,
             allow_request_strategy=env.get(REQUEST_STRATEGY_ENV, "").strip().lower() in {"1", "true", "oui"},
-            deadline_s=float(env.get(DEADLINE_ENV) or DEFAULT_DEADLINE_S),
+            deadline_s=deadline,
         )
 
     # --- Interface Engine ----------------------------------------------------------------
@@ -299,26 +327,30 @@ class PipelineEngine:
 
     def strategy_for(self, request: QuestionRequest) -> Strategy:
         """Stratégie de la requête si l'appelant y est autorisé, sinon celle du moteur (T7)."""
-        try:
-            if request.strategy and self.allow_request_strategy:
+        if request.strategy and self.allow_request_strategy:
+            try:
                 strategy = load_strategy(request.strategy)
-            else:
+            except StrategyError:
+                raise StrategyUnavailableError(
+                    f"La stratégie {request.strategy} n'est pas livrée (s0 à s6)."
+                ) from None
+        else:
+            try:
                 strategy = self.default_strategy or load_strategy()
-        except StrategyError:
-            raise StrategyUnavailableError(
-                f"La stratégie {request.strategy or 'par défaut'} n'est pas livrée (s0 à s6)."
-            ) from None
+            except StrategyError as error:  # configuration du serveur, pas erreur de l'appelant
+                raise ModelConfigurationError(str(error)) from None
         return strategy.with_model(self.model) if self.model else strategy
 
     def fingerprint(self, strategy: Strategy) -> str:
         """`meta.strategy_hash` : empreinte de la stratégie, puis de tout ce qui façonne les prompts.
 
         Les 16 premiers caractères sont ceux de `Strategy.hash` (`nl2sql strategies`) ; les 8
-        suivants couvrent les gabarits, les exemples, le schéma vu par le modèle et le plafond
-        de tokens effectif (NF16 : deux réponses de même empreinte ont eu les mêmes entrées).
+        suivants couvrent les gabarits, le glossaire, les exemples, le catalogue, le plafond de
+        tokens effectif et l'échéance (NF16). Le code qui assemble les prompts n'y entre pas :
+        le banc enregistre aussi le commit.
         """
-        parts = [prompts.PROMPTS_HASH, self.examples.fingerprint, self._catalog_hash]
-        parts.append(str(self._output_limit(strategy)))
+        parts = [prompts.PROMPTS_HASH, *GLOSSARY, self.examples.fingerprint, self._catalog_hash]
+        parts += [str(self._output_limit(strategy)), str(self.deadline_s)]
         rest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:8]
         return f"{strategy.hash}.{rest}"
 
@@ -374,6 +406,8 @@ class PipelineEngine:
         return render(self.catalog, enriched=enriched, views=views)
 
     def _late(self, run: _Run) -> bool:
+        if self.deadline_s is None:
+            return False
         return self._monotonic() - run.started >= self.deadline_s
 
     # --- Étapes --------------------------------------------------------------------------
@@ -604,7 +638,7 @@ class PipelineEngine:
         )
         confidence = assess(signals, linking_measured=coverage is not None, assumptions=len(assumptions))
         warnings = answer.warnings_for(
-            run.question, result, columns, documents, self.max_rows, sql=validated.sql
+            run.question, result, columns, documents, self.max_rows, sql=validated.sql, known=self._known
         )
         if clipped:
             warnings.append(

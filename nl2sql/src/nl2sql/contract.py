@@ -92,7 +92,12 @@ class QuestionRequest(_Model):
     strategy: Annotated[
         str | None,
         Field(
-            default=None, pattern=r"^s[0-9]$", description="Stratégie forcée (s0 à s6) ; défaut : production."
+            default=None,
+            pattern=r"^s[0-9]$",
+            description=(
+                "Stratégie demandée (s0 à s6), suivie seulement si le moteur l'autorise "
+                "(banc, diagnostic) ; sinon, celle de production."
+            ),
         ),
     ] = None
 

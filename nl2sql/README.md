@@ -167,7 +167,7 @@ uv run nl2sql schema --views effectifs      # schéma tel que le voit le modèle
 | `NL2SQL_MODEL` | modèle imposé (clé de la configuration `tai_llm`) | celui de la stratégie |
 | `NL2SQL_EXAMPLES` | fichier JSONL d'exemples few-shot supplémentaires | aucun |
 | `NL2SQL_ALLOW_REQUEST_STRATEGY` | `1` : suivre le champ `strategy` de la requête (banc) | ignoré |
-| `NL2SQL_DEADLINE_S` | échéance par question, en secondes | `90` |
+| `NL2SQL_DEADLINE_S` | échéance par question, en secondes (1 à 600) ; `off` : aucune (banc) | `90` |
 | `NL2SQL_SCHEMA_SAMPLES` | `off` : aucune valeur d'exemple dans les prompts | `on` |
 
 La commande `nl2sql ask` suit toujours `--strategy` : c'est un outil de diagnostic local.

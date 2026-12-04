@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from typing import Any
 
 import sqlglot
@@ -25,7 +25,10 @@ LABELS = frozenset(LABEL_PREFERENCE) | {"indicateur_libelle", "valeur_texte", "p
 MAX_BAR_ROWS = 25
 _EVOLUTION = re.compile(r"\b(evolu\w*|progress\w*|chang\w*|entre|depuis|tendance)\b")
 _YEAR = re.compile(r"\b20[12]\d\b")
-# Colonnes dont les valeurs demandées doivent se retrouver dans le résultat (F29).
+# Colonnes dont les valeurs demandées doivent se retrouver dans le résultat (F29). Un littéral
+# écrit par le LLM n'est recopié dans un avertissement que s'il a la forme d'un code (T14).
+_CODE = {"ecole": re.compile(r"^[A-Z0-9-]{1,40}$"), "campagne": re.compile(r"^20[0-9]{2}$")}
+MAX_LISTED = 10
 FILTERED: dict[str, Callable[[str], str]] = {"ecole": str.upper, "campagne": str}
 
 
@@ -131,17 +134,46 @@ def requested_values(sql: str) -> dict[str, set[str]]:
     return found
 
 
-def _missing(result: QueryResult, sql: str | None) -> list[str]:
-    """Écoles ou campagnes demandées par le SQL qui n'ont aucune ligne dans le résultat (F29)."""
+def _name_key(text: str) -> str:
+    return f" {normalize(text).replace('-', ' ')} "
+
+
+def _present(result: QueryResult, column: str, wanted: Set[str]) -> set[str] | None:
+    """Valeurs demandées présentes dans le résultat ; None si le résultat ne permet pas de le dire.
+
+    Le moteur affiche souvent `nom_ecole` (« Polytech Annecy-Chambéry ») plutôt que le code :
+    un code est alors présent si son nom figure dans l'un des noms affichés.
+    """
+    if column in result.columns:
+        index = result.columns.index(column)
+        return {FILTERED[column](str(row[index])) for row in result.rows if row[index] is not None}
+    if column == "ecole" and "nom_ecole" in result.columns:
+        index = result.columns.index("nom_ecole")
+        names = [_name_key(str(row[index])) for row in result.rows if row[index] is not None]
+        return {code for code in wanted if any(_name_key(code) in name for name in names)}
+    return None
+
+
+def _missing(result: QueryResult, sql: str | None, known: Mapping[str, Set[str]]) -> list[str]:
+    """Écoles ou campagnes demandées par le SQL qui n'ont aucune ligne dans le résultat (F29).
+
+    `known` restreint aux codes du catalogue quand il en a : un littéral inventé n'est pas cité.
+    """
     if sql is None:
         return []
     missing = []
     for column, wanted in requested_values(sql).items():
-        if column not in result.columns or len(wanted) < 2:
+        if len(wanted) < 2:
             continue  # une seule valeur demandée et des lignes : elle est présente
-        index = result.columns.index(column)
-        present = {FILTERED[column](str(row[index])) for row in result.rows if row[index] is not None}
-        absent = sorted(wanted - present)
+        present = _present(result, column, wanted)
+        if present is None:
+            continue
+        allowed = known.get(column)
+        absent = sorted(
+            value
+            for value in wanted - present
+            if _CODE[column].match(value) and (not allowed or value in allowed)
+        )[:MAX_LISTED]
         if absent:
             label = "école" if column == "ecole" else "campagne"
             missing.append(f"{label}{'s' if len(absent) > 1 else ''} {', '.join(absent)}")
@@ -156,6 +188,7 @@ def warnings_for(
     max_rows: int,
     *,
     sql: str | None = None,
+    known: Mapping[str, Set[str]] | None = None,
 ) -> list[ResponseWarning]:
     warnings = []
     if result.truncated:
@@ -180,7 +213,7 @@ def warnings_for(
     if any(row[i] is None for row in result.rows for i in measures):
         message = "Certaines valeurs sont absentes des fiches (cases vides ou non renseignées)."
         warnings.append(ResponseWarning(code=WarningCode.MISSING_DATA, message=message))
-    if missing := _missing(result, sql):
+    if missing := _missing(result, sql, known or {}):
         message = f"Aucune donnée dans les fiches pour : {' ; '.join(missing)}."
         warnings.append(ResponseWarning(code=WarningCode.MISSING_DATA, message=message))
     campaigns = _campaigns(result, documents)

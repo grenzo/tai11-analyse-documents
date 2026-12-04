@@ -160,6 +160,7 @@ Pour chaque échec : **mauvaise table ou vue**, **mauvaise colonne**, **jointure
 ## 7. Procédure et reproductibilité
 
 1. Instantané de la base (`pg_dump` du schéma `analytics`) haché et versionné ; résultats de référence générés sur cet instantané.
+   Le moteur du banc tourne **sans échéance par question** (`NL2SQL_DEADLINE_S=off`, ou construction directe de `PipelineEngine`) et suit la stratégie demandée (`NL2SQL_ALLOW_REQUEST_STRATEGY=1`) : une échéance couperait des candidates selon les attentes de quota, et N ne serait plus celui de la stratégie. Chaque ligne de résultat enregistre `meta.strategy_hash`, qui couvre aussi l'échéance. *Ajouté le 04/12/2026 (ADR 0006).*
 2. `make bench` : matrice dev → `eval/results/<run_id>/*.jsonl` (une ligne par question et par configuration : SQL, résultat, statut, confiance, signaux, tokens, latence, coût, identifiant exact et empreinte du modèle, hachage de la stratégie, commit du code) → `docs/benchmark/report.md` et figures dans `rapport/figures/`.
 3. `make bench-test` : idem sur le test, sortie limitée aux métriques agrégées.
 4. Rien n'est calculé à la main : le rapport et les figures sont **entièrement régénérés** à partir des JSONL.
@@ -186,6 +187,6 @@ Pour chaque échec : **mauvaise table ou vue**, **mauvaise colonne**, **jointure
 | Date de gel | — |
 | SHA-256 de `eval/dataset/test/questions.jsonl` | — |
 | SHA-256 du dump `analytics` de référence | — |
-| Hachages de `nl2sql/strategies/s0.yaml` … `s6.yaml` | — |
+| Hachages de `nl2sql/src/nl2sql/strategies/s0.yaml` … `s6.yaml` et empreintes `Strategy.hash` | — |
 | Identifiants exacts des modèles | — |
 | Commit du code évalué | — |

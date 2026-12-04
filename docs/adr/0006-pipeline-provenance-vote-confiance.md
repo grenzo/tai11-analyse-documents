@@ -37,7 +37,7 @@ Quand la requête ne lit aucune vue munie de `document_id` (catalogue des rubriq
 
 Les signaux (`candidates_total`, `candidates_agreeing`, `self_corrections`, `linking_coverage`, `empty_result`) sont ceux du contrat et ne changeront pas. Le score est une pondération *a priori* (accord 0,35, couverture 0,25, corrections 0,2, résultat non vide 0,2, moins 10 % par hypothèse) :
 
-- un signal non mesuré vaut 0,6 : pas de vote, pas de linking, ou un linking dont la sortie est illisible ou ne nomme aucune notion ;
+- un signal non mesuré vaut 0,6 : pas de vote, pas de linking, ou un linking dont la sortie est illisible ou ne nomme aucune notion ; le contrat exige une valeur, et `linking_coverage` vaut alors 1,0 par convention : la calibration de la phase 5 lira la trace (étape `linking`) pour distinguer « non mesuré » de « complet » ;
 - sans vote ni linking, le score plafonne donc à 0,76, sous le seuil « élevée » (0,8) ;
 - chaque réponse le signale : « Score provisoire : sa calibration sur le jeu de développement est à venir ».
 
@@ -51,9 +51,9 @@ La calibration (isotonique ou Platt, mesurée par l'ECE) remplacera ces poids en
 - **Few-shot** : 21 exemples livrés, vérifiés sur la base, sans recouvrement avec les questions de référence de l'audit. Sélection TF-IDF, la question posée et les questions passées dans `exclude_examples` sont écartées (règle du banc). `ExampleStore.overlapping` fait le contrôle du protocole (§2.5 : cosinus < 0,9 et SQL différent) ; le banc l'appellera avant toute mesure.
 - **Candidates** : la première à température 0, les suivantes à 0,7, graines fixes (protocole §3.1, précisé le 04/12/2026). La graine entre dans la clé du cache du client LLM même quand le fournisseur ne la reçoit pas (Anthropic) : sinon les candidates reliraient la même réponse et le vote serait unanime par construction.
 - **Stratégie de production** : S4 tant que le banc n'a pas tranché ; `NL2SQL_STRATEGY` et `NL2SQL_MODEL` la remplacent. Le champ `strategy` de la requête est **ignoré par défaut** : S6 coûte jusqu'à 17 appels au LLM contre 4 en S4, et l'API n'a pas encore de limite par utilisateur (T7, NF8). Le banc et la commande `nl2sql` l'activent (`NL2SQL_ALLOW_REQUEST_STRATEGY`) ; une stratégie non livrée donne alors `400 strategy_unavailable`.
-- **Échéance par question** (`NL2SQL_DEADLINE_S`, 90 s) : une fois dépassée, plus d'auto-correction ni de nouvelle candidate ; la première génération a toujours lieu. Le vote porte sur les candidates obtenues, et la trace le note.
+- **Échéance par question** (`NL2SQL_DEADLINE_S`, 90 s par défaut pour l'API, `off` pour aucune) : une fois dépassée, plus d'auto-correction ni de nouvelle candidate ; la première génération a toujours lieu. Le vote porte sur les candidates obtenues, et la trace le note. Elle est vérifiée entre les étapes, sans interrompre un appel en cours. Le banc tourne sans échéance (protocole §7) : sinon N dépendrait des attentes de quota. Elle entre dans l'empreinte.
 - **Abstention après échec** : elle ne porte aucun SQL. Un SQL refusé par le validateur ou en échec n'est jamais présenté comme une réponse ; il reste dans `PipelineRun.trace` pour le diagnostic.
-- **Empreinte** (`meta.strategy_hash`, NF16) : `<Strategy.hash>.<8 caractères>`, la seconde partie couvrant les gabarits de prompts, les exemples, le schéma vu par le modèle et le plafond de tokens effectif. La trace porte aussi, pour chaque appel, la température, la graine et l'empreinte du fournisseur (`system_fingerprint`).
+- **Empreinte** (`meta.strategy_hash`, NF16) : `<Strategy.hash>.<8 caractères>`, la seconde partie couvrant les gabarits de prompts, le glossaire, les exemples, le catalogue, le plafond de tokens effectif et l'échéance. Le code qui assemble les prompts n'y entre pas : le banc enregistre aussi le commit. La trace porte aussi, pour chaque appel, la température, la graine et l'empreinte du fournisseur (`system_fingerprint`).
 - **Valeurs d'exemple** : liste blanche sans `formation` (texte libre recopié des PDF), rendues comme des littéraux SQL (apostrophes doublées, T2), désactivables avec `NL2SQL_SCHEMA_SAMPLES=off` (T6).
 - **Budget de tokens (NF4)**, estimé à 4 caractères par token sur le catalogue réel :
   - S4, avec les vues lues par le SQL de chacun des 21 exemples : prompt de génération de 1 270 tokens en moyenne, 1 440 au plus ;
@@ -61,7 +61,11 @@ La calibration (isotonique ou Platt, mesurée par l'ECE) remplacera ces poids en
   - linking illisible ou trop large : repli sur un schéma résumé de toutes les vues (environ 1 340 tokens de schéma, 2 000 pour le prompt), au lieu du schéma enrichi complet ;
   - sans linking (S1, S2), le schéma enrichi complet pèse environ 4 070 tokens, et le prompt 4 600 : c'est voulu pour l'ablation, et c'est mesuré par le banc.
   - `test_prompt_de_generation_s4_dans_le_budget_nf4` vérifie la moyenne (≤ 2 500) et borne le pire cas (≤ 3 000).
-- **Avertissements** (F29) : en plus de la troncature, du résultat vide, des valeurs manquantes et des campagnes mélangées, une école ou une campagne fixée par un filtre `=` ou `IN` et absente du résultat est signalée (« Aucune donnée dans les fiches pour : école NICE »). Un filtre dans une sous-requête de comparaison (« plus que Marseille ») ne compte pas.
+- **Avertissements** (F29) : en plus de la troncature, du résultat vide, des valeurs manquantes et des campagnes mélangées, une école ou une campagne fixée par un filtre `=` ou `IN` et absente du résultat est signalée (« Aucune donnée dans les fiches pour : école NICE »). Un filtre dans une sous-requête de comparaison (« plus que Marseille ») ne compte pas. Quand le résultat n'affiche que `nom_ecole`, le code est cherché dans les noms (« ANNECY-CHAMBERY » dans « Polytech Annecy-Chambéry »). Seuls des littéraux en forme de code, connus du catalogue, sont recopiés dans l'avertissement (T14).
+- **Écarts assumés à la lettre de la SPEC** :
+  - F13 : la validation et l'exécution ne sont pas des étapes désactivables, ce sont des garde-fous (T3 à T5) ;
+  - la décomposition (S3) est un champ `plan` rempli dans le même appel que le SQL, et non un appel séparé : un appel de moins par question (NF4) ;
+  - F20 : faute de « colonnes ambiguës » mesurables avant la calibration, le score retient le nombre d'hypothèses déclarées par le modèle.
 
 ## Conséquences
 

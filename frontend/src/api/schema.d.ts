@@ -202,7 +202,7 @@ export interface components {
             question: string;
             /**
              * Strategy
-             * @description Stratégie forcée (s0 à s6) ; défaut : production.
+             * @description Stratégie demandée (s0 à s6), suivie seulement si le moteur l'autorise (banc, diagnostic) ; sinon, celle de production.
              */
             strategy?: string | null;
         };
