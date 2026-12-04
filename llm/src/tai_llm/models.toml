@@ -1,0 +1,101 @@
+# Fournisseurs et modèles LLM (SPEC F21, F22, NF5 ; ADR 0002 et 0005).
+#
+# Aucun secret ici : seulement le NOM de la variable d'environnement qui porte la clé.
+# - Nouveau modèle chez un fournisseur déjà décrit : une table [models.<clé>].
+# - Nouveau fournisseur compatible OpenAI : une table [providers.<nom>] et sa clé dans .env.
+# Un autre fichier peut remplacer celui-ci : TAI_LLM_CONFIG=/chemin/vers/models.toml.
+#
+# Limites relevées le 26/11/2026 (ADR 0002), à revérifier au début de la phase 5.
+# Fenêtres glissantes : 60 s pour les limites par minute, 24 h pour le reste.
+
+# Plafond de dépense tous fournisseurs confondus (NF5 : 0 $ par défaut). Un modèle dont
+# le prix est non nul est refusé avant tout envoi tant que les plafonds restent à 0.
+daily_budget_usd = 0.0
+# Attente maximale imposée par le limiteur de débit avant de refuser l'appel.
+max_wait_s = 30.0
+# Conservation (NF9) : réponses en cache (elles contiennent les questions des usagers) et journal.
+cache_retention_days = 30
+usage_retention_days = 365
+
+# --- Fournisseurs -------------------------------------------------------------------
+
+[providers.groq]
+base_url = "https://api.groq.com/openai/v1"
+api_key_env = "GROQ_API_KEY"
+
+[providers.mistral]
+base_url = "https://api.mistral.ai/v1"
+api_key_env = "MISTRAL_API_KEY"
+
+[providers.google]
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+api_key_env = "GEMINI_API_KEY"
+
+[providers.openrouter]
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+
+[providers.openai]
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+
+[providers.anthropic]
+api = "anthropic"
+base_url = "https://api.anthropic.com/v1"
+api_key_env = "ANTHROPIC_API_KEY"
+
+# Ollama ou llama.cpp (API compatible OpenAI) : aucune donnée ne quitte le serveur.
+# Dans le conteneur de développement, TAI_LLM_LOCAL_URL désigne l'hôte (host.docker.internal).
+# http n'est admis que sur la machine ou un réseau privé, jamais avec une clé hors de la machine ;
+# le proxy de l'environnement est ignoré. Une machine GPU distante se joint en https.
+[providers.local]
+base_url = "http://localhost:11434/v1"
+base_url_env = "TAI_LLM_LOCAL_URL"
+external = false
+timeout_s = 300.0
+
+# --- Modèles --------------------------------------------------------------------------
+# Prix OBLIGATOIRES, en dollars par million de tokens réellement payés : 0 sur une offre
+# gratuite (à condition qu'aucun moyen de paiement ne soit rattaché au compte).
+# Groq : limites de l'offre gratuite, par modèle et par organisation.
+
+[models.groq-gpt-oss-20b]
+provider = "groq"
+model = "openai/gpt-oss-20b"
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+requests_per_minute = 30
+requests_per_day = 1000
+tokens_per_minute = 8000
+tokens_per_day = 200000
+structured_output = "json_schema"
+# Le raisonnement de gpt-oss compte dans les tokens de sortie : extra_body = { reasoning_effort = "low" }
+# le réduit, au prix d'une qualité à mesurer (protocole de benchmark).
+
+[models.groq-gpt-oss-120b]
+provider = "groq"
+model = "openai/gpt-oss-120b"
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+requests_per_minute = 30
+requests_per_day = 1000
+tokens_per_minute = 8000
+tokens_per_day = 200000
+structured_output = "json_schema"
+
+# Offre gratuite de Mistral : désactiver l'entraînement sur les données dans la console (issue #10).
+[models.mistral-small]
+provider = "mistral"
+model = "mistral-small-latest"
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+requests_per_minute = 60
+structured_output = "json_object"
+
+[models.local-qwen3-4b]
+provider = "local"
+model = "qwen3:4b"
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+structured_output = "json_schema"
+max_output_tokens = 2048

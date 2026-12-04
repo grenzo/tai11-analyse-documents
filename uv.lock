@@ -11,6 +11,7 @@ resolution-markers = [
 members = [
     "tai11-api",
     "tai11-ingestion",
+    "tai11-llm",
     "tai11-nl2sql",
 ]
 
@@ -1842,6 +1843,17 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "sqlalchemy", specifier = ">=2.0.36" },
 ]
+
+[[package]]
+name = "tai11-llm"
+version = "0.1.0"
+source = { editable = "llm" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.10" }]
 
 [[package]]
 name = "tai11-nl2sql"

@@ -1,0 +1,16 @@
+[project]
+name = "tai11-llm"
+version = "0.1.0"
+description = "Fournisseurs LLM du TAI 11 : configuration, cache disque, limiteur, coûts et plafond journalier"
+requires-python = ">=3.12"
+# HTTP par la bibliothèque standard (ADR 0005) : aucune dépendance de plus à auditer.
+dependencies = [
+    "pydantic>=2.10",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tai_llm"]

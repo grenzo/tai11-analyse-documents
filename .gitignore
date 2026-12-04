@@ -32,7 +32,7 @@ dist/
 /review_extraction.csv
 
 # Outils et caches locaux
-/.cache/
+.cache/
 /.local-llm/
 /TAI_11_code_*.zip
 docs/audit/runs/

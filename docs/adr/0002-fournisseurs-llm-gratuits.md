@@ -46,7 +46,7 @@ Sources : [Groq — Rate limits](https://console.groq.com/docs/rate-limits), [Gr
    - Jamais les lignes de résultat.
    - Jamais les valeurs de colonnes marquées « personnelles » dans le catalogue, par exemple `I.10 Nom du directeur / de la directrice`.
    - Les valeurs d'exemple ne viennent que de colonnes catégorielles en liste blanche, et peuvent être désactivées par fournisseur.
-3. **Réglages des comptes**, à faire par le titulaire de chaque compte : activer *Zero Data Retention* chez Groq ; désactiver l'entraînement chez Mistral.
+3. **Réglages des comptes**, à faire par le titulaire de chaque compte : activer *Zero Data Retention* chez Groq ; désactiver l'entraînement chez Mistral. Ne rattacher **aucun moyen de paiement** aux comptes des offres gratuites : la configuration du client LLM y compte un prix de 0 $ (ADR 0005).
 4. **Garde-fous de coût**, dès le premier jour :
    - cache disque des réponses (même modèle, mêmes messages, mêmes paramètres : pas de nouvel appel) ;
    - limiteur de débit propre à chaque fournisseur (req/min, tokens/min, tokens/jour) ;
