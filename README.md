@@ -56,7 +56,7 @@ Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-we
 | 1 — Spécification | [SPEC](SPEC.md) (F1–F53, NF1–NF17), [PLAN](PLAN.md), modèle de menace, protocole du banc | ✅ validée le 03/12/2026 |
 | 2 — Fondations | Monorepo uv, conteneur de dev, CI, contrat de réponse v1, API et moteur simulés, squelette de l'interface | ✅ |
 | 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | en cours : modèle de données ✅, ingestion ✅, vues `analytics` ✅ ; qualité d'extraction à venir |
-| 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | à venir |
+| 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | en cours : validateur SQL, rôle `nl2sql_reader`, bac à sable et corpus adversarial de 77 requêtes ✅ ([#31](https://github.com/grenzo/tai11-analyse-documents/pull/31)) ; abstraction des fournisseurs LLM ✅ ([#34](https://github.com/grenzo/tai11-analyse-documents/pull/34)) ; pipeline S0–S6 et confiance en cours |
 | 5 — Banc | 150–200 questions doublement validées, matrice modèles × stratégies, rapport | à venir |
 | 6 — Interface | Pages Question, Tableaux de bord, Documents, Administration | à venir |
 | 7 — Déploiement | Production, charge, recette avec des collègues | à venir |
@@ -98,11 +98,11 @@ flowchart LR
 │   ├── src/tai_api/        application, configuration, export OpenAPI
 │   └── tests/
 ├── nl2sql/                 moteur Text-to-SQL (paquet tai11-nl2sql, testable sans le web)
-│   ├── src/nl2sql/         contrat de réponse v1, interface du moteur, moteur simulé
+│   ├── src/nl2sql/         contrat de réponse v1, validateur SQL, bac à sable d'exécution, moteur simulé
 │   │   └── fixtures/       réponses enregistrées : succès, vide, clarification, abstention
-│   └── tests/
+│   └── tests/              dont le corpus adversarial (77 requêtes hostiles)
 ├── ingestion/              PDF → PostgreSQL : extracteurs en plugins, migrations, catalogue d'indicateurs
-├── llm/                    (phase 4) fournisseurs LLM, cache, limiteur, coûts
+├── llm/                    fournisseurs LLM (paquet tai11-llm) : configuration, cache, limiteur, coût, plafond
 ├── eval/                   (phase 5) banc d'évaluation
 ├── frontend/               interface React + TypeScript + Vite (squelette ; pages complètes en phase 6)
 │   └── src/api/            client typé, types générés depuis l'instantané OpenAPI
@@ -184,8 +184,9 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make help` | Liste les cibles |
 | `make setup` | Installe toutes les dépendances (Python, frontend) |
 | `make check` | Lint, format, typage, tests unitaires et frontend : à lancer avant chaque PR |
-| `make test` | Tous les tests Python avec couverture (seuil 80 % sur `nl2sql`) |
+| `make test` | Tous les tests Python avec couverture (seuil 80 % sur `nl2sql` et `llm`) |
 | `make test-integration` | Tests qui ont besoin de PostgreSQL (après `make up`) |
+| `make test-adversarial` | Corpus de 77 requêtes hostiles contre le validateur, le rôle `nl2sql_reader` et le bac à sable (PostgreSQL requis) |
 | `make dev` | API (port 8000) et interface (port 5173) en mode développement |
 | `make api` | API seule sur le port 8000 |
 | `make api-types` | Régénère les types TypeScript du client depuis l'instantané OpenAPI |
@@ -203,6 +204,8 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 - **pre-commit** (`uv run pre-commit install`) : mêmes règles au moment du commit, plus gitleaks et contrôle des gros fichiers.
 - **Secrets** : uniquement dans `.env` (jamais commité ; modèle documenté dans [`.env.example`](.env.example)).
 - **Défense en profondeur** du moteur, **budget de tokens**, **données personnelles** : voir le [modèle de menace](docs/threat-model.md) et l'[ADR 0002](docs/adr/0002-fournisseurs-llm-gratuits.md).
+- **Moteur** : toute requête générée passe par le validateur, puis s'exécute avec le rôle `nl2sql_reader` dans une transaction en lecture seule annulée. Un job CI dédié rejoue le corpus adversarial et exige zéro violation ([README du moteur](nl2sql/README.md)).
+- **Coûts** : plafond de dépense journalier à 0 $ par défaut, vérifié avant chaque appel ; quotas par modèle ; cache des réponses ; clés jamais écrites ni journalisées ([README de `llm/`](llm/README.md), [ADR 0005](docs/adr/0005-client-llm-maison.md)).
 
 ## 9. Documentation
 
@@ -212,6 +215,8 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | [PLAN.md](PLAN.md) | Jalons datés, lots des deux binômes, risques et plans B |
 | [docs/audit.md](docs/audit.md) | Audit chiffré du prototype : extraction, moteur, sécurité, dette technique |
 | [docs/data-model.md](docs/data-model.md) | Modèle de données : MCD, MLD par schéma, vues `analytics`, rôles, cycle de vie d'un document |
+| [nl2sql/README.md](nl2sql/README.md) | Moteur : couches de sécurité (validateur, rôle, bac à sable), utilisation, tests |
+| [llm/README.md](llm/README.md) | Fournisseurs LLM : configuration, cache, limites, coût et plafond, garanties testées |
 | [docs/adr/](docs/adr/README.md) | Décisions d'architecture |
 | [docs/threat-model.md](docs/threat-model.md) | Menaces (injection de prompt, SQL destructeur, exfiltration…), parades, vérifications |
 | [docs/benchmark/protocol.md](docs/benchmark/protocol.md) | Protocole du banc d'évaluation (pré-enregistré avant les mesures) |
