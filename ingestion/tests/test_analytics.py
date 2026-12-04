@@ -207,6 +207,16 @@ def test_reference_questions(db: Engine, qid: str, sql: str, expected: list[tupl
     assert rows(db, sql) == expected, qid
 
 
+def test_accreditation_split_over_two_lines_is_read_whole(db: Engine) -> None:
+    """Défaut DT14 de l'audit : « 5 ans » / « (Maximale) », sur deux lignes dans le PDF."""
+    assert rows(
+        db,
+        "SELECT formation, duree_accreditation_ans, type_accreditation FROM analytics.formations "
+        "WHERE ecole = 'MARSEILLE' AND campagne = 2026 AND voie = 'FC' "
+        "AND formation IN ('Informatique', 'Mécanique et énergétique') ORDER BY formation",
+    ) == [("Informatique", 5, "maximale"), ("Mécanique et énergétique", 5, "maximale")]
+
+
 def test_every_view_and_column_is_commented(db: Engine) -> None:
     missing_views = rows(
         db,

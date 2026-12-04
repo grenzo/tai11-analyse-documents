@@ -2,8 +2,10 @@
 
 Cœur d'extraction porté du prototype (`legacy/cti_extractor.py`, lignes 1 à 2080
 et deux fonctions utilitaires) sans la partie stockage SQLite. Son comportement
-est figé par le test oracle (`ingestion/tests/test_oracle.py`) ; toute
-correction doit y apparaître comme un écart expliqué.
+est figé par le test oracle (`ingestion/tests/test_oracle.py`). Chaque correction
+est désactivable (`ruled_rows=False` pour DT14) : désactivée, le portage reproduit
+le prototype à l'identique ; activée, son effet est listé cellule par cellule dans
+`docs/ingestion/oracle.md`.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ CODE_RE = re.compile(r"^([IVX]+(?:[.\-][A-Za-z0-9]+)+)")
 CODE_ANY_RE = re.compile(r"\b([IVX]+(?:[.\-][A-Za-z0-9]+)+)\b")
 MAJOR_SECTION_RE = re.compile(r"^([IVX]+)\.\s+(.+)$")
 SUBSECTION_RE = re.compile(r"^([IVX]+(?:\.\d+|\.D\d+)+)\s*[-–]\s*(.+)$")
+DIPLOMA_TITLE_RE = re.compile(r"II\.1-D\d+-1")
 
 ROW_LABELS = {
     "hommes",
@@ -445,6 +448,97 @@ def group_words_by_line(
 
 def line_text(words: Sequence[dict[str, Any]]) -> str:
     return clean_text(" ".join(str(w["text"]) for w in words))
+
+
+def horizontal_rule_ys(page: pdfplumber.page.Page, x_from: float, x_to: float) -> list[float]:
+    """Ordonnées des filets horizontaux qui couvrent tout l'intervalle [x_from, x_to].
+
+    Les filets du formulaire sont découpés cellule par cellule : les segments
+    de même ordonnée (à 0,6 pt près) sont réunis avant le test de couverture.
+    """
+    edges = sorted(
+        (float(e["top"]), float(e["x0"]), float(e["x1"])) for e in page.edges if e.get("orientation") == "h"
+    )
+    clusters: list[list[tuple[float, float, float]]] = []
+    for edge in edges:
+        if clusters and edge[0] - clusters[-1][-1][0] <= 0.6:
+            clusters[-1].append(edge)
+        else:
+            clusters.append([edge])
+    ys: list[float] = []
+    for cluster in clusters:
+        reach = x_from
+        for _, x0, x1 in sorted(cluster, key=lambda e: e[1]):
+            if x0 <= reach + 1.0:
+                reach = max(reach, x1)
+        if reach >= x_to:
+            ys.append(sum(e[0] for e in cluster) / len(cluster))
+    return ys
+
+
+def ruled_region(
+    page: pdfplumber.page.Page,
+    lines: Sequence[dict[str, Any]],
+    anchor: Anchor,
+    region: tuple[float, float],
+) -> tuple[float, float]:
+    """Recale la région d'une rubrique sur ses filets de séparation.
+
+    Le découpage à mi-chemin entre deux codes coupe les cellules sur plusieurs
+    lignes centrées verticalement : « 5 ans » au-dessus du libellé tombait dans la
+    rubrique précédente (défaut DT14 de l'audit). Les filets qui séparent deux
+    rubriques traversent la colonne des codes, contrairement à ceux qui séparent
+    deux lignes d'une même rubrique. Sans filet plausible, la région est gardée.
+    """
+    code_x0 = min(float(lines[k]["x0"]) for k in anchor.line_indices)
+    ys = horizontal_rule_ys(page, code_x0, code_x0 + 20)
+    previous_center = 2 * region[0] - anchor.center
+    next_center = 2 * region[1] - anchor.center
+    above = [y for y in ys if previous_center < y <= anchor.top]
+    below = [y for y in ys if anchor.bottom <= y < next_center]
+    if not above or not below:
+        return region
+    return (max(above), min(below))
+
+
+def merge_ruled_rows(
+    page: pdfplumber.page.Page,
+    value_lines: list[dict[str, Any]],
+    data_x0: float,
+    region: tuple[float, float],
+) -> list[dict[str, Any]]:
+    """Réunit les lignes de texte d'une même ligne du formulaire.
+
+    Une ligne du formulaire est la bande comprise entre deux filets qui
+    traversent les colonnes de valeurs. Une cellule sur deux lignes
+    (« 5 ans » / « (Maximale) ») y produit des lignes de texte sans libellé :
+    elles sont fusionnées, colonne par colonne et de haut en bas, avec la seule
+    ligne libellée de la bande. Une bande qui porte plusieurs libellés est laissée
+    telle quelle, faute de pouvoir les départager.
+    """
+    rules = [y for y in horizontal_rule_ys(page, data_x0, data_x0 + 30) if region[0] < y < region[1]]
+    if not rules:
+        return value_lines
+    bounds = [region[0], *rules, region[1]]
+    merged: list[dict[str, Any]] = []
+    for low, high in itertools.pairwise(bounds):
+        band = [v for v in value_lines if low <= v["y"] < high]
+        labelled = [v for v in band if v["main"] or v["sub"]]
+        if len(band) < 2 or len(labelled) > 1:
+            merged.extend(band)
+            continue
+        keep = labelled[0] if labelled else band[0]
+        merged.append(
+            {
+                **keep,
+                "values": [
+                    clean_text(" ".join(v["values"][i] for v in band if v["values"][i]))
+                    for i in range(len(keep["values"]))
+                ],
+            }
+        )
+    merged.extend(v for v in value_lines if not region[0] <= v["y"] < region[1])
+    return sorted(merged, key=lambda v: float(v["y"]))
 
 
 ACADEMIC_YEAR_RE = re.compile(r"^(?:19|20)\d{2}\s*[-–]\s*(?:19|20)\d{2}$")
@@ -1639,6 +1733,7 @@ def parse_context_layout(
     anchor: Anchor,
     region: tuple[float, float],
     context: HeaderContext,
+    ruled_rows: bool = True,
 ) -> list[Record]:
     """Extrait une rubrique placée sous un en-tête de colonnes partagé.
 
@@ -1654,7 +1749,11 @@ def parse_context_layout(
     if not context.spans:
         return []
     data_x0 = min(s.x0 for s in context.spans)
-    words = words_in_box(page, 52, region[0], page.width - 3, region[1])
+    # Les valeurs sont lues entre les filets ; titre et contexte gardent la région de l'ancre.
+    # L'intitulé du diplôme (II.1-Dn-1), reconstitué à part par le plugin, reste tel quel.
+    ruled = ruled_rows and not DIPLOMA_TITLE_RE.fullmatch(anchor.code)
+    rows_region = ruled_region(page, lines, anchor, region) if ruled else region
+    words = words_in_box(page, 52, rows_region[0], page.width - 3, rows_region[1])
     groups = group_words_by_line(words)
     value_lines: list[dict[str, Any]] = []
 
@@ -1683,6 +1782,9 @@ def parse_context_layout(
             all_main.append(main)
         if any(vals):
             value_lines.append({"y": y, "main": main, "sub": sub, "values": vals})
+
+    if ruled:
+        value_lines = merge_ruled_rows(page, value_lines, data_x0, rows_region)
 
     if not value_lines:
         # La ligne est vide mais les colonnes sont connues grâce à l'en-tête
@@ -1946,7 +2048,12 @@ def parse_scalar_layout(
     ]
 
 
-def extract_pdf(source: Path, include_empty: bool = False) -> list[Record]:
+def extract_pdf(source: Path, include_empty: bool = False, *, ruled_rows: bool = True) -> list[Record]:
+    """Cellules d'une fiche CTI.
+
+    ``ruled_rows=False`` désactive la correction DT14 (lecture entre les filets) et
+    reproduit exactement le prototype : c'est ce que vérifie l'oracle.
+    """
     records: list[Record] = []
     with pdfplumber.open(source) as pdf:
         for page_idx, page in enumerate(pdf.pages, start=1):
@@ -2074,7 +2181,7 @@ def extract_pdf(source: Path, include_empty: bool = False) -> list[Record]:
                 region = regions[anchor.code]
                 context = context_for_anchor(anchor, contexts)
                 recs = (
-                    parse_context_layout(source, page_idx, page, lines, anchor, region, context)
+                    parse_context_layout(source, page_idx, page, lines, anchor, region, context, ruled_rows)
                     if context
                     else []
                 )

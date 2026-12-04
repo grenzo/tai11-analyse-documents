@@ -47,6 +47,9 @@ def test_port_reads_the_same_cells_as_the_prototype(
     reference = Counter(_key(asdict(r)) for r in legacy(module).extract_pdf(pdf))
     ported = [c for c in plugin.extract(pdf) if c.methode != TITLE_METHOD]
     port_module = importlib.import_module(f"ingestion.extractors._{plugin.name}")
-    ours = Counter(_key(asdict(r)) for r in port_module.extract_pdf(pdf))
+    # Corrections désactivées, le portage reproduit le prototype à l'identique.
+    options = {"ruled_rows": False} if plugin.name == "cti" else {}
+    ours = Counter(_key(asdict(r)) for r in port_module.extract_pdf(pdf, **options))
     assert ours == reference
+    # Les fiches ENSIM ne sont pas touchées par les corrections (docs/ingestion/oracle.md).
     assert len(ported) == sum(reference.values())

@@ -91,7 +91,7 @@ def formation_title_cells(path: Path) -> list[Cell]:
 
 class CTIPlugin:
     name = "cti"
-    version = "cti-1.0.0"
+    version = "cti-1.1.0"
 
     def detect(self, first: FirstPage) -> bool:
         text = fold(first.text)

@@ -24,7 +24,7 @@ flowchart LR
 | Module | Rôle |
 |---|---|
 | `plugins/` | Contrat `ExtractorPlugin`, découverte par le point d'entrée `tai11.extractors`, plugins `cti` et `defi` |
-| `extractors/_cti.py`, `_defi.py` | Cœurs d'extraction portés du prototype ; comportement figé par le test oracle |
+| `extractors/_cti.py`, `_defi.py` | Cœurs d'extraction portés du prototype ; comportement figé par le test oracle, corrections désactivables (voir plus bas) |
 | `pipeline.py` | Import idempotent : empreinte, doublons, reprise sur erreur, unicité (école, source, campagne) |
 | `facts.py` | Cellules d'un document actif → faits (indicateur, formation, voie, sexe) ; catalogue |
 | `normalize.py` | Règles déterministes : code normalisé, voie et sexe tirés des libellés, spécialité des formations |
@@ -40,9 +40,24 @@ flowchart LR
 2. La déclarer dans `pyproject.toml` : `[project.entry-points."tai11.extractors"]`.
 3. Ajouter ses rubriques à `data/indicateurs.csv` (le brouillon `scripts/draft_catalogue.py` aide), puis `make ingest-reload`.
 
+## Corriger l'extraction sans perdre l'oracle
+
+Le prototype reste la référence de non-régression. Toute correction du cœur
+d'extraction est donc **désactivable** : désactivée, le portage reproduit le
+prototype cellule pour cellule (fidélité mesurée par l'oracle) ; activée, son
+effet est listé cellule par cellule dans le rapport, avec la raison.
+
+| Correction | Option | Défaut corrigé |
+|---|---|---|
+| DT14 (audit §3.3) | `extract_pdf(..., ruled_rows=False)` pour la désactiver | Cellule sur plusieurs lignes (« 5 ans » / « (Maximale) ») coupée entre deux rubriques : les valeurs des rubriques à colonnes de voies sont lues entre les filets du formulaire |
+
+Pour une nouvelle correction : un paramètre désactivable, un test dans
+`tests/test_extractors.py`, une entrée dans `EXPLANATIONS` (`scripts/oracle.py`),
+puis `make oracle`.
+
 ## Vérifications
 
-- `uv run pytest ingestion/tests -m "not integration"` : règles et plugins (quelques secondes).
+- `uv run pytest ingestion/tests -m "not integration"` : règles, plugins et corrections d'extraction (quelques secondes).
 - `uv run pytest ingestion/tests -m integration` : base dédiée `<base>_test` (jamais la base de développement), idempotence, doublons, unicité, reprise, provenance, et oracle sur deux fiches.
 - `test_analytics.py` (intégration) : importe 27 fiches et vérifie les réponses aux questions de référence B01–B19 sur les vues `analytics`, les commentaires de toutes les colonnes et l'absence de données personnelles.
-- `make oracle` : rapport complet sur les 44 PDF, [docs/ingestion/oracle.md](../docs/ingestion/oracle.md).
+- `make oracle` : rapport complet sur les 44 PDF, [docs/ingestion/oracle.md](../docs/ingestion/oracle.md) (fidélité du portage, puis effet des corrections ; 3 processus, `ORACLE_PROCESSUS` pour changer).
