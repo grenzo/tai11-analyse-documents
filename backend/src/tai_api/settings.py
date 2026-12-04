@@ -8,7 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class EngineKind(StrEnum):
-    FAKE = "fake"
+    FAKE = "fake"  # réponses enregistrées, sans base ni LLM
+    PIPELINE = "pipeline"  # vrai moteur : NL2SQL_DATABASE_URL et clés des fournisseurs requises
 
 
 class Settings(BaseSettings):

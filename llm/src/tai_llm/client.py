@@ -60,7 +60,7 @@ DAY = 86_400.0
 CHARS_PER_TOKEN = 4  # estimation pour le limiteur ; l'usage réel la remplace ensuite
 TRUNCATED = frozenset({"length", "max_tokens"})
 _RETRYABLE = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
-_CACHE_FORMAT = 1
+_CACHE_FORMAT = 2  # 2 : la graine entre dans la clé, même quand le fournisseur ne la reçoit pas
 _EPSILON = 1e-9
 
 
@@ -238,7 +238,11 @@ class LLMClient:
             seed=seed,
             schema=schema,
         )
-        key = DiskCache.key({"format": _CACHE_FORMAT, "api": provider.api, "url": base_url, "body": body})
+        # La graine compte dans la clé même si l'API l'ignore (Anthropic) : sinon N candidates
+        # « indépendantes » reliraient la même réponse en cache et voteraient à l'unanimité.
+        key = DiskCache.key(
+            {"format": _CACHE_FORMAT, "api": provider.api, "url": base_url, "body": body, "seed": seed}
+        )
         cache = self.cache if use_cache else None
         if cache is not None and (hit := cache.get(key)) is not None:
             completion = self._from_cache(model_key, model.provider, hit)

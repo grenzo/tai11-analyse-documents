@@ -11,15 +11,17 @@ from fastapi.responses import JSONResponse
 from nl2sql.contract import CONTRACT_VERSION, Problem, QuestionRequest, QuestionResponse
 from nl2sql.engine import Engine, EngineError
 from nl2sql.fake import FakeEngine
+from nl2sql.pipeline import PipelineEngine
 from tai_api import __version__
 from tai_api.settings import EngineKind, Settings
 
 PROBLEM_RESPONSES: dict[int | str, dict[str, object]] = {
     status: {"model": Problem, "content": {"application/problem+json": {}}, "description": description}
     for status, description in (
+        (400, "Stratégie demandée non livrée (seulement si le moteur accepte celle de l'appelant)"),
         (429, "Quota du fournisseur ou limite de débit atteint"),
         (500, "Erreur interne du moteur"),
-        (503, "Modèle de langage indisponible"),
+        (503, "Modèle de langage ou base de données indisponible"),
     )
 }
 
@@ -28,6 +30,8 @@ def build_engine(settings: Settings) -> Engine:
     match settings.engine:
         case EngineKind.FAKE:
             return FakeEngine(latency_s=settings.fake_latency_s)
+        case EngineKind.PIPELINE:
+            return PipelineEngine.from_env()
 
 
 def get_engine(request: Request) -> Engine:

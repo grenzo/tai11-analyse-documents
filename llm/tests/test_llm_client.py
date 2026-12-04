@@ -416,6 +416,20 @@ def test_anthropic_messages_api(tmp_path: Path) -> None:
     assert "seed" not in body
 
 
+def test_seed_separates_cache_entries_even_when_the_provider_ignores_it(tmp_path: Path) -> None:
+    """Anthropic ne reçoit pas la graine : sans elle dans la clé, N candidates reliraient la même réponse."""
+    payload = (
+        b'{"id": "msg_1", "type": "message", "model": "claude-test-1", "stop_reason": "end_turn",'
+        b' "content": [{"type": "text", "text": "Bonjour"}], "usage": {"input_tokens": 3, "output_tokens": 1}}'
+    )
+    transport = FakeTransport(HttpResponse(200, {}, payload))
+    client = make_client(tmp_path, transport, make_config(api="anthropic", structured="prompt"))
+    for seed in (1, 2, 1):
+        client.complete("m", MESSAGES, temperature=0.7, seed=seed)
+    assert len(transport.requests) == 2
+    assert transport.body(0) == transport.body(1)  # même corps, entrées de cache distinctes
+
+
 def test_anthropic_only_accepts_prompt_structured_output() -> None:
     with pytest.raises(ValueError, match="anthropic"):
         make_config(api="anthropic", structured="json_schema")

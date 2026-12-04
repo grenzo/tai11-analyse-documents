@@ -76,14 +76,14 @@ Les bancs publics (BIRD, Spider 2.0) contiennent une part notable d'erreurs d'an
 ### 2.5 Découpage
 
 - **Dev 60 % / test 40 %**, stratifié par catégorie et difficulté, graine `20270127`.
-- Les prompts, les exemples few-shot et les seuils de confiance **se règlent uniquement sur dev**. Les exemples few-shot de `app.few_shot_examples` ne doivent recouper aucune question de test (contrôle automatique : similarité cosinus < 0,9 et SQL différent).
+- Les prompts, les exemples few-shot et les seuils de confiance **se règlent uniquement sur dev**. Les exemples few-shot de `app.few_shot_examples` ne doivent recouper aucune question de test (contrôle automatique : similarité cosinus < 0,9 et SQL différent ; `ExampleStore.overlapping`, que le banc appelle avant toute mesure et qui bloque la mesure si la liste n'est pas vide).
 - Le jeu de test est rendu illisible pour Claude Code (règle `deny` sur `eval/dataset/test/**`) et n'est utilisé qu'au travers de `make bench-test`, qui n'affiche que des métriques agrégées. Il est **évalué une seule fois**, après le gel du code (J8).
 
 ## 3. Systèmes comparés
 
 ### 3.1 Stratégies
 
-Chaque stratégie est un fichier `nl2sql/strategies/sN.yaml`, versionné et haché.
+Chaque stratégie est un fichier `nl2sql/src/nl2sql/strategies/sN.yaml`, versionné et haché.
 
 | Stratégie | Intention | *Schema linking* | Contexte enrichi | Few-shot dyn. | Décomposition | Auto-correction | N candidats + vote |
 |---|---|---|---|---|---|---|---|
@@ -97,7 +97,7 @@ Chaque stratégie est un fichier `nl2sql/strategies/sN.yaml`, versionné et hach
 
 **Ablation** : S6 privé d'une étape à la fois (− intention, − linking, − enrichissement, − few-shot, − décomposition, − auto-correction, − vote).
 
-Paramètres : température 0 pour N = 1 ; température 0,7 et graines fixées (quand le fournisseur les accepte) pour les candidats de S5 et S6. Ordre du prompt : **instructions et schéma d'abord, question en dernier**, pour maximiser le cache des fournisseurs (chez Groq, les tokens servis depuis le cache ne comptent pas dans les quotas).
+Paramètres : température 0 pour N = 1 ; pour S5 et S6, le premier candidat à température 0 et les suivants à 0,7, avec des graines fixées (quand le fournisseur les accepte) ; à égalité de vote, le groupe du premier candidat l'emporte. *Précisé le 04/12/2026 (ADR 0006) : la v0.1 mettait tous les candidats à 0,7 ; garder le premier à 0 rend S5 comparable à S4 quand les candidats divergent.* Ordre du prompt : **instructions et schéma d'abord, question en dernier**, pour maximiser le cache des fournisseurs (chez Groq, les tokens servis depuis le cache ne comptent pas dans les quotas).
 
 ### 3.2 Modèles (matrice par défaut, identifiants à figer au jalon J5)
 
@@ -160,6 +160,7 @@ Pour chaque échec : **mauvaise table ou vue**, **mauvaise colonne**, **jointure
 ## 7. Procédure et reproductibilité
 
 1. Instantané de la base (`pg_dump` du schéma `analytics`) haché et versionné ; résultats de référence générés sur cet instantané.
+   Le moteur du banc tourne **sans échéance par question** (`NL2SQL_DEADLINE_S=off`, ou construction directe de `PipelineEngine`) et suit la stratégie demandée (`NL2SQL_ALLOW_REQUEST_STRATEGY=1`) : une échéance couperait des candidates selon les attentes de quota, et N ne serait plus celui de la stratégie. Chaque ligne de résultat enregistre `meta.strategy_hash`, qui couvre aussi l'échéance. *Ajouté le 04/12/2026 (ADR 0006).*
 2. `make bench` : matrice dev → `eval/results/<run_id>/*.jsonl` (une ligne par question et par configuration : SQL, résultat, statut, confiance, signaux, tokens, latence, coût, identifiant exact et empreinte du modèle, hachage de la stratégie, commit du code) → `docs/benchmark/report.md` et figures dans `rapport/figures/`.
 3. `make bench-test` : idem sur le test, sortie limitée aux métriques agrégées.
 4. Rien n'est calculé à la main : le rapport et les figures sont **entièrement régénérés** à partir des JSONL.
@@ -186,6 +187,6 @@ Pour chaque échec : **mauvaise table ou vue**, **mauvaise colonne**, **jointure
 | Date de gel | — |
 | SHA-256 de `eval/dataset/test/questions.jsonl` | — |
 | SHA-256 du dump `analytics` de référence | — |
-| Hachages de `nl2sql/strategies/s0.yaml` … `s6.yaml` | — |
+| Hachages de `nl2sql/src/nl2sql/strategies/s0.yaml` … `s6.yaml` et empreintes `Strategy.hash` | — |
 | Identifiants exacts des modèles | — |
 | Commit du code évalué | — |
