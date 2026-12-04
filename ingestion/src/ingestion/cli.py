@@ -1,0 +1,114 @@
+"""Interface en ligne de commande de l'ingestion (`make ingest`, F1).
+
+tai-ingest documents_brut/            importe tous les PDF du dossier
+tai-ingest a.pdf b.pdf --sans-faits   importe sans charger core.fait_valeur
+tai-ingest --migrer-seulement         applique les migrations et s'arrête
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+from collections import Counter
+from collections.abc import Sequence
+from importlib import resources
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+
+from ingestion.db import database_url, make_engine
+from ingestion.facts import load_document_facts, reload_all_facts, sync_catalogue
+from ingestion.pipeline import IngestResult, Outcome, ingest_paths
+
+
+def alembic_config(url: str | None = None) -> Config:
+    script_location = resources.files("ingestion").joinpath("migrations")
+    config = Config()
+    config.set_main_option("script_location", str(script_location))
+    config.attributes["url"] = database_url(url)
+    return config
+
+
+def migrate(url: str | None = None) -> None:
+    command.upgrade(alembic_config(url), "head")
+
+
+def collect_pdfs(inputs: Sequence[str]) -> list[Path]:
+    paths: list[Path] = []
+    for item in inputs:
+        path = Path(item)
+        if path.is_dir():
+            paths.extend(sorted(p for p in path.iterdir() if p.suffix.lower() == ".pdf"))
+        elif path.suffix.lower() == ".pdf" and path.is_file():
+            paths.append(path)
+        else:
+            msg = f"{item} : ni un PDF ni un dossier"
+            raise SystemExit(msg)
+    return paths
+
+
+def _print(result: IngestResult) -> None:
+    detail = f" — {result.message}" if result.message else ""
+    counts = f"{result.nb_cellules} cellules, {result.nb_faits} faits, {result.duree_s:.1f} s"
+    shown = counts if result.outcome in {Outcome.EXTRACTED, Outcome.PENDING_DECISION} else ""
+    print(f"{result.outcome.value:13} {result.path.name:32} {shown}{detail}", flush=True)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="tai-ingest", description="Importe des fiches CTI/DEFI dans PostgreSQL."
+    )
+    parser.add_argument("entrees", nargs="*", help="PDF ou dossiers de PDF")
+    parser.add_argument("--database-url", help="URL PostgreSQL (défaut : DATABASE_URL)")
+    parser.add_argument("--stockage", type=Path, help="dossier où copier les PDF importés (<sha256>.pdf)")
+    parser.add_argument("--sans-faits", action="store_true", help="ne pas charger core.fait_valeur")
+    parser.add_argument(
+        "--migrer-seulement", action="store_true", help="appliquer les migrations puis s'arrêter"
+    )
+    parser.add_argument(
+        "--processus",
+        type=int,
+        default=min(4, os.cpu_count() or 1),
+        help="nombre d'extractions menées en parallèle (défaut : min(4, nombre de cœurs))",
+    )
+    parser.add_argument(
+        "--recharger-faits",
+        action="store_true",
+        help="recharger core.fait_valeur pour tous les documents actifs (après une mise à jour du catalogue)",
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
+
+    migrate(args.database_url)
+    if args.migrer_seulement:
+        return 0
+    if args.recharger_faits:
+        with make_engine(args.database_url).begin() as conn:
+            print(f"{reload_all_facts(conn)} faits rechargés")
+        return 0
+    if not args.entrees:
+        parser.error("indiquez au moins un PDF ou un dossier")
+    engine = make_engine(args.database_url)
+    facts = None
+    if not args.sans_faits:
+        with engine.begin() as conn:
+            sync_catalogue(conn)
+        facts = load_document_facts
+    results = ingest_paths(
+        engine,
+        collect_pdfs(args.entrees),
+        facts=facts,
+        storage_dir=args.stockage,
+        on_result=_print,
+        workers=args.processus,
+    )
+    summary = Counter(r.outcome.value for r in results)
+    print("Bilan : " + ", ".join(f"{k} {v}" for k, v in sorted(summary.items())))
+    return 1 if summary.get(Outcome.ERROR.value) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

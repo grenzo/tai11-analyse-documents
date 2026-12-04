@@ -24,7 +24,7 @@ La refonte ciblée (ADR 0001) remplace le stockage, le moteur et l'interface du 
 ```text
 backend/        API FastAPI (paquet tai11-api, module tai_api)
 nl2sql/         moteur Text-to-SQL (paquet tai11-nl2sql) : contrat v1, moteur simulé, puis pipeline S0–S6
-ingestion/      (phase 3) extracteurs CTI/DEFI en plugins, chargement PostgreSQL
+ingestion/      extracteurs CTI/DEFI en plugins, migrations Alembic, chargement PostgreSQL, catalogue
 llm/            (phase 4) abstraction des fournisseurs, cache, limiteur, coûts
 eval/           (phase 5) banc d'évaluation ; eval/dataset/test/ illisible par Claude Code
 frontend/       React 19 + TypeScript 5.9 + Vite 8, TanStack Query ; client typé généré depuis l'OpenAPI

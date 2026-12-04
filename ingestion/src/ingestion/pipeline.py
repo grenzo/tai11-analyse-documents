@@ -1,0 +1,452 @@
+"""Chargement idempotent des documents dans PostgreSQL (F2, F3, F4, F5).
+
+Pour chaque PDF :
+
+1. empreinte sha256 : un contenu déjà extrait n'est jamais retraité ; une autre
+   copie du même contenu est enregistrée comme « doublon » ;
+2. extraction par le plugin qui reconnaît le document (hors transaction) ;
+3. dans une seule transaction : cellules et anomalies dans `raw`, identité du
+   document, activation si aucun document actif ne couvre déjà le même triplet
+   (école, source, campagne), puis chargement des faits dans `core` ;
+4. en cas d'échec : statut « erreur » et détail conservé ; le document sera
+   retenté au prochain passage, les autres ne sont pas affectés.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import shutil
+import time
+from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import Future, ProcessPoolExecutor
+from dataclasses import dataclass
+from decimal import Decimal
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Connection, Engine, delete, func, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from ingestion.db import cellules, dim_campagne, dim_ecole, documents, extraction_issues
+from ingestion.model import Cell, Extraction, Issue, Severity
+from ingestion.plugins import (
+    ExtractorPlugin,
+    discover_plugins,
+    extract_document,
+    read_first_page,
+    select_plugin,
+)
+from ingestion.schools import load_schools
+
+log = logging.getLogger(__name__)
+
+# Statuts définitifs : le contenu a été traité, on ne le retraite pas.
+FINAL_STATUSES = frozenset({"extrait", "a_decider", "doublon"})
+
+
+class Outcome(StrEnum):
+    EXTRACTED = "extrait"
+    PENDING_DECISION = "a_decider"
+    DUPLICATE = "doublon"
+    ALREADY_DONE = "deja_importe"
+    ERROR = "erreur"
+
+
+@dataclass(frozen=True, slots=True)
+class IngestResult:
+    path: Path
+    outcome: Outcome
+    document_id: int | None = None
+    nb_cellules: int = 0
+    nb_faits: int = 0
+    duree_s: float = 0.0
+    message: str = ""
+
+
+FactLoader = Callable[[Connection, int], int]
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sync_reference_data(conn: Connection) -> None:
+    """Met à jour les écoles connues à partir de `ingestion/data/ecoles.csv`."""
+    rows = [
+        {
+            "code": s.code,
+            "nom": s.nom,
+            "nom_officiel": s.nom_officiel,
+            "ville": s.ville,
+            "academie": s.academie,
+            "reseau_polytech": s.reseau_polytech,
+        }
+        for s in load_schools()
+    ]
+    stmt = pg_insert(dim_ecole).values(rows)
+    conn.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[dim_ecole.c.code],
+            set_={
+                c: stmt.excluded[c] for c in ("nom", "nom_officiel", "ville", "academie", "reseau_polytech")
+            },
+        )
+    )
+
+
+def _json(value: str, default: Any) -> Any:
+    try:
+        return json.loads(value) if value else default
+    except json.JSONDecodeError:
+        return {"brut": value}
+
+
+def _decimal(value: float | None) -> Decimal | None:
+    return None if value is None else Decimal(repr(value))
+
+
+def cell_rows(document_id: int, cells: Sequence[Cell]) -> list[dict[str, Any]]:
+    return [
+        {
+            "document_id": document_id,
+            "rang": rang,
+            "page": c.page,
+            "code_brut": c.code_brut,
+            "section_majeure": c.section_majeure,
+            "titre_section_majeure": c.titre_section_majeure,
+            "sous_section": c.sous_section,
+            "population": c.population,
+            "titre_section": c.titre_section,
+            "titre_tableau": c.titre_tableau,
+            "ligne_groupe": c.ligne_groupe,
+            "ligne": c.ligne,
+            "colonne_groupe": c.colonne_groupe,
+            "colonne": c.colonne,
+            "colonne_chemin": c.colonne_chemin,
+            "entetes": _json(c.entetes_json, []),
+            "nombres": _json(c.nombres_json, []),
+            "contexte": _json(c.contexte_json, {}),
+            "valeur_texte": c.valeur_texte,
+            "valeur_num": _decimal(c.valeur_num),
+            "type_valeur": c.type_valeur,
+            "methode": c.methode,
+            "confiance": c.confiance,
+        }
+        for rang, c in enumerate(cells, start=1)
+    ]
+
+
+def add_issues(conn: Connection, document_id: int, issues: Iterable[Issue]) -> None:
+    rows = [
+        {
+            "document_id": document_id,
+            "page": i.page,
+            "section_code": i.section_code,
+            "code": i.code,
+            "gravite": str(i.severity),
+            "message": i.message,
+        }
+        for i in issues
+    ]
+    if rows:
+        conn.execute(insert(extraction_issues), rows)
+
+
+def _register(engine: Engine, path: Path, digest: str) -> tuple[int | None, IngestResult | None]:
+    """Crée ou reprend la ligne du document. Renvoie (id à extraire, résultat si rien à faire)."""
+    with engine.begin() as conn:
+        same_file = conn.execute(
+            select(documents.c.id, documents.c.statut).where(
+                documents.c.sha256 == digest, documents.c.nom_fichier == path.name
+            )
+        ).first()
+        if same_file is not None and same_file.statut in FINAL_STATUSES:
+            return None, IngestResult(path, Outcome.ALREADY_DONE, same_file.id, message="déjà importé")
+        original = conn.execute(
+            select(documents.c.id, documents.c.nom_fichier, documents.c.statut).where(
+                documents.c.sha256 == digest, documents.c.statut != "doublon"
+            )
+        ).first()
+        if original is not None and original.nom_fichier != path.name:
+            message = f"contenu identique à {original.nom_fichier} (document {original.id})"
+            doc_id = conn.execute(
+                insert(documents)
+                .values(
+                    sha256=digest,
+                    nom_fichier=path.name,
+                    source=conn.execute(
+                        select(documents.c.source).where(documents.c.id == original.id)
+                    ).scalar_one(),
+                    statut="doublon",
+                    statut_detail=message,
+                    doublon_de=original.id,
+                )
+                .returning(documents.c.id)
+            ).scalar_one()
+            return None, IngestResult(path, Outcome.DUPLICATE, doc_id, message=message)
+        if original is not None:
+            # Même fichier, resté « en_attente », « en_cours » ou « erreur » : on le reprend.
+            conn.execute(delete(cellules).where(cellules.c.document_id == original.id))
+            conn.execute(delete(extraction_issues).where(extraction_issues.c.document_id == original.id))
+            conn.execute(
+                update(documents)
+                .where(documents.c.id == original.id)
+                .values(statut="en_cours", statut_detail="")
+            )
+            return int(original.id), None
+        doc_id = conn.execute(
+            insert(documents)
+            .values(sha256=digest, nom_fichier=path.name, source="inconnue", statut="en_cours")
+            .returning(documents.c.id)
+        ).scalar_one()
+        return int(doc_id), None
+
+
+def _store(
+    engine: Engine,
+    document_id: int,
+    *,
+    plugin_version: str,
+    extraction: Extraction,
+    duree_s: float,
+    facts: FactLoader | None,
+) -> tuple[Outcome, int, str]:
+    meta = extraction.meta
+    with engine.begin() as conn:
+        conn.execute(insert(cellules), cell_rows(document_id, extraction.cells))
+        add_issues(conn, document_id, extraction.issues)
+        identified = meta.ecole is not None and meta.campagne is not None
+        competitor = None
+        if identified:
+            competitor = conn.execute(
+                select(documents.c.id, documents.c.nom_fichier)
+                .where(
+                    documents.c.actif,
+                    documents.c.ecole == meta.ecole,
+                    documents.c.source == meta.source,
+                    documents.c.campagne == meta.campagne,
+                    documents.c.id != document_id,
+                )
+                .with_for_update()
+            ).first()
+        if not identified:
+            outcome, detail = (
+                Outcome.PENDING_DECISION,
+                "école ou campagne non reconnue : document à rattacher",
+            )
+        elif competitor is not None:
+            outcome = Outcome.PENDING_DECISION
+            detail = (
+                f"{meta.ecole} {meta.source.upper()} {meta.campagne} déjà couvert par "
+                f"{competitor.nom_fichier} (document {competitor.id}) : à départager, aucune valeur chargée"
+            )
+            add_issues(conn, document_id, [Issue("document_concurrent", detail, Severity.WARNING)])
+        else:
+            outcome, detail = Outcome.EXTRACTED, ""
+        actif = outcome is Outcome.EXTRACTED
+        if meta.campagne is not None:
+            conn.execute(
+                pg_insert(dim_campagne)
+                .values(annee=meta.campagne, libelle=f"Campagne {meta.campagne}")
+                .on_conflict_do_nothing()
+            )
+        conn.execute(
+            update(documents)
+            .where(documents.c.id == document_id)
+            .values(
+                source=meta.source,
+                ecole=meta.ecole,
+                campagne=meta.campagne,
+                campagne_nom_fichier=meta.campagne_nom_fichier,
+                etablissement=meta.etablissement,
+                nb_pages=meta.nb_pages,
+                statut=str(outcome),
+                statut_detail=detail,
+                actif=actif,
+                version_extracteur=plugin_version,
+                nb_cellules=len(extraction.cells),
+                duree_extraction_s=round(duree_s, 3),
+                extrait_le=func.now(),
+            )
+        )
+        # Une copie enregistrée avant la fin de cette extraction (import parallèle)
+        # porte encore la source « inconnue ».
+        conn.execute(
+            update(documents).where(documents.c.doublon_de == document_id).values(source=meta.source)
+        )
+        nb_faits = facts(conn, document_id) if actif and facts is not None else 0
+    return outcome, nb_faits, detail
+
+
+Extracted = tuple[str, Extraction, float]
+
+
+def extract_timed(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
+    """Extraction seule (sans base) : exécutable dans un autre processus."""
+    start = time.monotonic()
+    plugin_name, extraction = extract_document(path, plugins)
+    return plugin_name, extraction, time.monotonic() - start
+
+
+def _complete(
+    engine: Engine,
+    path: Path,
+    digest: str,
+    document_id: int,
+    *,
+    run: Callable[[], Extracted],
+    plugins: Sequence[ExtractorPlugin],
+    facts: FactLoader | None,
+    storage_dir: Path | None,
+) -> IngestResult:
+    """Récupère l'extraction (`run`) puis l'enregistre ; un échec devient un résultat « erreur »."""
+    start = time.monotonic()
+    try:
+        plugin_name, extraction, duree = run()
+        version = next(p.version for p in plugins if p.name == plugin_name)
+        outcome, nb_faits, detail = _store(
+            engine, document_id, plugin_version=version, extraction=extraction, duree_s=duree, facts=facts
+        )
+    except Exception as exc:
+        log.exception("Échec de l'import de %s", path.name)
+        message = f"{type(exc).__name__} : {exc}"
+        with engine.begin() as conn:
+            conn.execute(
+                update(documents)
+                .where(documents.c.id == document_id)
+                .values(statut="erreur", statut_detail=message[:2000], actif=False)
+            )
+            add_issues(conn, document_id, [Issue("echec_import", message[:2000], Severity.ERROR)])
+        return IngestResult(
+            path, Outcome.ERROR, document_id, duree_s=time.monotonic() - start, message=message
+        )
+    if storage_dir is not None:
+        storage_dir.mkdir(parents=True, exist_ok=True)
+        target = storage_dir / f"{digest}.pdf"
+        if not target.exists():
+            shutil.copyfile(path, target)
+    return IngestResult(
+        path,
+        outcome,
+        document_id,
+        nb_cellules=len(extraction.cells),
+        nb_faits=nb_faits,
+        duree_s=round(duree, 2),
+        message=detail,
+    )
+
+
+def ingest_file(
+    engine: Engine,
+    path: Path,
+    *,
+    plugins: Sequence[ExtractorPlugin],
+    facts: FactLoader | None = None,
+    storage_dir: Path | None = None,
+) -> IngestResult:
+    """Importe un PDF. Ne lève pas d'exception : un échec devient un résultat « erreur »."""
+    digest = sha256_file(path)
+    document_id, done = _register(engine, path, digest)
+    if done is not None or document_id is None:
+        return done or IngestResult(path, Outcome.ERROR, message="enregistrement impossible")
+    return _complete(
+        engine,
+        path,
+        digest,
+        document_id,
+        run=lambda: extract_timed(path, plugins),
+        plugins=plugins,
+        facts=facts,
+        storage_dir=storage_dir,
+    )
+
+
+def ordered_for_import(paths: Iterable[Path], plugins: Sequence[ExtractorPlugin]) -> list[Path]:
+    """Ordre d'import déterministe : les fichiers dont le nom est cohérent avec la
+    campagne lue dans la fiche passent en premier, pour qu'ils deviennent le
+    document actif en cas de concurrence (cas des deux fiches Dijon 2026)."""
+
+    def key(path: Path) -> tuple[bool, str]:
+        try:
+            first = read_first_page(path)
+            meta = select_plugin(first, plugins).read_meta(first)
+        except Exception:
+            return (True, path.name)
+        mismatch = meta.campagne_nom_fichier is not None and meta.campagne_nom_fichier != meta.campagne
+        return (mismatch, path.name)
+
+    return sorted(paths, key=key)
+
+
+def ingest_paths(
+    engine: Engine,
+    paths: Iterable[Path],
+    *,
+    plugins: Sequence[ExtractorPlugin] | None = None,
+    facts: FactLoader | None = None,
+    storage_dir: Path | None = None,
+    on_result: Callable[[IngestResult], None] | None = None,
+    workers: int = 1,
+) -> list[IngestResult]:
+    """Importe plusieurs PDF, chacun dans ses propres transactions.
+
+    Avec `workers > 1`, les extractions (le plus long) tournent dans des processus
+    séparés ; l'enregistrement en base reste séquentiel et suit l'ordre de
+    `ordered_for_import`, si bien que le résultat est le même qu'en série.
+    """
+    active_plugins = list(plugins) if plugins is not None else discover_plugins()
+    with engine.begin() as conn:
+        sync_reference_data(conn)
+    ordered = ordered_for_import(paths, active_plugins)
+    results: list[IngestResult] = []
+
+    def emit(result: IngestResult) -> None:
+        results.append(result)
+        if on_result is not None:
+            on_result(result)
+
+    if workers <= 1:
+        for path in ordered:
+            emit(ingest_file(engine, path, plugins=active_plugins, facts=facts, storage_dir=storage_dir))
+        return results
+
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        queue: list[tuple[Path, str, int | None, IngestResult | Future[Extracted]]] = []
+        for path in ordered:
+            digest = sha256_file(path)
+            document_id, done = _register(engine, path, digest)
+            if done is not None or document_id is None:
+                queue.append(
+                    (
+                        path,
+                        digest,
+                        None,
+                        done or IngestResult(path, Outcome.ERROR, message="enregistrement impossible"),
+                    )
+                )
+            else:
+                queue.append((path, digest, document_id, pool.submit(extract_timed, path, active_plugins)))
+        for path, digest, document_id, item in queue:
+            if isinstance(item, IngestResult) or document_id is None:
+                emit(item if isinstance(item, IngestResult) else IngestResult(path, Outcome.ERROR))
+                continue
+            emit(
+                _complete(
+                    engine,
+                    path,
+                    digest,
+                    document_id,
+                    run=item.result,
+                    plugins=active_plugins,
+                    facts=facts,
+                    storage_dir=storage_dir,
+                )
+            )
+    return results

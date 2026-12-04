@@ -9,7 +9,7 @@
 | **J0** | jeu. 26/11 | Phases 0–1 : audit, ADR 0001–0002, SPEC, PLAN, modèle de menace, protocole (PR `docs/cadrage`) | PR ouverte |
 | **J1** | lun. 30/11 (atteint le 03/12) | Validation de SPEC.md et de l'ADR 0001 ; réponses aux questions de cadrage | PR fusionnée ; prototype déplacé dans `legacy/` |
 | **J2** | ven. 04/12 (atteint le 03/12) | Phase 2 : fondations (dev container, Makefile, CI, pre-commit, `CLAUDE.md`, `.claude/`), contrat OpenAPI v1 et moteur simulé | CI verte sur `main` ; `make check` passe depuis l'hôte |
-| **J3** | mer. 09/12 | MCD/MLD validés (Mermaid) ; schéma `analytics` v1 figé (interface entre binômes) | Validation écrite dans la PR du MCD |
+| **J3** | mer. 09/12 (atteint le 03/12) | MCD/MLD validés (Mermaid) ; schéma `analytics` v1 figé (interface entre binômes) | Validation écrite dans la PR du MCD ; SPEC §8.2 figée |
 | **J4** | ven. 18/12 | Démo interne de bout en bout : 43 documents ingérés, moteur S2 réel, page Question et réponse branchée | Parcours « poser une question » vert en local |
 | — | 19/12 → 03/01 | Vacances (capacité estimée à 30 %) : rédaction et double validation des questions du banc, PDF annotés, exécutions locales du banc pendant la nuit | ≥ 150 questions rédigées au 03/01 |
 | **J5** | ven. 08/01 | Protocole de benchmark **figé** ; jeu de test haché ; stratégies S0–S6 implémentées ; préproduction sur le serveur (si l'accès est obtenu) | Hachage consigné dans `protocol.md` |
@@ -107,7 +107,7 @@ Le suivi au jour le jour se fait sur GitHub :
 | 0 — Audit | ✅ fait (mesure « avant » lancée le 03/12, ≈ 3 jours de quota) | 26/11 | [docs/audit.md](docs/audit.md) |
 | 1 — Spécification et plan | ✅ validé (SPEC v1.0, ADR 0001 et 0002 acceptés) | 03/12 | PR #1 |
 | 2 — Fondations | ✅ fait (monorepo uv, conteneur de dev, CI, contrat v1, API et moteur simulés, configuration Claude Code) | 03/12 | PR #27, [ADR 0003](docs/adr/0003-organisation-du-depot-et-outillage.md) |
-| 3 — Modélisation et ingestion | à faire | — | — |
+| 3 — Modélisation et ingestion | en cours : modèle de données (ADR 0004), ingestion des 44 PDF (42 fiches actives), catalogue de 218 rubriques, vues `analytics` figées (J3 anticipé, B01–B19 vérifiées par un test) ; reste la qualité d'extraction mesurée (A6) | 03/12 | PR #28, #29, PR `feat/ingestion`, [modèle de données](docs/data-model.md), [oracle](docs/ingestion/oracle.md) |
 | 4 — Moteur Text-to-SQL | à faire | — | — |
 | 5 — Benchmark | à faire | — | — |
 | 6 — Application web | à faire | — | — |

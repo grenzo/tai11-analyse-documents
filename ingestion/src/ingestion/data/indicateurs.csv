@@ -1,0 +1,219 @@
+source,code,libelle,section,theme,unite,type_valeur,definition,par_formation,personnel
+cti,I.1,Nom légal de l'école,I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.10,Nom du directeur / de la directrice,I,"Identité, effectifs et personnels",,texte,,false,true
+cti,I.11,Numéro de téléphone pour obtenir des renseignements sur l'école,I,"Identité, effectifs et personnels",,texte,,false,true
+cti,I.12,Adresse de messagerie pour demander des renseignements sur l'école,I,"Identité, effectifs et personnels",,texte,,false,true
+cti,I.13,Site internet de l'école,I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.14,Ministère(s) de tutelle(s),I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.14.b,"Communauté(s) d'appartenance (COMUEs, Etablissements Publics Expérimentaux (EPE) ou autres types de regroupements)",I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.14.c,"Réseau(x) d'appartenance, thématique ou de marque, de l'école",I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.15,Ecole publique ou privée,I,"Identité, effectifs et personnels",,booleen,,false,false
+cti,I.16.a,Nombre total d'apprenants inscrits dans une formation de niveau bac à bac+6 de l'école (hors doctorat),I,"Identité, effectifs et personnels",nombre,nombre,Effectif total de l'école ; la ligne « Total » donne l'effectif tous sexes.,false,false
+cti,I.16.b.1,"Nombre d'apprenants inscrits en cycle préparatoire, en cycle ingénieur (bac+5) ou en formation d'ingénieur de spécialisation (bac+6), par voie",I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.16.b.2,Nombre d'apprenants sous statut étudiant effectuant la dernière année du cycle ingénieur en alternance (contrat de professionnalisation ou d'apprentissage),I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.16.b.3,Nombre de dossiers de VAE en cours parmi les apprenants comptabilisés en I.16.b.1,I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.16.c,Nombre total d'apprenants inscrits en Bachelor en Sciences et Ingénierie (BSI) délivrant le grade de licence,I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.17.a,"Nombre d'enseignants statutaires sans mission de recherche dont l'employeur principal est l'école ou l'établissement, effectuant au moins le quart de leur service dans l'école",I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.17.b,Nombre d'équivalents temps plein parmi les enseignants statutaires sans mission de recherche (I.17.a),I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.18.a,"Nombre d'enseignants-chercheurs et chercheurs permanents dont l'employeur principal est l'école ou l'établissement, effectuant au moins un quart temps d'enseignement dans l'école",I,"Identité, effectifs et personnels",nombre,nombre,Enseignants-chercheurs permanents de l'école (indicateur usuel du corps enseignant).,false,false
+cti,I.18.b,Nombre d'équivalents temps plein dans l'enseignement et le suivi des formations parmi les enseignants-chercheurs permanents (I.18.a),I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.19,"Nombre d'intervenants extérieurs provenant du monde socio-économique (hors recherche), par volume d'enseignement (< 64 h ou ≥ 64 h)",I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.2,Nom de marque,I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.20,"Nombre d'intervenants extérieurs dont l'activité principale est l'enseignement, par volume d'enseignement (< 64 h ou ≥ 64 h)",I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.21,"Nombre d'intervenants extérieurs ayant une activité de recherche, en provenance de l'établissement ou d'un autre établissement, par volume d'enseignement (< 64 h ou ≥ 64 h)",I,"Identité, effectifs et personnels",nombre,nombre,,false,false
+cti,I.3,Nom / Sigle / Appellation,I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.4,Date de création de l'école actuelle,I,"Identité, effectifs et personnels",,date,,false,false
+cti,I.5,Nom(s) et date(s) de création(s) de(s) école(s) dont est issue l'école actuelle,I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.6,Statut juridique,I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.7,Adresse du siège de l'école,I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.8,Nom de l'établissement,I,"Identité, effectifs et personnels",,texte,,false,false
+cti,I.9,Adresse du siège de l'établissement,I,"Identité, effectifs et personnels",,mixte,,false,false
+cti,II.1,Années de référence des mesures (apprenants : année universitaire ; données administratives : année civile ou universitaire précédente),II,Formations et diplômés,,texte,,false,false
+cti,II.1-D*-1,Intitulé exact du diplôme d'ingénieur,II,Formations et diplômés,,texte,,true,false
+cti,II.1-D*-10.a,Montant maximum annuel obligatoire dû à l'école par l'apprenant communautaire pour la préparation du diplôme (hors CVEC) - euros,II,Formations et diplômés,€,nombre,,true,false
+cti,II.1-D*-10.b,Montant annuel non obligatoire à la préparation du diplôme versé à l'école par l'apprenant (hors CVEC - euros),II,Formations et diplômés,€,mixte,,true,false
+cti,II.1-D*-11,Formation labellisée EUR-ACE®,II,Formations et diplômés,,booleen,,true,false
+cti,II.1-D*-2,Intitulé de ce diplôme en anglais,II,Formations et diplômés,,texte,,true,false
+cti,II.1-D*-3,Caractéristiques du diplôme (Mots clés),II,Formations et diplômés,,texte,,true,false
+cti,II.1-D*-4,Objectif de la formation : lien vers la fiche RNCP de cette formation,II,Formations et diplômés,,texte,,true,false
+cti,II.1-D*-5,"Accréditations ou labels de qualité obtenus et date de fin (autres qu'accréditation CTI, label Eur-Ace et labels Développement Durable)",II,Formations et diplômés,,texte,,true,false
+cti,II.1-D*-6,"Voies ouvertes pour le diplôme (FISE, FISA, FC)",II,Formations et diplômés,,texte,,true,false
+cti,II.1-D*-7-0,"Durée d'accréditation CTI, dernière rentrée accréditée et site de la formation (variante)",II,Formations et diplômés,,texte,,true,false
+cti,II.1-D*-7-1,"Durée d'accréditation CTI, dernière rentrée universitaire accréditée et site(s) de la formation, par voie",II,Formations et diplômés,,mixte,,true,false
+cti,II.1-D*-7-2,"Durée d'accréditation CTI, dernière rentrée accréditée et site de la formation (second site)",II,Formations et diplômés,,mixte,,true,false
+cti,II.1-D*-7-3,"Durée d'accréditation CTI, dernière rentrée accréditée et site de la formation (troisième site)",II,Formations et diplômés,,mixte,,true,false
+cti,II.1-D*-8.a,"Exigence en anglais pour l'obtention du diplôme : nom du ou des tests et niveau requis, par voie",II,Formations et diplômés,,mixte,,true,false
+cti,II.1-D*-8.b,2ème langue obligatoire,II,Formations et diplômés,,mixte,,true,false
+cti,II.1-D*-9,"Pourcentage d'apprenants ingénieurs effectuant une césure, quelle qu'en soit la durée",II,Formations et diplômés,%,nombre,,true,false
+cti,II.1.D*,Titre de la sous-section du diplôme (non chargé),II,Formations et diplômés,,texte,,true,false
+cti,II.2,Années de référence des mesures sur les diplômés,II,Formations et diplômés,,texte,,false,false
+cti,II.2.2,"Le cas échéant, nombre d'IDPE",II,Formations et diplômés,nombre,nombre,,false,false
+cti,II.2.D*,Titre de la sous-section du diplôme (non chargé),II,Formations et diplômés,,texte,,true,false
+cti,II.2.D*-1,"Nombre de diplômés ingénieurs lors de la dernière remise de diplômes, par voie et par sexe (dont contrats, VAE, étrangers)",II,Formations et diplômés,nombre,nombre,,true,false
+cti,II.2.D*-2,Nombre de diplômés ingénieurs lors de la dernière remise de diplômes (second tableau : apprentissage et formation continue),II,Formations et diplômés,nombre,nombre,,true,false
+cti,II.2.D*-3,Nombre de diplômés ingénieurs lors de la dernière remise de diplômes (troisième tableau),II,Formations et diplômés,nombre,nombre,,true,false
+cti,III.1,Nombre total d'enseignants chercheurs et de chercheurs permanents dépendant de l'école et en activité au sens de l'évaluation de la recherche par le Hcéres.,III,Recherche,nombre,nombre,,false,false
+cti,III.2,Nombre d'HDR parmi les chercheurs et enseignants-chercheurs répertoriés dans l'item III.1.,III,Recherche,nombre,nombre,,false,false
+cti,III.3,Nombre de doctorants encadrés par les chercheurs ou enseignants chercheurs de l'école,III,Recherche,nombre,nombre,,false,false
+cti,III.4,Nombre de doctorants en cotutelle avec un établissement étranger,III,Recherche,nombre,nombre,,false,false
+cti,III.5,Nombre de thèses de doctorat effectuées sous la responsabilité d'un personnel de l'école soutenues lors de la dernière année civile,III,Recherche,nombre,nombre,,false,false
+cti,III.6,Nombre d'unités de recherche évaluées par le Hcéres dans lesquels les personnels enseignant chercheur ou chercheur de l'école sont inscrits,III,Recherche,nombre,nombre,,false,false
+cti,III.7,Liens vers les rapports d'évaluation du Hcéres de ces unités de recherche,III,Recherche,,texte,,false,false
+cti,IV.1.a,"Origine académique des apprenants primo-entrants en première année d'études supérieures dans l'école (bac, classes préparatoires, structure étrangère…), par sexe",IV,Recrutement et réussite,nombre,nombre,,false,false
+cti,IV.1.b,"Origine académique de tous les entrants en cycle ingénieur dans l'école (CPGE, BUT, BTS, L2-L3, M1, M2…), par sexe",IV,Recrutement et réussite,nombre,nombre,,false,false
+cti,IV.2,"Nationalité des apprenants (pays délivrant le passeport), par sexe",IV,Recrutement et réussite,nombre,nombre,,false,false
+cti,IV.6.a,Taux de réussite en fin de 1re année (écoles en 5 ans uniquement),IV,Recrutement et réussite,%,nombre,,false,false
+cti,IV.6.b,Taux de réussite en fin de 2e année (écoles en 5 ans uniquement),IV,Recrutement et réussite,%,nombre,,false,false
+cti,IV.6.c,Taux de réussite en fin de 3e année (écoles en 3 ans et écoles en 5 ans),IV,Recrutement et réussite,%,nombre,,false,false
+cti,IV.6.d,Taux de réussite en fin de 4e année (écoles en 3 ans et écoles en 5 ans),IV,Recrutement et réussite,%,nombre,,false,false
+cti,IV.6.e,Taux de réussite en fin de 5e année (écoles en 3 ans et écoles en 5 ans),IV,Recrutement et réussite,%,nombre,,false,false
+cti,IV.6.f,Taux de réussite en fin du cursus du diplôme d'ingénieur de spécialisation (bac + 6 ou plus),IV,Recrutement et réussite,%,nombre,,false,false
+cti,IV.7,Durée moyenne pour obtenir son diplôme d'ingénieur pour les élèves recrutés au bac (ne concerne que les écoles qui recrutent au bac),IV,Recrutement et réussite,ans,nombre,,false,false
+cti,IV.8,Durée moyenne pour obtenir son diplôme d'ingénieur pour les élèves recrutés à bac+2,IV,Recrutement et réussite,ans,nombre,,false,false
+cti,IV.9,Pourcentage d'apprenants ayant suivi l'intégralité du cycle ingénieur mais n'ayant pas validé l'ensemble des conditions d'obtention du diplôme 3 ans après leur sortie. On regarde parmi les diplômables de la promo N combien n'ont pas obtenu leur diplôme l'année N+3.,IV,Recrutement et réussite,%,nombre,,false,false
+cti,IX.1,Nombre de lits en résidence universitaire à la disposition de l'école,IX,Vie étudiante,nombre,nombre,,false,false
+cti,IX.2,Accès à un restaurant universitaire sur tous les campus de l'école (ou à proximité immédiate),IX,Vie étudiante,,booleen,,false,false
+cti,IX.3,Desserte de tous les campus de l'école par transport en commun,IX,Vie étudiante,,booleen,,false,false
+cti,IX.4,Pourcentage d'apprenants en cycle ingénieur inscrits aux associations et clubs des élèves,IX,Vie étudiante,%,nombre,,false,false
+cti,IX.5,Champ d'expression libre sur la valorisation de l'engagement des apprenants du cycle ingénieur,IX,Vie étudiante,,texte,,false,false
+cti,IX.6,Sport obligatoire dans la maquette pédagogique de cycle ingénieur et donnant lieu à l'attribution de crédit ECTS,IX,Vie étudiante,,booleen,,false,false
+cti,IX.7,Nombre d'élus apprenants du cycle ingénieur en conseil avec voix délibérative,IX,Vie étudiante,nombre,nombre,,false,false
+cti,IX.8,Présence d'un Vice-président Etudiant,IX,Vie étudiante,,booleen,,false,false
+cti,IX.9,Nombre de sièges de titulaires attribués à des apprenants ingénieurs dans le conseil de l'école / nombre total de sièges,IX,Vie étudiante,,texte,,false,false
+cti,V.1,Nombre d'élèves ingénieurs qui bénéficient d'une bourse nationale française sur critères sociaux quel qu'en soit l'échelon,V,Ouverture sociale,nombre,nombre,,false,false
+cti,V.2,Nombre total d'élèves ingénieurs qui bénéficient d'une aide financière délivrée par l'établissement ou sa fondation (hors bourse nationale française sur critères sociaux),V,Ouverture sociale,nombre,nombre,,false,false
+cti,V.3,Nombre total d'élèves officiers ou fonctionnaires rémunérés,V,Ouverture sociale,nombre,nombre,,false,false
+cti,V.4,Nombre total d'apprenants en situation de handicap reconnue inscrits dans une formation conduisant au titre d'ingénieur (I.16.b.1),V,Ouverture sociale,nombre,nombre,,false,false
+cti,V.5,"Si l'école est labellisée dans le secteur du Développement Durable (Label DD&RS, Eco-campus ...), indiquer l'intitulé de ce label :",V,Ouverture sociale,,texte,,false,false
+cti,V.6,"Nombre total de sportifs de haut niveau, d'artistes ou autre profil de mérite ayant un emploi du temps aménagé (le cas échéant)",V,Ouverture sociale,nombre,nombre,,false,false
+cti,VI.1.a,Uniquement pour les apprenants ingénieurs. Il existe un incubateur dans l'école,VI,Innovation et entrepreneuriat,,booleen,,false,false
+cti,VI.1.b,"Si il existe un incubateur en partenariat avec l'école, indiquer l'intitulé de cet incubateur",VI,Innovation et entrepreneuriat,,texte,,false,false
+cti,VI.2,Nombre d'ingénieurs diplômés au cours des 3 dernières années ayant créé ou repris une entreprise,VI,Innovation et entrepreneuriat,nombre,nombre,,false,false
+cti,VI.3,L'école est en lien avec un PEPITE,VI,Innovation et entrepreneuriat,,booleen,,false,false
+cti,VI.4,Nombre d'étudiants bénéficiaires du statut d'étudiant – entrepreneur,VI,Innovation et entrepreneuriat,nombre,nombre,,false,false
+cti,VII-D*-1.a,"Mobilité sortante académique des diplômés (études à l'étranger), par durée, voie et sexe",VII,International,nombre,nombre,,true,false
+cti,VII-D*-1.b,"Mobilité sortante en entreprise des diplômés (stages à l'étranger), par durée, voie et sexe",VII,International,nombre,nombre,,true,false
+cti,VII-D*-2,"Doubles diplômés ingénieurs sortants (FISE), par pays d'obtention de l'autre diplôme et par sexe",VII,International,nombre,nombre,,true,false
+cti,VII-D*-3.a,Pourcentage de diplômés ayant effectué une mobilité sortante à l'étranger (d'études ou de stage) au cours de leur formation,VII,International,%,nombre,,true,false
+cti,VII-D*-3.b,Durée moyenne de la mobilité à l'étranger parmi les diplômés comptabilisés à la question précédente,VII,International,mois,nombre,,true,false
+cti,VII-D*-4,"Élèves étrangers en échange académique en provenance de l'étranger (mobilité entrante FISE), par durée et par sexe",VII,International,nombre,nombre,,true,false
+cti,VII-D*-5,"Doubles diplômés ingénieurs entrants de la dernière promotion, par pays d'obtention de l'autre diplôme et par sexe",VII,International,nombre,nombre,,true,false
+cti,VII.D*,Titre de la sous-section du diplôme (non chargé),VII,International,,texte,,true,false
+cti,VIII-D*-1,"Nombre de diplômés ayant un emploi (y compris les thèses, les services civiques et les volontariats) (dernière promotion)",VIII,Insertion professionnelle,nombre,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII-D*-10,Nombre de diplômés en poursuite d'études (hors thèses) (dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII-D*-11,"Nombre de diplômés ayant un emploi (y compris les thèses, les services civiques et les volontariats) (avant-dernière promotion)",VIII,Insertion professionnelle,nombre,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-12,Nombre de diplômés ayant trouvé un emploi en moins de deux mois (avant-dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-13,Nombre de diplômés pour une durée indéterminée (en France ou sous contrat français) (avant-dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-14,Nombre de diplômés ayant un emploi basé en France (avant-dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-15,Nombre de diplômés ayant un emploi basé à l'étranger (dont volontariats) (avant-dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-16,"Salaire annuel brut médian hors primes, hors thèses et services civiques, en France (avant-dernière promotion)",VIII,Insertion professionnelle,€,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-17,Nombre de diplômés qui font une thèse (avant-dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-18,Salaire annuel brut médian des diplômés en thèse avec primes (euros) (avant-dernière promotion),VIII,Insertion professionnelle,€,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-19,Nombre de diplômés en poursuite d'études (hors thèses) (avant-dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Avant-dernière promotion, enquête en janvier, plus d'un an après la sortie.",true,false
+cti,VIII-D*-2,Nombre de diplômés ayant trouvé un emploi en moins de deux mois (dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII-D*-3,Nombre de diplômés en recherche d'emploi six mois après l'obtention du diplôme (dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII-D*-4,"Nombre de diplômés embauchés avec un statut de cadre (en France ou sous contrat français, hors thèses) (dernière promotion)",VIII,Insertion professionnelle,nombre,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII-D*-5,Nombre de diplômés embauchés pour une durée indéterminée (en France ou sous contrat français) (dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII-D*-6,Nombre de diplômés ayant un emploi basé à l'étranger (y compris les thèses et les volontariats) (dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII-D*-7,"Salaire annuel brut médian en France, avec ou sans primes, hors thèses et services civiques, par voie et par sexe (dernière promotion)",VIII,Insertion professionnelle,€,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme. Ligne « Avec prime » ou « Sans prime » ; colonnes « Salaire médian » et « Nombre de réponses ».",true,false
+cti,VIII-D*-8,Nombre de diplômés qui font une thèse (dernière promotion),VIII,Insertion professionnelle,nombre,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII-D*-9,Salaire annuel brut médian des diplômés en thèse avec primes (euros) (dernière promotion),VIII,Insertion professionnelle,€,nombre,"Dernière promotion, enquête en janvier après l'obtention du diplôme.",true,false
+cti,VIII.D*,Titre de la sous-section du diplôme (non chargé),VIII,Insertion professionnelle,,texte,,true,false
+cti,X.1,Champ d'expression libre sur le système qualité interne de l'école et les bonnes pratiques qu'elle souhaite relayer (10 lignes max.),X,Qualité,,texte,,false,false
+cti,X.2,Des labels et/ou certifications ont-ils été obtenus au niveau de l'école / établissement ?,X,Qualité,,texte,,false,false
+defi,I.1,"Nombre d'étudiants préparant un diplôme d'ingénieur, par cycle, voie et sexe",I,Effectifs,nombre,nombre,,false,false
+defi,I.1.bis,Part de femmes parmi les étudiants en formation d'ingénieur,I,Effectifs,%,nombre,Pourcentage de femmes (0 à 100).,false,false
+defi,I.2,Préparant un autre diplôme de niveaux 7 et 8 - hors diplômes d'ingénieur inscrit dans l'établissement,I,Effectifs,nombre,nombre,,false,false
+defi,I.3,"Parmi le ""Total des étudiants préparant un diplôme d'ingénieur"", combien sont déjà inscrits dans le ""Total des étudiants préparant un autre diplôme de niveaux 7 et 8"" ?",I,Effectifs,,nombre,,false,false
+defi,I.4,Préparant un autre diplôme de niveau 6,I,Effectifs,nombre,nombre,,false,false
+defi,I.5,Nombre total d'étudiants dans l'établissement,I,Effectifs,nombre,nombre,,false,false
+defi,I.6,Doubles diplômes et diplômes conjoints nationaux actifs sur l'année universitaire 2023-2024,I,Effectifs,,mixte,,false,false
+defi,II.1,Nombre de laboratoires de recherche et enseignants- chercheurs affectés,II,Recherche et innovation,nombre,mixte,,false,false
+defi,II.11@2024,Stratégie de protection de la propriété intellectuelle des projets de recherche (campagne 2024 uniquement),II,Recherche et innovation,,booleen,Code renuméroté : voir correspondances.csv.,false,false
+defi,II.12@2024,Raisons de l'absence de stratégie de propriété intellectuelle (campagne 2024 uniquement),II,Recherche et innovation,,texte,Code renuméroté : voir correspondances.csv.,false,false
+defi,II.13@2024,Accord pour être contacté par l'INPI (campagne 2024 uniquement),II,Recherche et innovation,,booleen,Code renuméroté : voir correspondances.csv.,false,false
+defi,II.2,Nombre de personnels dont l'école est l'employeur principal et qui sont détachés dans une entreprise pour effectuer des activités de R&D,II,Recherche et innovation,nombre,nombre,,false,false
+defi,II.3,Nombre de personnels des domaines technique et administratif impliqués dans les activités de recherche dont l'école est l'employeur principal (BIATSS notamment),II,Recherche et innovation,nombre,nombre,,false,false
+defi,II.4,Nombre de brevets déposés par l'école seule ou en copropriété ou par un de ses personnels rémunérés par elle,II,Recherche et innovation,nombre,nombre,,false,false
+defi,II.5,Nombre de Start-up et Spin-off créées au nom de l'école ou de l'un de personnels,II,Recherche et innovation,nombre,nombre,"En 2024, la rubrique II.5 désignait les publications de rang A (voir II.5@2024).",false,false
+defi,II.5@2024,Nombre de publications de rang A (campagne 2024 uniquement),II,Recherche et innovation,nombre,nombre,Code renuméroté : voir correspondances.csv.,false,false
+defi,II.6,L'école est-elle concernée par un ou des programmes d'investissements d'avenir pour l'année en cours ?,II,Recherche et innovation,,texte,,false,false
+defi,II.7,Nombre d'heures d'enseignement dispensées dans l'école,II,Recherche et innovation,heures,nombre,,false,false
+defi,II.9@2024,Enseignement dédié à la propriété intellectuelle (campagne 2024 uniquement),II,Recherche et innovation,,booleen,Code renuméroté : voir correspondances.csv.,false,false
+defi,III.1,"Pour vos voies d'admission (Post-Prépa ou postbac), faites-vous appel à un concours commun, à une banque d'épreuves communes, ou à une procédure propre à l'école ?",III,Recrutement,,mixte,,false,false
+defi,III.2,Liste des concours et banques de recrutement en CPI et en cycle ingénieur,III,Recrutement,,texte,,false,false
+defi,III.3,"Présence sur Parcoursup Pour les Écoles recrutant en tout ou partie après le baccalauréat, votre École était- elle présente sur le portail national Parcoursup, pour l'inscription à la rentrée académique 2024",III,Recrutement,,booleen,,false,false
+defi,III.4,"Cycle préparatoire Si vous recrutez à bac+2, disposez-vous tout de même (vous-même ou avec un groupe d'écoles) d'un cycle préparatoire accessible après le baccalauréat ?",III,Recrutement,,texte,,false,false
+defi,IV.1,"Ouvrez-vous une/des nouvelle(s) filière(s) à la rentrée universitaire 2025 (indiquer le type de diplôme : spécialité d'ingénieur, master, mastère,...)",IV,Formation,,mixte,,false,false
+defi,IV.2,Temps consacré à des projets par les étudiants (heures et crédits ECTS),IV,Formation,heures,nombre,,false,false
+defi,IV.3,Nombre de créateurs d'entreprise parmi les ingénieurs diplômés des 3 dernières promotions,IV,Formation,nombre,nombre,,false,false
+defi,IV.4,"Fablab ou équivalent : existence, nom, labellisé MIT, accessibilité aux entreprises, nature pédagogique",IV,Formation,,texte,,false,false
+defi,IV.5,Veuillez choisir dans le menu déroulant le nom du PEPITE avec lequel l'École est associée,IV,Formation,,texte,,false,false
+defi,IX.1_et_1bis,"Existe-t-il un schéma directeur propre à l'école, détaillé, systémique et organisé dans le temps sur les enjeux de transition écologique et sociale ?",IX,Développement durable,,booleen,,false,false
+defi,IX.2,Y a-t-il dans le comité de direction de l'école une personne experte des enjeux de transition écologique et sociale ?,IX,Développement durable,,booleen,,false,false
+defi,IX.3,A quels enjeux de développement durable proposez-vous d'initier les élèves ?,IX,Développement durable,,texte,,false,false
+defi,IX.4,Existe-il un ou plusieurs blocs de compétences dans votre référentiel répondant partiellement ou totalement aux objectifs de transition écologique et sociale ?,IX,Développement durable,,booleen,,false,false
+defi,IX.5,L'engagement citoyen et associatif de vos élèves en faveur du développement durable fait-il l'objet d'un dispositif de valorisation et de reconnaissance particulier ?,IX,Développement durable,,booleen,,false,false
+defi,META.1,Établissement,META,Métadonnées,,texte,,false,false
+defi,META.2,Ville,META,Métadonnées,,texte,,false,false
+defi,META.3,Document,META,Métadonnées,,texte,,false,false
+defi,META.4,Campagne,META,Métadonnées,,texte,,false,false
+defi,META.CERTIFICATION,Certification des données,META,Métadonnées,,texte,,false,true
+defi,META.NOM_LEGAL,Nom légal de l'École,META,Métadonnées,,texte,,false,false
+defi,META.PUBLICATION,Autorisations de publication,META,Métadonnées,,booleen,,false,false
+defi,META.RESEAUX,Réseaux et accès aux données,META,Métadonnées,,texte,,false,false
+defi,META.SIGLE,Nom / Sigle / Appellation,META,Métadonnées,,texte,,false,false
+defi,OBSERVATIONS,Observations,OBSERVATIONS,Observations,,texte,,false,false
+defi,V.1,Chaires (Les saisies antérieures sont recopiées ici),V,Relations entreprises,,mixte,,false,false
+defi,V.1.bis,Mises à disposition de moyens de formation des élèves ingénieurs par les entreprises,V,Relations entreprises,,nombre,,false,false
+defi,V.2,"Enseignants Contractuels à temps partagé entre une entreprise et l'École (PAST,...) dont l'employeur principal n'est pas l'École.",V,Relations entreprises,,nombre,,false,false
+defi,V.3,Nombre d'entreprises participant à des évènements (co)organisés par l'école pour faciliter l'insertion des diplômés (2024),V,Relations entreprises,nombre,nombre,,false,false
+defi,V.4,Nombre total de semaines de stage sur la durée du cycle ingénieur (L3 + M1 + M2),V,Relations entreprises,nombre,nombre,,false,false
+defi,V.5,"Pour les Écoles avec cycle préparatoire, nombre de semaines de stages (L1 + L2)",V,Relations entreprises,nombre,nombre,,false,false
+defi,V.6,Nombre de contrats de professionnalisation sur diplômés (calcul automatique),V,Relations entreprises,nombre,nombre,,false,false
+defi,VI.1,Durée minimale à l'étranger (hors apprentissage) en mois,VI,International,mois,nombre,,false,false
+defi,VI.1@2026,"Durée minimale à l'étranger (hors apprentissage), en semaines (campagne 2026)",VI,International,semaines,nombre,Code renuméroté : voir correspondances.csv.,false,false
+defi,VI.2,Durée minimale à l'étranger (apprentissage) en mois,VI,International,mois,nombre,,false,false
+defi,VI.2@2026,"Durée minimale à l'étranger (apprentissage), en semaines (campagne 2026)",VI,International,semaines,nombre,Code renuméroté : voir correspondances.csv.,false,false
+defi,VI.3,Professeurs invités sur l'année universitaire 2024-2025,VI,International,,nombre,,false,false
+defi,VI.4,Campus à l'étranger proposant des formations d'ingénieur,VI,International,,booleen,,false,false
+defi,VI.5,Doubles diplômes et diplômes conjoints internationaux,VI,International,,mixte,,false,false
+defi,VII.1,Situation professionnelle des diplômés (enquête CGE),VII,Insertion professionnelle,nombre,nombre,,false,false
+defi,VII.2,Répartition des diplômés par secteurs et services d'activité à 6 mois. Après ventilation des bureaux d'étude et sociétés de conseils dans les secteurs dans lesquels ils interviennent.,VII,Insertion professionnelle,,nombre,,false,false
+defi,VII.3,Durée de recherche du 1er emploi,VII,Insertion professionnelle,,nombre,,false,false
+defi,VII.4,Nature des contrats de travail hors doctorat,VII,Insertion professionnelle,,nombre,,false,false
+defi,VII.5,"Votre École rémunère-t-elle ses élèves ingénieurs durant leur formation, sous la forme d'une solde ? Cette question ne concerne pas les élèves sous statut apprenti.",VII,Insertion professionnelle,,booleen,,false,false
+defi,VII.6,"Si cette rémunération concerne une seule spécialité ou filière, merci de la préciser",VII,Insertion professionnelle,,texte,,false,false
+defi,VII.7,"Sur la totalité du cycle ingénieur, combien d'élèves étaient concernés",VII,Insertion professionnelle,,nombre,,false,false
+defi,VII.8,Quel est le montant mensuel de la solde/traitement ? (en €),VII,Insertion professionnelle,€,texte,,false,false
+defi,VIII.1,"Nombre d'associations étudiantes reconnues par l'école (sportives, culturelles, emploi, sociales...) actives pendant l'année en cours",VIII,Vie étudiante,nombre,nombre,,false,false
+defi,VIII.2,Montant total du budget alloué par l'école au BDE et de l'ensemble des associations de l'école (en €),VIII,Vie étudiante,€,nombre,,false,false
+defi,VIII.3,Combien de disciplines sportives sont proposées aux élèves,VIII,Vie étudiante,,nombre,,false,false
+defi,VIII.4,La pratique de sport est-elle obligatoire pour les élèves pendant leur cursus ingénieur,VIII,Vie étudiante,,booleen,,false,false
+defi,VIII.5,Nombre de demandes de valorisation (reconnaissance + validation) d'engagement étudiant en 2023-2024,VIII,Vie étudiante,nombre,nombre,,false,false
+defi,VIII.5.bis,Nombre de valorisation d'engagement étudiant acceptées en 2023-2024,VIII,Vie étudiante,nombre,nombre,,false,false
+defi,VIII.6,Places réservées en résidences CROUS pour l'école,VIII,Vie étudiante,,nombre,,false,false
+defi,VIII.7,Places en résidences dont l'école est gestionnaire directement ou en partenariat (association d'anciens par exemple),VIII,Vie étudiante,,nombre,,false,false
+defi,VIII.8,"Quel est approximativement le temps nécessaire pour se rendre en journée, en transport en commun, depuis l'école jusqu'au centre-ville le plus proche ? (en minutes)",VIII,Vie étudiante,,nombre,,false,false
+defi,VIII.9,L'école dispose-t-elle ou est- elle affiliée à un SSU (Service de santé universitaire) ?,VIII,Vie étudiante,,booleen,,false,false
+defi,VIII.9.bis,"Si l'école ne dispose pas ou n'a pas de convention avec un SSU, a-t-elle des personnels de santé ?",VIII,Vie étudiante,,booleen,,false,false
+defi,X.1,"Budget recherche Indiquer le montant total du budget annuel (fonctionnement + masse salariale + investissement) stricto-sensu (hors filiales et fondations) géré par l'école, contrôlable par un extrait de compte financier (année 2024, en euros)",X,Budget,€,nombre,,false,false
+defi,X.2,"Budget hors recherche de l'école Indiquer le montant total du budget annuel (fonctionnement + masse salariale + investissement) stricto-sensu (hors filiales et fondations) géré par l'école, contrôlable par un extrait de compte financier (année 2024, en euros)",X,Budget,€,nombre,,false,false
+defi,X.3,Pour les composantes internes Budget total de l'université ou de l'établissement (en euros),X,Budget,€,nombre,,false,false
+defi,X.4,"Pour les écoles internes et composantes, merci de compléter le tableau ci-contre afin de mieux appréhender l'apport global de la structure tutelle",X,Budget,,nombre,,false,false
+defi,X.5,Frais de personnel (masse salariale) 2024 (en euros),X,Budget,€,nombre,,false,false
+defi,X.6,Ressources propres en 2024 (en euros),X,Budget,€,nombre,,false,false
+defi,X.6.bis,Recettes générées par les activités de formation continue gérées par une filiale ou un service externe à l'école,X,Budget,€,nombre,,false,false
+defi,X.7,Dotation publique (SCSP) 2024 (en euros),X,Budget,€,nombre,,false,false
+defi,X.8,Part du budget consacré aux investissements (en %),X,Budget,%,nombre,,false,false
+defi,X.9,"Pour les écoles internes et composantes, merci de compléter le tableau ci-contre.",X,Budget,,nombre,,false,false
+defi,XI.Q1.BAC,Niveau académique des primo-entrants,XI,Origine des primo-entrants,,nombre,,false,false
+defi,XI.Q1.BAC+1,Niveau académique des primo-entrants,XI,Origine des primo-entrants,,nombre,,false,false
+defi,XI.Q1.BAC+2,Niveau académique des primo-entrants,XI,Origine des primo-entrants,,nombre,,false,false
+defi,XI.Q1.BAC+3,Niveau académique des primo-entrants,XI,Origine des primo-entrants,,nombre,,false,false
+defi,XI.Q1.BAC+4,Niveau académique des primo-entrants,XI,Origine des primo-entrants,,nombre,,false,false
+defi,XI.Q1.BAC+5,Niveau académique des primo-entrants,XI,Origine des primo-entrants,,nombre,,false,false
+defi,XI.Q1.TOTAUX,Totaux des inscrits pour l'obtention du diplôme d'ingénieur (origine académique des primo-entrants),XI,Origine des primo-entrants,nombre,nombre,,false,false
+defi,XI.Q2.BAC2_PLUS,Type de baccalauréat des primo-entrants,XI,Origine des primo-entrants,,nombre,,false,false
+defi,XI.Q2.BAC_BAC1,Type de baccalauréat des primo-entrants,XI,Origine des primo-entrants,,nombre,,false,false
+defi,XI.Q2.COMPLEMENT,Questions complémentaires sur le baccalauréat,XI,Origine des primo-entrants,,mixte,,false,false

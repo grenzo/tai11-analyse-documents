@@ -1,0 +1,20 @@
+code,nom,nom_officiel,ville,academie,reseau_polytech,motifs
+ANGERS,Polytech Angers,École polytechnique universitaire de l'université d'Angers,Angers,Nantes,true,angers
+ANNECY-CHAMBERY,Polytech Annecy-Chambéry,École polytechnique universitaire de Savoie,Annecy,Grenoble,true,savoie|annecy
+CLERMONT,Polytech Clermont,École polytechnique universitaire de l'Institut national polytechnique de Clermont Auvergne,Aubière,Clermont-Ferrand,true,clermont
+DIJON,Polytech Dijon,École polytechnique universitaire de Bourgogne,Dijon,Dijon,true,bourgogne
+ENSIBS,ENSIBS,École nationale supérieure d'ingénieurs de Bretagne-Sud,Lorient,Rennes,false,bretagne-sud
+ENSIM,ENSIM,École nationale supérieure d'ingénieurs du Mans,Le Mans,Nantes,false,du mans
+ESIROI,ESIROI,École supérieure d'ingénieurs Réunion Océan Indien de l'université de La Réunion,Saint-Pierre,La Réunion,false,reunion ocean indien
+GRENOBLE,Polytech Grenoble,École polytechnique universitaire de l'Institut polytechnique de Grenoble,Grenoble,Grenoble,true,polytechnique de grenoble
+LILLE,Polytech Lille,École polytechnique universitaire de l'université de Lille,Villeneuve-d'Ascq,Lille,true,lille
+LYON,Polytech Lyon,École polytechnique universitaire de l'université Lyon-I,Villeurbanne,Lyon,true,lyon-i
+MARSEILLE,Polytech Marseille,École polytechnique universitaire de l'université d'Aix-Marseille,Marseille,Aix-Marseille,true,aix-marseille
+MONTPELLIER,Polytech Montpellier,École polytechnique universitaire de l'université de Montpellier,Montpellier,Montpellier,true,montpellier
+NANCY,Polytech Nancy,École polytechnique de l'université de Lorraine,Vandœuvre-lès-Nancy,Nancy-Metz,true,lorraine
+NANTES,Polytech Nantes,École polytechnique universitaire de l'université de Nantes,Nantes,Nantes,true,nantes
+NICE,Polytech Nice Sophia,École polytechnique universitaire de l'université Côte d'Azur,Biot (Sophia Antipolis),Nice,true,cote d'azur
+ORLEANS,Polytech Orléans,École polytechnique universitaire de l'université d'Orléans,Orléans,Orléans-Tours,true,orleans
+SACLAY,Polytech Paris-Saclay,École polytechnique universitaire de l'université Paris-Saclay,Orsay,Versailles,true,paris-saclay
+SORBONNE,Polytech Sorbonne,École polytechnique universitaire de Sorbonne Université,Paris,Paris,true,sorbonne
+TOURS,Polytech Tours,École polytechnique universitaire de l'université de Tours,Tours,Orléans-Tours,true,tours

@@ -1,7 +1,7 @@
 # Racine virtuelle de l'espace de travail uv (ADR 0003) : chaque dossier
 # applicatif est un paquet Python indépendant, testable seul.
 [tool.uv.workspace]
-members = ["nl2sql", "backend"]
+members = ["nl2sql", "backend", "ingestion"]
 
 [tool.uv]
 required-version = ">=0.9"
@@ -32,11 +32,16 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# Code porté du prototype, figé par le test oracle : on garde sa structure
+# (fonctions longues, fermetures appelées dans la même itération, signatures).
+"ingestion/src/ingestion/extractors/_*.py" = ["PLR0911", "PLR0912", "PLR0915", "PLR0917", "B023", "ARG001"]
 "**/tests/**" = ["S101", "PLR2004", "ARG001"]
+# Migrations : SQL et commentaires de colonnes (destinés au LLM) gardés sur une ligne.
+"ingestion/src/ingestion/migrations/versions/*.py" = ["E501", "S608"]
 "docs/audit/scripts/**" = ["S", "PL", "E402", "DTZ", "B", "SIM", "C4", "E501", "ARG"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["nl2sql", "tai_api"]
+known-first-party = ["nl2sql", "tai_api", "ingestion"]
 
 # --- Typage -------------------------------------------------------------------
 [tool.mypy]
@@ -44,8 +49,8 @@ python_version = "3.12"
 strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-mypy_path = ["nl2sql/src", "backend/src"]
-packages = ["nl2sql", "tai_api"]
+mypy_path = ["nl2sql/src", "backend/src", "ingestion/src"]
+packages = ["nl2sql", "tai_api", "ingestion"]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
@@ -54,7 +59,7 @@ warn_required_dynamic_aliases = true
 
 # --- Tests --------------------------------------------------------------------
 [tool.pytest.ini_options]
-testpaths = ["nl2sql/tests", "backend/tests"]
+testpaths = ["nl2sql/tests", "backend/tests", "ingestion/tests"]
 # Mode d'import par défaut (prepend) : le mode importlib créerait un module « nl2sql »
 # pour le dossier nl2sql/ et masquerait le paquet installé. Noms de fichiers de test uniques.
 addopts = ["-ra", "--strict-markers"]

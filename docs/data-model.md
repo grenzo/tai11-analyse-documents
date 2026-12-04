@@ -1,6 +1,6 @@
 # Modèle de données
 
-> Phase 3 (lot A2, #12). Décision et options écartées : [ADR 0004](adr/0004-modele-de-donnees.md). Exigences couvertes : F2–F9, F35, F42 ; interface entre binômes : [SPEC §8.2](../SPEC.md#82-schéma-analytics-première-ébauche-figée-à-la-fin-du-mcd-en-phase-3).
+> Phase 3 (lot A2, #12). Décision et options écartées : [ADR 0004](adr/0004-modele-de-donnees.md). Exigences couvertes : F2–F9, F35, F42 ; interface entre binômes : [SPEC §8.2](../SPEC.md#82-schéma-analytics-figé-le-03122026-migration-0002_vues_analytics).
 
 ## 1. Principes
 
@@ -34,14 +34,14 @@ erDiagram
 |---|---|---|
 | Document | Un fichier PDF importé | empreinte sha256 |
 | Cellule | Une valeur lue par l'extracteur, avec ses libellés de ligne et de colonne | document + rang |
-| Anomalie | Correction ou doute signalé par l'extracteur | — |
+| Anomalie (`raw.extraction_issues`) | Correction, doute ou incohérence signalés à l'extraction ou au chargement | — |
 | École | Établissement (réseau Polytech ou non) | code (`MARSEILLE`) |
 | Campagne | Année de collecte inscrite sur la fiche | année |
 | Source | CTI ou DEFI | code |
 | Indicateur | Rubrique codée et stable du formulaire | source + code normalisé |
 | Correspondance | Code brut d'une campagne → indicateur (renumérotations DEFI) | source + campagne + code brut |
 | Formation | Diplôme ou spécialité d'une école, reconnu d'une campagne à l'autre par son intitulé | école + intitulé normalisé |
-| Voie | FISE, FISA, FISEA, FC | code |
+| Voie | FISE, FISA, FISEA, FC, et FISA+FISEA (regroupement des fiches CTI pour l'international et l'insertion) | code |
 | Fait | Valeur d'un indicateur pour une école, une campagne et des dimensions | cellule d'origine |
 
 ## 3. Modèle logique (MLD) — PostgreSQL 16
@@ -52,8 +52,9 @@ erDiagram
 erDiagram
   raw_documents {
     int id PK
-    char64 sha256 UK
+    char64 sha256
     text nom_fichier
+    int doublon_de FK "copie d'un document déjà importé"
     text source "cti | defi"
     text ecole_code
     int campagne "lue dans le PDF"
@@ -83,19 +84,20 @@ erDiagram
     text methode
     real confiance
   }
-  raw_anomalies {
+  raw_extraction_issues {
     bigint id PK
     int document_id FK
     int page
+    text section_code
     text code
-    text gravite
+    text gravite "info | avertissement | erreur"
     text message
   }
   raw_documents ||--o{ raw_cellules : ""
-  raw_documents ||--o{ raw_anomalies : ""
+  raw_documents ||--o{ raw_extraction_issues : ""
 ```
 
-- `UNIQUE (sha256)` : réimporter le même fichier ne crée rien (F2).
+- `UNIQUE (sha256, nom_fichier)` : réimporter le même fichier ne crée rien (F2). `UNIQUE (sha256) WHERE statut <> 'doublon'` : un même contenu n'est extrait qu'une fois ; une copie sous un autre nom est enregistrée au statut `doublon` avec `doublon_de` (cas de Clermont CTI).
 - `UNIQUE (ecole_code, source, campagne) WHERE actif` : au plus un document actif par triplet (F4) ; un second document reçoit le statut `a_decider` et reste inactif.
 - `raw_cellules` reproduit les `Record` du prototype : c'est la base du test oracle (F10) et de la traçabilité.
 
@@ -150,7 +152,7 @@ erDiagram
     int formation_id FK
   }
   dim_voie {
-    text code PK "FISE | FISA | FISEA | FC"
+    text code PK "FISE | FISA | FISEA | FC | FISA+FISEA"
     text libelle
   }
   fait_valeur {
@@ -182,31 +184,24 @@ erDiagram
 ```
 
 - **Indicateur** : `code` est le code normalisé (indice de diplôme remplacé par `D*`). Une rubrique éclatée en plusieurs cellules (tableau) garde un seul indicateur ; les axes du tableau vont dans les dimensions (`voie`, `sexe`, `formation`) et, à défaut, dans `ligne` et `colonne` (libellés normalisés).
-- **Correspondance** : pour CTI, l'identité (code normalisé = indicateur) ; pour DEFI, une table relue à la main couvre la renumérotation de la section II entre 2024 et 2025 (audit §4.2). Un code brut sans correspondance est chargé dans `raw` et signalé, jamais rattaché au hasard.
-- **Formation** : l'indice `D6` n'a de sens que dans une fiche. `formation_indice` le relie, document par document, à une formation identifiée par son intitulé (« spécialité informatique ») : les comparaisons entre campagnes suivent le diplôme, pas son numéro.
+- **Correspondance** : par défaut, l'identité (code normalisé = indicateur). `ingestion/data/correspondances.csv` liste les exceptions relues à la main : renumérotation de la section II de la DEFI entre 2024 et 2025, passage des durées minimales à l'étranger (VI.1, VI.2) des mois aux semaines en 2026. Les rubriques propres à une campagne ont un code suffixé (`II.5@2024`). Un code brut sans indicateur reste dans `raw` et est signalé (`indicateur_inconnu`), jamais rattaché au hasard.
+- **Formation** : l'indice `D6` n'a de sens que dans une fiche. `formation_indice` le relie, document par document, à une formation identifiée par sa spécialité (« informatique ») : les comparaisons entre campagnes suivent le diplôme, pas son numéro. Le cœur d'extraction découpant l'intitulé (cellule fusionnée sur plusieurs lignes), le plugin CTI le relit dans la ligne du tableau bornée par ses bordures (méthode `pdfplumber_intitule_formation`).
 - **Dimensions tirées des libellés** : règles déterministes et testées (`FISE`, « sous statut d'étudiant » → `FISE` ; « sous statut d'apprenti » → `FISA` ; `H`, « Hommes » → `H`…). Ce qui ne correspond à aucune règle reste dans `ligne` ou `colonne`, sans perte.
 - **Faits** : seules les cellules non vides des documents **actifs** sont chargées. `UNIQUE (cellule_id)` rend le chargement rejouable.
 
 ### 3.3 Schéma `analytics` : la seule surface vue par le LLM
 
-Vues lisibles, une par thème, avec un `COMMENT ON` sur chaque vue et chaque colonne (sens, unité, exemples). Toutes exposent `ecole`, `campagne`, `source`, `reseau_polytech`, `est_derniere_campagne`, `document_id` et `page`.
+Vues lisibles, une par thème, créées par la migration `0002_vues_analytics`, avec un `COMMENT ON` sur chaque vue et chaque colonne (sens, unité, exemples). La liste des vues et de leurs colonnes fait partie du contrat entre binômes : [SPEC §8.2](../SPEC.md#82-schéma-analytics-figé-le-03122026-migration-0002_vues_analytics).
 
-| Vue | Grain | Rubriques d'origine (exemples) |
-|---|---|---|
-| `ecoles` | école | `dim_ecole` |
-| `documents` | document actif | `raw.documents` |
-| `catalogue_indicateurs` | indicateur | `dim_indicateur` (hors rubriques personnelles) |
-| `effectifs` | école × campagne × source × sexe | CTI `I.16.a` ; DEFI `I.1`, `I.1.bis`, `I.5` |
-| `personnels` | école × campagne | CTI `I.17.a`, `I.18.a`, `I.18.b`, `I.19` |
-| `formations` | école × campagne × formation × voie | CTI `II.1-D*` (accréditation, dernière rentrée, site) |
-| `reussite` | école × campagne × année d'études | CTI `IV.6.*`, `IV.7` |
-| `insertion_salaires` | école × campagne × formation × voie × sexe × prime | CTI `VIII-D*` |
-| `international` | école × campagne × formation | CTI `III.4`, `VII-D*` ; DEFI section VI |
-| `ouverture_sociale` | école × campagne × sexe | CTI `V.*` |
-| `recherche_innovation` | école × campagne | CTI `III.*`, `VI.*` ; DEFI `II.*`, `IV.2`, `IV.3` |
-| `indicateurs` | fait élémentaire | vue générique sur `fait_valeur` pour les rubriques rares, avec libellés |
+Principes de construction :
 
-Les vues thématiques exactes (colonnes, sélecteurs de cellules) sont fixées dans la migration qui les crée, et vérifiées par un test : les questions de référence de l'audit (B01–B18) doivent trouver leur réponse attendue avec une requête simple sur ces vues.
+- tout part de `analytics.indicateurs`, une ligne par fait, rubriques personnelles exclues ; les vues thématiques en sont des pivots (`max(valeur_num) FILTER (WHERE indicateur_code = …)`), une ligne par fiche au grain indiqué ;
+- seules les fiches **actives** sont visibles : un doublon ou une fiche à départager ne compte jamais deux fois ;
+- `est_derniere_campagne` désigne la campagne la plus récente pour l'école et la source ;
+- `document_id` et `page` sont repris partout (provenance) ;
+- quand CTI et DEFI ne comptent pas la même chose (effectifs), une colonne le dit (`perimetre`) plutôt que de mélanger.
+
+Le test `ingestion/tests/test_analytics.py` importe les 27 fiches utiles et vérifie que les questions de référence de l'audit (B01–B19) trouvent leur réponse attendue par une requête simple sur ces vues.
 
 ### 3.4 Schéma `app` (phase 6, lot B1)
 
