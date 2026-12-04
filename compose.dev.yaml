@@ -26,6 +26,9 @@ services:
     command: sleep infinity
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-tai11}:${POSTGRES_PASSWORD:-tai11-dev}@db:5432/${POSTGRES_DB:-tai11}
+      # Rôle de lecture du moteur (F17) : mot de passe appliqué par `tai-ingest` à chaque migration.
+      NL2SQL_READER_PASSWORD: ${NL2SQL_READER_PASSWORD:-tai11-reader-dev}
+      NL2SQL_DATABASE_URL: postgresql://nl2sql_reader:${NL2SQL_READER_PASSWORD:-tai11-reader-dev}@db:5432/${POSTGRES_DB:-tai11}
     volumes:
       - .:/workspace
       # Environnement Linux séparé de celui de l'hôte (.venv Windows) et caches persistants.

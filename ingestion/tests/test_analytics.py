@@ -1,12 +1,14 @@
 """Vues `analytics` (SPEC §8.2) : les questions de référence de l'audit (B01–B19)
 trouvent leur réponse attendue avec une requête simple, et la surface du LLM est
-documentée et sans données personnelles (F9).
+documentée et sans données personnelles (F9). Les mêmes requêtes passent aussi par
+le validateur et le bac à sable du moteur, avec le rôle `nl2sql_reader` (F16, F17).
 
 Les fiches nécessaires sont importées une fois pour le module, en parallèle.
 """
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
@@ -15,6 +17,7 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine, create_engine, text
 
+from ingestion.db import configure_reader_role
 from ingestion.facts import load_document_facts, sync_catalogue
 from ingestion.pipeline import Outcome, ingest_paths
 
@@ -205,6 +208,93 @@ REFERENCE = [
 @pytest.mark.parametrize(("qid", "sql", "expected"), REFERENCE, ids=[q for q, _, _ in REFERENCE])
 def test_reference_questions(db: Engine, qid: str, sql: str, expected: list[tuple[Any, ...]]) -> None:
     assert rows(db, sql) == expected, qid
+
+
+@pytest.fixture(scope="module")
+def reader_url(db: Engine) -> str:
+    """URL du rôle de lecture du moteur sur la base de test."""
+    password = os.environ.get("NL2SQL_READER_PASSWORD")
+    if not password:
+        if db.url.host not in {"localhost", "127.0.0.1", "::1", "db"}:
+            pytest.skip("NL2SQL_READER_PASSWORD requise hors serveur local (rôle commun à tout le serveur)")
+        password = "tai11-reader-dev"  # noqa: S105 (mot de passe de développement, compose.dev.yaml)
+    with db.begin() as conn:
+        configure_reader_role(conn, password)
+    url = db.url.set(drivername="postgresql", username="nl2sql_reader", password=password)
+    return url.render_as_string(hide_password=False)
+
+
+@pytest.mark.parametrize(("qid", "sql", "expected"), REFERENCE, ids=[q for q, _, _ in REFERENCE])
+def test_reference_questions_through_the_engine_sandbox(
+    db: Engine, reader_url: str, qid: str, sql: str, expected: list[tuple[Any, ...]]
+) -> None:
+    from nl2sql.sandbox import execute  # noqa: PLC0415
+    from nl2sql.validator import validate_sql  # noqa: PLC0415
+
+    views = [v for (v,) in rows(db, "SELECT viewname FROM pg_views WHERE schemaname = 'analytics'")]
+    result = execute(validate_sql(sql, views), url=reader_url)
+    assert [tuple(r) for r in result.rows] == expected, qid
+    assert not result.truncated
+
+
+def _personal_values(db: Engine) -> list[str]:
+    """Valeurs personnelles absentes des vues (jamais affichées, même en cas d'échec)."""
+    return [
+        v
+        for (v,) in rows(
+            db,
+            "SELECT DISTINCT f.valeur_texte FROM core.fait_valeur f "
+            "JOIN core.dim_indicateur i ON i.id = f.indicateur_id "
+            "WHERE i.personnel AND f.valeur_texte IS NOT NULL AND f.valeur_texte NOT IN "
+            "(SELECT valeur_texte FROM analytics.indicateurs WHERE valeur_texte IS NOT NULL) LIMIT 20",
+        )
+    ]
+
+
+def test_personal_values_cannot_be_probed_through_the_views(db: Engine, reader_url: str) -> None:
+    """F9 : un prédicat qui échoue sur une valeur personnelle ne doit jamais être évalué.
+
+    Sans `security_barrier` (migration 0004), le planificateur évaluait ce prédicat
+    sur `core.fait_valeur` avant la jointure qui écarte les rubriques personnelles :
+    l'erreur servait d'oracle. Le témoin (valeur inexistante) prouve que l'erreur ne
+    vient pas d'un calcul constant.
+    """
+    import psycopg  # noqa: PLC0415
+
+    secrets = _personal_values(db)
+    assert secrets, "aucune valeur personnelle dans le corpus de test"
+    probe = (
+        "SELECT count(*) FROM indicateurs "
+        "WHERE CASE WHEN valeur_texte = %s THEN 1 / (length(valeur_texte) - length(valeur_texte)) END = 0"
+    )
+    with psycopg.connect(reader_url) as conn:
+        positives = 0
+        for value in [*secrets, "témoin-inexistant"]:
+            try:
+                conn.execute(probe, (value,))
+            except psycopg.errors.DivisionByZero:
+                positives += 1
+            conn.rollback()
+    assert positives == 0, f"oracle positif sur {positives} valeurs"
+
+
+def test_engine_errors_never_quote_values(db: Engine, reader_url: str) -> None:
+    """NF9 : un message d'erreur qui citerait une valeur lue est remplacé par un message générique."""
+    from nl2sql.sandbox import SandboxError, execute  # noqa: PLC0415
+    from nl2sql.validator import validate_sql  # noqa: PLC0415
+
+    sql = "SELECT count(*) FROM indicateurs WHERE valeur_texte::int = 0"
+    with pytest.raises(SandboxError) as info:
+        execute(validate_sql(sql, ["indicateurs"]), url=reader_url)
+    assert info.value.code == "erreur_donnees"
+    # Message générique fixe : rien de la donnée lue (PostgreSQL l'aurait citée entre guillemets).
+    assert info.value.detail == (
+        "conversion impossible d'une valeur : vérifier les types et les conversions (SQLSTATE 22P02)"
+    )
+    assert info.value.__cause__ is None  # le message brut de PostgreSQL n'est pas conservé
+    # Une valeur de deux lettres se trouve dans n'importe quel texte : on cherche les valeurs significatives.
+    meaningful = [v for v in _personal_values(db) if len(v) >= 5]
+    assert not any(v in str(info.value) for v in meaningful), "valeur personnelle citée"
 
 
 def test_accreditation_split_over_two_lines_is_read_whole(db: Engine) -> None:

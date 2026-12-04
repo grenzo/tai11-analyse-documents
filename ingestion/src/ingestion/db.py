@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import os
 
+import psycopg
+from psycopg import sql as psql
 from sqlalchemy import (
     REAL,
     BigInteger,
     Boolean,
     CheckConstraint,
     Column,
+    Connection,
     DateTime,
     Double,
     Engine,
@@ -278,3 +281,24 @@ def database_url(url: str | None = None) -> str:
 
 def make_engine(url: str | None = None) -> Engine:
     return create_engine(database_url(url), pool_pre_ping=True)
+
+
+READER_ROLE = "nl2sql_reader"
+
+
+def configure_reader_role(conn: Connection, password: str) -> None:
+    """Donne au rôle `nl2sql_reader` (migration 0003) son mot de passe et le droit de connexion.
+
+    Appelée à chaque migration depuis `NL2SQL_READER_PASSWORD` : le secret ne
+    figure dans aucune migration. Seul un vérificateur SCRAM, calculé par libpq
+    côté client, part au serveur : le mot de passe n'apparaît pas dans ses journaux.
+    """
+    driver = conn.connection.driver_connection
+    if not isinstance(driver, psycopg.Connection):
+        msg = "pilote psycopg 3 attendu"
+        raise TypeError(msg)
+    verifier = driver.pgconn.encrypt_password(password.encode(), READER_ROLE.encode(), b"scram-sha-256")
+    statement = psql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
+        psql.Identifier(READER_ROLE), psql.Literal(verifier.decode())
+    )
+    driver.execute(statement)

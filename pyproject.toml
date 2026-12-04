@@ -36,6 +36,9 @@ ignore = [
 # (fonctions longues, fermetures appelées dans la même itération, signatures).
 "ingestion/src/ingestion/extractors/_*.py" = ["PLR0911", "PLR0912", "PLR0915", "PLR0917", "B023", "ARG001"]
 "**/tests/**" = ["S101", "PLR2004", "ARG001"]
+# Tests du moteur : requêtes SQL (hostiles ou générées) gardées sur une ligne, mot de
+# passe de développement du rôle nl2sql_reader (aucun secret : voir compose.dev.yaml).
+"nl2sql/tests/**" = ["E501", "S105", "S608"]
 # Migrations : SQL et commentaires de colonnes (destinés au LLM) gardés sur une ligne.
 "ingestion/src/ingestion/migrations/versions/*.py" = ["E501", "S608"]
 "docs/audit/scripts/**" = ["S", "PL", "E402", "DTZ", "B", "SIM", "C4", "E501", "ARG"]

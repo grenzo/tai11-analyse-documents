@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Moteur Text-to-SQL du TAI 11 : contrat de réponse, pipeline configurable, moteur simulé"
 requires-python = ">=3.12"
 dependencies = [
+    "psycopg[binary]>=3.2",
     "pydantic>=2.10",
+    "sqlglot>=30.3,<31",
 ]
 
 [build-system]
