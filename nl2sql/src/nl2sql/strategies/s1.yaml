@@ -1,0 +1,16 @@
+# Stratégie S1 (protocole du banc, §3.1 ; SPEC F13, F14). Le hachage figure dans meta.strategy_hash.
+
+description: "S0 + schéma enrichi (commentaires, valeurs d'exemple, glossaire)"
+model: groq-gpt-oss-20b
+steps:
+  intent: false
+  linking: false
+  enriched_schema: true
+  few_shot: 0
+  decomposition: false
+  self_correction: 0
+  candidates: 1
+temperature: 0.0
+candidate_temperature: 0.7
+seed: 20270127
+max_tokens: 1024

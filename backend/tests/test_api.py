@@ -52,3 +52,12 @@ def test_engine_errors_are_problem_json(client: TestClient, question: str, statu
 @pytest.mark.parametrize("payload", [{}, {"question": ""}, {"question": "ok", "extra": 1}])
 def test_invalid_requests_are_rejected(client: TestClient, payload: dict[str, object]) -> None:
     assert client.post("/api/v1/questions", json=payload).status_code == 422
+
+
+def test_moteur_reel_construit_depuis_l_environnement(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tai_api import app as module  # noqa: PLC0415
+    from tai_api.settings import EngineKind, Settings  # noqa: PLC0415
+
+    sentinel = object()
+    monkeypatch.setattr(module.PipelineEngine, "from_env", classmethod(lambda _cls: sentinel))
+    assert module.build_engine(Settings(engine=EngineKind.PIPELINE)) is sentinel

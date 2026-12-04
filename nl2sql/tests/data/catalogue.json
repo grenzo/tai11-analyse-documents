@@ -1,0 +1,1724 @@
+[
+ {
+  "name": "catalogue_indicateurs",
+  "comment": "Catalogue des rubriques des fiches (hors données personnelles) : sens, unité, type.",
+  "columns": [
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti",
+     "defi"
+    ]
+   },
+   {
+    "name": "code",
+    "type": "text",
+    "comment": "Code de la rubrique, sans indice de diplôme (ex. 'I.18.a', 'II.1-D*-7-1').",
+    "samples": []
+   },
+   {
+    "name": "libelle",
+    "type": "text",
+    "comment": "Intitulé de la rubrique.",
+    "samples": []
+   },
+   {
+    "name": "section",
+    "type": "text",
+    "comment": "Section de la fiche (ex. 'I', 'VIII').",
+    "samples": []
+   },
+   {
+    "name": "theme",
+    "type": "text",
+    "comment": "Thème (ex. 'Personnels', 'Insertion professionnelle').",
+    "samples": [
+     "Budget",
+     "Développement durable",
+     "Effectifs",
+     "Formation",
+     "Formations et diplômés",
+     "Identité, effectifs et personnels",
+     "Innovation et entrepreneuriat",
+     "Insertion professionnelle",
+     "International",
+     "Métadonnées",
+     "Observations",
+     "Origine des primo-entrants",
+     "Ouverture sociale",
+     "Qualité",
+     "Recherche",
+     "Recherche et innovation",
+     "Recrutement",
+     "Recrutement et réussite",
+     "Relations entreprises",
+     "Vie étudiante"
+    ]
+   },
+   {
+    "name": "unite",
+    "type": "text",
+    "comment": "Unité des valeurs numériques : 'nombre', '%', '€', 'ans', 'mois', 'heures', 'semaines'.",
+    "samples": []
+   },
+   {
+    "name": "type_valeur",
+    "type": "text",
+    "comment": "Type des valeurs : 'nombre', 'texte', 'booleen', 'date' ou 'mixte'.",
+    "samples": []
+   },
+   {
+    "name": "definition",
+    "type": "text",
+    "comment": "Précisions sur le sens ou le périmètre.",
+    "samples": []
+   },
+   {
+    "name": "par_formation",
+    "type": "boolean",
+    "comment": "Vrai si la rubrique est renseignée diplôme par diplôme.",
+    "samples": []
+   },
+   {
+    "name": "codes_equivalents",
+    "type": "text",
+    "comment": "Codes d'origine renumérotés selon la campagne (ex. '2024 II.2' pour la DEFI).",
+    "samples": []
+   },
+   {
+    "name": "nb_valeurs",
+    "type": "bigint",
+    "comment": "Nombre de valeurs chargées pour cette rubrique.",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "documents",
+  "comment": "Fiches importées et actives (une ligne par fiche : école × source × campagne).",
+  "columns": [
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Identifiant du document.",
+    "samples": []
+   },
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti",
+     "defi"
+    ]
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2024",
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "nom_fichier",
+    "type": "text",
+    "comment": "Nom du fichier PDF importé (peut contredire la campagne réelle : se fier à campagne).",
+    "samples": []
+   },
+   {
+    "name": "nb_pages",
+    "type": "integer",
+    "comment": "Nombre de pages du PDF.",
+    "samples": []
+   },
+   {
+    "name": "nb_valeurs",
+    "type": "bigint",
+    "comment": "Nombre de valeurs chargées depuis ce document.",
+    "samples": []
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "duree_obtention_diplome",
+  "comment": "Durée moyenne pour obtenir le diplôme d'ingénieur selon le niveau de recrutement (CTI, IV.7 et IV.8).",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti"
+    ]
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "recrutement",
+    "type": "text",
+    "comment": "Niveau de recrutement des élèves : 'bac' (cursus en 5 ans) ou 'bac+2'.",
+    "samples": [
+     "bac",
+     "bac+2"
+    ]
+   },
+   {
+    "name": "duree_moyenne_ans",
+    "type": "numeric",
+    "comment": "Durée moyenne d'obtention du diplôme, en années (ex. 5.13).",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "ecoles",
+  "comment": "Référentiel des écoles du corpus (une ligne par école).",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école, utilisé dans toutes les vues (ex. 'MARSEILLE').",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom",
+    "type": "text",
+    "comment": "Nom usuel (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "nom_officiel",
+    "type": "text",
+    "comment": "Nom officiel de l'établissement.",
+    "samples": []
+   },
+   {
+    "name": "ville",
+    "type": "text",
+    "comment": "Ville du siège.",
+    "samples": []
+   },
+   {
+    "name": "academie",
+    "type": "text",
+    "comment": "Académie de rattachement.",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "effectifs",
+  "comment": "Effectifs d'apprenants, par périmètre et par sexe. CTI : rubrique I.16.a (école) ; DEFI : I.1 (formation d'ingénieur et ses cycles), I.1.bis (part de femmes), I.5 (établissement).",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2024",
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti",
+     "defi"
+    ]
+   },
+   {
+    "name": "perimetre",
+    "type": "text",
+    "comment": "Population comptée : 'ecole' (CTI I.16.a : tous les apprenants de bac à bac+6), 'cycle_ingenieur' (DEFI I.1 : élèves du cycle ingénieur, le sens usuel de « préparer un diplôme d'ingénieur »), 'cycle_preparatoire' et 'specialisation' (DEFI I.1), 'total_avec_cycle_preparatoire' (DEFI I.1 : cycle préparatoire + cycle ingénieur + spécialisation), 'etablissement' (DEFI I.5 : tous les étudiants de l'établissement).",
+    "samples": [
+     "cycle_ingenieur",
+     "cycle_preparatoire",
+     "ecole",
+     "etablissement",
+     "specialisation",
+     "total_avec_cycle_preparatoire"
+    ]
+   },
+   {
+    "name": "sexe",
+    "type": "text",
+    "comment": "'H' (hommes), 'F' (femmes) ou 'T' (total tous sexes).",
+    "samples": [
+     "F",
+     "H",
+     "T"
+    ]
+   },
+   {
+    "name": "effectif",
+    "type": "numeric",
+    "comment": "Nombre d'apprenants (personnes).",
+    "samples": []
+   },
+   {
+    "name": "dont_apprentis",
+    "type": "numeric",
+    "comment": "Dont apprentis (DEFI uniquement).",
+    "samples": []
+   },
+   {
+    "name": "dont_boursiers_etat",
+    "type": "numeric",
+    "comment": "Dont boursiers de l'État via le CROUS (DEFI uniquement).",
+    "samples": []
+   },
+   {
+    "name": "dont_etrangers",
+    "type": "numeric",
+    "comment": "Dont étudiants étrangers, intra et extracommunautaires (DEFI uniquement).",
+    "samples": []
+   },
+   {
+    "name": "dont_double_diplome",
+    "type": "numeric",
+    "comment": "Dont inscrits en double diplôme dans l'école (CTI uniquement).",
+    "samples": []
+   },
+   {
+    "name": "part_femmes_pct",
+    "type": "numeric",
+    "comment": "Part de femmes en %, sur la ligne sexe = 'T' (ex. 32.77). La « part de femmes en formation d'ingénieur » publiée par la DEFI (I.1.bis) est celle du périmètre 'total_avec_cycle_preparatoire'.",
+    "samples": []
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "formations",
+  "comment": "Diplômes d'ingénieur par voie : accréditation CTI, anglais exigé, frais (CTI, rubriques II.1-Dn).",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti"
+    ]
+   },
+   {
+    "name": "formation",
+    "type": "text",
+    "comment": "Spécialité du diplôme d'ingénieur (ex. 'Informatique', 'Génie civil').",
+    "samples": []
+   },
+   {
+    "name": "voie",
+    "type": "text",
+    "comment": "Voie de formation : 'FISE' (sous statut étudiant), 'FISA' (apprentissage), 'FISEA', 'FC' (formation continue), 'FISA+FISEA' (regroupés dans certaines rubriques).",
+    "samples": [
+     "FC",
+     "FISA",
+     "FISE",
+     "FISEA"
+    ]
+   },
+   {
+    "name": "duree_accreditation",
+    "type": "text",
+    "comment": "Durée d'accréditation CTI telle qu'écrite (ex. '5 ans (Restreinte)').",
+    "samples": []
+   },
+   {
+    "name": "duree_accreditation_ans",
+    "type": "integer",
+    "comment": "Durée d'accréditation CTI en années (ex. 5).",
+    "samples": []
+   },
+   {
+    "name": "type_accreditation",
+    "type": "text",
+    "comment": "'maximale' ou 'restreinte'.",
+    "samples": []
+   },
+   {
+    "name": "derniere_rentree_accreditee",
+    "type": "integer",
+    "comment": "Dernière rentrée universitaire accréditée (année, ex. 2027).",
+    "samples": []
+   },
+   {
+    "name": "sites",
+    "type": "text",
+    "comment": "Site(s) où s'effectue la formation.",
+    "samples": []
+   },
+   {
+    "name": "test_anglais",
+    "type": "text",
+    "comment": "Test(s) d'anglais exigé(s) pour le diplôme (ex. 'TOEIC').",
+    "samples": []
+   },
+   {
+    "name": "niveau_anglais_requis",
+    "type": "text",
+    "comment": "Niveau d'anglais requis (ex. '785', 'B2').",
+    "samples": []
+   },
+   {
+    "name": "frais_annuels_eur",
+    "type": "numeric",
+    "comment": "Montant maximal annuel obligatoire dû à l'école, en euros (hors CVEC).",
+    "samples": []
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "indicateurs",
+  "comment": "Toutes les valeurs élémentaires des fiches, une ligne par valeur : à utiliser pour les rubriques absentes des vues thématiques (filtrer sur indicateur_code).",
+  "columns": [
+   {
+    "name": "indicateur_code",
+    "type": "text",
+    "comment": "Code de la rubrique (voir analytics.catalogue_indicateurs).",
+    "samples": []
+   },
+   {
+    "name": "indicateur_libelle",
+    "type": "text",
+    "comment": "Intitulé de la rubrique.",
+    "samples": []
+   },
+   {
+    "name": "theme",
+    "type": "text",
+    "comment": "Thème de la rubrique.",
+    "samples": [
+     "Budget",
+     "Développement durable",
+     "Effectifs",
+     "Formation",
+     "Formations et diplômés",
+     "Identité, effectifs et personnels",
+     "Innovation et entrepreneuriat",
+     "Insertion professionnelle",
+     "International",
+     "Métadonnées",
+     "Observations",
+     "Origine des primo-entrants",
+     "Ouverture sociale",
+     "Qualité",
+     "Recherche",
+     "Recherche et innovation",
+     "Recrutement",
+     "Recrutement et réussite",
+     "Relations entreprises",
+     "Vie étudiante"
+    ]
+   },
+   {
+    "name": "unite",
+    "type": "text",
+    "comment": "Unité de valeur_num.",
+    "samples": []
+   },
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2024",
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti",
+     "defi"
+    ]
+   },
+   {
+    "name": "formation",
+    "type": "text",
+    "comment": "Spécialité du diplôme d'ingénieur (ex. 'Informatique', 'Génie civil'). NULL si la rubrique ne porte pas sur un diplôme.",
+    "samples": []
+   },
+   {
+    "name": "voie",
+    "type": "text",
+    "comment": "Voie de formation : 'FISE' (sous statut étudiant), 'FISA' (apprentissage), 'FISEA', 'FC' (formation continue), 'FISA+FISEA' (regroupés dans certaines rubriques). NULL si non ventilé.",
+    "samples": [
+     "FC",
+     "FISA",
+     "FISA+FISEA",
+     "FISE",
+     "FISEA"
+    ]
+   },
+   {
+    "name": "sexe",
+    "type": "text",
+    "comment": "'H' (hommes), 'F' (femmes) ou 'T' (total tous sexes). NULL si non ventilé.",
+    "samples": [
+     "F",
+     "H",
+     "T"
+    ]
+   },
+   {
+    "name": "ligne",
+    "type": "text",
+    "comment": "Libellé de ligne du tableau d'origine, hors voie et sexe (ex. 'Avec prime').",
+    "samples": []
+   },
+   {
+    "name": "colonne",
+    "type": "text",
+    "comment": "Libellé de colonne du tableau d'origine, hors voie et sexe (ex. '>= à 64h').",
+    "samples": []
+   },
+   {
+    "name": "valeur_num",
+    "type": "numeric",
+    "comment": "Valeur numérique, si la valeur en est une.",
+    "samples": []
+   },
+   {
+    "name": "valeur_texte",
+    "type": "text",
+    "comment": "Valeur telle qu'écrite dans la fiche.",
+    "samples": []
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "insertion",
+  "comment": "Situation des diplômés à l'enquête de janvier, par diplôme, voie et sexe (CTI, rubriques VIII-Dn). promotion = 'derniere' (diplômés de l'année) ou 'avant_derniere' (plus d'un an après la sortie).",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti"
+    ]
+   },
+   {
+    "name": "formation",
+    "type": "text",
+    "comment": "Spécialité du diplôme d'ingénieur (ex. 'Informatique', 'Génie civil').",
+    "samples": []
+   },
+   {
+    "name": "voie",
+    "type": "text",
+    "comment": "Voie de formation : 'FISE' (sous statut étudiant), 'FISA' (apprentissage), 'FISEA', 'FC' (formation continue), 'FISA+FISEA' (regroupés dans certaines rubriques).",
+    "samples": [
+     "FISA+FISEA",
+     "FISE"
+    ]
+   },
+   {
+    "name": "sexe",
+    "type": "text",
+    "comment": "'H' (hommes), 'F' (femmes) ou 'T' (total tous sexes).",
+    "samples": [
+     "F",
+     "H",
+     "T"
+    ]
+   },
+   {
+    "name": "promotion",
+    "type": "text",
+    "comment": "'derniere' (enquête juste après le diplôme) ou 'avant_derniere' (plus d'un an après).",
+    "samples": [
+     "avant_derniere",
+     "derniere"
+    ]
+   },
+   {
+    "name": "nb_reponses",
+    "type": "numeric",
+    "comment": "Nombre de diplômés ayant répondu à l'enquête.",
+    "samples": []
+   },
+   {
+    "name": "diplomes_en_emploi",
+    "type": "numeric",
+    "comment": "Diplômés ayant un emploi (thèses, services civiques et volontariats compris).",
+    "samples": []
+   },
+   {
+    "name": "emploi_moins_2_mois",
+    "type": "numeric",
+    "comment": "Diplômés ayant trouvé un emploi en moins de deux mois.",
+    "samples": []
+   },
+   {
+    "name": "en_recherche_emploi",
+    "type": "numeric",
+    "comment": "Diplômés en recherche d'emploi six mois après le diplôme (dernière promotion).",
+    "samples": []
+   },
+   {
+    "name": "cadres",
+    "type": "numeric",
+    "comment": "Diplômés embauchés avec un statut de cadre (dernière promotion).",
+    "samples": []
+   },
+   {
+    "name": "cdi",
+    "type": "numeric",
+    "comment": "Diplômés embauchés pour une durée indéterminée.",
+    "samples": []
+   },
+   {
+    "name": "emploi_france",
+    "type": "numeric",
+    "comment": "Diplômés ayant un emploi basé en France (avant-dernière promotion).",
+    "samples": []
+   },
+   {
+    "name": "emploi_etranger",
+    "type": "numeric",
+    "comment": "Diplômés ayant un emploi basé à l'étranger.",
+    "samples": []
+   },
+   {
+    "name": "en_these",
+    "type": "numeric",
+    "comment": "Diplômés qui font une thèse.",
+    "samples": []
+   },
+   {
+    "name": "poursuite_etudes",
+    "type": "numeric",
+    "comment": "Diplômés en poursuite d'études (hors thèses).",
+    "samples": []
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "international",
+  "comment": "Mobilité sortante des diplômés, par diplôme (CTI, rubriques VII-Dn-3).",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti"
+    ]
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "formation",
+    "type": "text",
+    "comment": "Spécialité du diplôme d'ingénieur (ex. 'Informatique', 'Génie civil').",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   },
+   {
+    "name": "mobilite_sortante_pct",
+    "type": "numeric",
+    "comment": "Part des diplômés ayant effectué une mobilité à l'étranger (études ou stage), en %.",
+    "samples": []
+   },
+   {
+    "name": "duree_moyenne_mobilite_mois",
+    "type": "numeric",
+    "comment": "Durée moyenne de cette mobilité, en mois.",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "ouverture_sociale",
+  "comment": "Boursiers, aides, handicap, sportifs de haut niveau (CTI, rubriques V.1 à V.6), une ligne par fiche.",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti"
+    ]
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   },
+   {
+    "name": "boursiers",
+    "type": "numeric",
+    "comment": "Élèves ingénieurs boursiers sur critères sociaux (bourse nationale, V.1).",
+    "samples": []
+   },
+   {
+    "name": "aides_financieres_etablissement",
+    "type": "numeric",
+    "comment": "Élèves aidés financièrement par l'établissement ou sa fondation (V.2).",
+    "samples": []
+   },
+   {
+    "name": "eleves_fonctionnaires",
+    "type": "numeric",
+    "comment": "Élèves officiers ou fonctionnaires rémunérés (V.3).",
+    "samples": []
+   },
+   {
+    "name": "apprenants_handicap",
+    "type": "numeric",
+    "comment": "Apprenants en situation de handicap reconnue en formation d'ingénieur (V.4).",
+    "samples": []
+   },
+   {
+    "name": "apprenants_handicap_hommes",
+    "type": "numeric",
+    "comment": "Dont hommes (V.4).",
+    "samples": []
+   },
+   {
+    "name": "apprenants_handicap_femmes",
+    "type": "numeric",
+    "comment": "Dont femmes (V.4).",
+    "samples": []
+   },
+   {
+    "name": "sportifs_haut_niveau",
+    "type": "numeric",
+    "comment": "Sportifs de haut niveau, artistes ou autres profils à emploi du temps aménagé (V.6).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "personnels",
+  "comment": "Corps enseignant et intervenants extérieurs (CTI, rubriques I.17 à I.21), une ligne par fiche.",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti"
+    ]
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   },
+   {
+    "name": "enseignants_chercheurs",
+    "type": "numeric",
+    "comment": "Enseignants-chercheurs et chercheurs permanents de l'école (I.18.a), en personnes (ex. 124).",
+    "samples": []
+   },
+   {
+    "name": "enseignants_chercheurs_etp",
+    "type": "numeric",
+    "comment": "Équivalents temps plein des enseignants-chercheurs permanents (I.18.b).",
+    "samples": []
+   },
+   {
+    "name": "enseignants_sans_recherche",
+    "type": "numeric",
+    "comment": "Enseignants statutaires sans mission de recherche (I.17.a), en personnes.",
+    "samples": []
+   },
+   {
+    "name": "enseignants_sans_recherche_etp",
+    "type": "numeric",
+    "comment": "Équivalents temps plein des enseignants sans mission de recherche.",
+    "samples": []
+   },
+   {
+    "name": "intervenants_socioeco_moins_64h",
+    "type": "numeric",
+    "comment": "Intervenants extérieurs du monde socio-économique (hors recherche) assurant moins de 64 h (I.19).",
+    "samples": []
+   },
+   {
+    "name": "intervenants_socioeco_64h_et_plus",
+    "type": "numeric",
+    "comment": "Intervenants extérieurs du monde socio-économique assurant au moins 64 h (I.19).",
+    "samples": []
+   },
+   {
+    "name": "intervenants_enseignement_moins_64h",
+    "type": "numeric",
+    "comment": "Intervenants extérieurs dont l'activité principale est l'enseignement, moins de 64 h (I.20).",
+    "samples": []
+   },
+   {
+    "name": "intervenants_enseignement_64h_et_plus",
+    "type": "numeric",
+    "comment": "Intervenants extérieurs dont l'activité principale est l'enseignement, au moins 64 h (I.20).",
+    "samples": []
+   },
+   {
+    "name": "intervenants_recherche_moins_64h",
+    "type": "numeric",
+    "comment": "Intervenants extérieurs ayant une activité de recherche, moins de 64 h (I.21).",
+    "samples": []
+   },
+   {
+    "name": "intervenants_recherche_64h_et_plus",
+    "type": "numeric",
+    "comment": "Intervenants extérieurs ayant une activité de recherche, au moins 64 h (I.21).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "recherche_innovation",
+  "comment": "Recherche, entrepreneuriat et projets, une ligne par fiche. CTI : III.1 à III.6, VI.2, VI.4 ; DEFI : II.4, II.5, IV.2, IV.3. Les colonnes d'une source sont vides pour l'autre.",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2024",
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti",
+     "defi"
+    ]
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   },
+   {
+    "name": "chercheurs_permanents",
+    "type": "numeric",
+    "comment": "Enseignants-chercheurs et chercheurs permanents en activité de recherche (CTI III.1).",
+    "samples": []
+   },
+   {
+    "name": "hdr",
+    "type": "numeric",
+    "comment": "Titulaires d'une HDR parmi eux (CTI III.2).",
+    "samples": []
+   },
+   {
+    "name": "doctorants",
+    "type": "numeric",
+    "comment": "Doctorants encadrés par des personnels de l'école (CTI III.3).",
+    "samples": []
+   },
+   {
+    "name": "doctorants_cotutelle",
+    "type": "numeric",
+    "comment": "Doctorants en cotutelle avec un établissement étranger (CTI III.4).",
+    "samples": []
+   },
+   {
+    "name": "theses_soutenues",
+    "type": "numeric",
+    "comment": "Thèses soutenues lors de la dernière année (CTI III.5).",
+    "samples": []
+   },
+   {
+    "name": "unites_recherche",
+    "type": "numeric",
+    "comment": "Unités de recherche évaluées par le Hcéres (CTI III.6).",
+    "samples": []
+   },
+   {
+    "name": "createurs_entreprise_3_ans",
+    "type": "numeric",
+    "comment": "Diplômés des 3 dernières promotions ayant créé ou repris une entreprise (CTI VI.2, DEFI IV.3).",
+    "samples": []
+   },
+   {
+    "name": "etudiants_entrepreneurs",
+    "type": "numeric",
+    "comment": "Bénéficiaires du statut d'étudiant-entrepreneur (CTI VI.4).",
+    "samples": []
+   },
+   {
+    "name": "brevets",
+    "type": "numeric",
+    "comment": "Brevets déposés par l'école ou ses personnels (DEFI II.4).",
+    "samples": []
+   },
+   {
+    "name": "startups",
+    "type": "numeric",
+    "comment": "Start-up et spin-off créées au nom de l'école ou de ses personnels (DEFI II.5, depuis 2025).",
+    "samples": []
+   },
+   {
+    "name": "heures_projet_min",
+    "type": "numeric",
+    "comment": "Nombre minimal d'heures de projet par étudiant dans la maquette (DEFI IV.2).",
+    "samples": []
+   },
+   {
+    "name": "ects_projet",
+    "type": "numeric",
+    "comment": "Crédits ECTS associés à ces heures de projet (DEFI IV.2).",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "reussite",
+  "comment": "Taux de réussite, de redoublement et d'abandon par année d'études (CTI, rubriques IV.6.a à IV.6.f).",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti"
+    ]
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "annee",
+    "type": "integer",
+    "comment": "Année d'études (1 à 5 ; 6 = fin du cursus de spécialisation bac+6).",
+    "samples": []
+   },
+   {
+    "name": "libelle_annee",
+    "type": "text",
+    "comment": "Année d'études en clair (ex. 'fin de 5e année').",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   },
+   {
+    "name": "taux_reussite_pct",
+    "type": "numeric",
+    "comment": "Taux de réussite en % (ex. 88.2).",
+    "samples": []
+   },
+   {
+    "name": "taux_redoublement_pct",
+    "type": "numeric",
+    "comment": "Taux de redoublants en %.",
+    "samples": []
+   },
+   {
+    "name": "taux_abandon_pct",
+    "type": "numeric",
+    "comment": "Taux de démissions et d'exclusions en %.",
+    "samples": []
+   }
+  ]
+ },
+ {
+  "name": "salaires",
+  "comment": "Salaire annuel brut médian des diplômés en France (hors thèses et services civiques), par diplôme, voie, sexe, avec ou sans primes (CTI, rubriques VIII-Dn-7 et VIII-Dn-16).",
+  "columns": [
+   {
+    "name": "ecole",
+    "type": "text",
+    "comment": "Code de l'école (ex. 'MARSEILLE', 'LILLE', 'ENSIM') ; libellés dans analytics.ecoles.",
+    "samples": [
+     "ANGERS",
+     "ANNECY-CHAMBERY",
+     "CLERMONT",
+     "DIJON",
+     "ENSIBS",
+     "ENSIM",
+     "ESIROI",
+     "GRENOBLE",
+     "LILLE",
+     "LYON",
+     "MARSEILLE",
+     "MONTPELLIER",
+     "NANCY",
+     "NANTES",
+     "NICE",
+     "ORLEANS",
+     "SACLAY",
+     "SORBONNE",
+     "TOURS"
+    ]
+   },
+   {
+    "name": "nom_ecole",
+    "type": "text",
+    "comment": "Nom usuel de l'école (ex. 'Polytech Marseille').",
+    "samples": []
+   },
+   {
+    "name": "reseau_polytech",
+    "type": "boolean",
+    "comment": "Vrai si l'école appartient au réseau Polytech (16 écoles sur 19).",
+    "samples": []
+   },
+   {
+    "name": "campagne",
+    "type": "integer",
+    "comment": "Année de la campagne de collecte, lue dans la fiche (ex. 2026).",
+    "samples": [
+     "2025",
+     "2026"
+    ]
+   },
+   {
+    "name": "source",
+    "type": "text",
+    "comment": "Fiche d'origine : 'cti' (données certifiées CTI) ou 'defi' (données DEFI CDEFI-CGE-CTI).",
+    "samples": [
+     "cti"
+    ]
+   },
+   {
+    "name": "est_derniere_campagne",
+    "type": "boolean",
+    "comment": "Vrai pour la campagne la plus récente disponible pour cette école et cette source.",
+    "samples": []
+   },
+   {
+    "name": "document_id",
+    "type": "integer",
+    "comment": "Document d'origine (provenance) ; voir analytics.documents.",
+    "samples": []
+   },
+   {
+    "name": "formation",
+    "type": "text",
+    "comment": "Spécialité du diplôme d'ingénieur (ex. 'Informatique', 'Génie civil').",
+    "samples": []
+   },
+   {
+    "name": "voie",
+    "type": "text",
+    "comment": "Voie de formation : 'FISE' (sous statut étudiant), 'FISA' (apprentissage), 'FISEA', 'FC' (formation continue), 'FISA+FISEA' (regroupés dans certaines rubriques).",
+    "samples": [
+     "FISA+FISEA",
+     "FISE"
+    ]
+   },
+   {
+    "name": "sexe",
+    "type": "text",
+    "comment": "'H' (hommes), 'F' (femmes) ou 'T' (total tous sexes).",
+    "samples": [
+     "F",
+     "H",
+     "T"
+    ]
+   },
+   {
+    "name": "promotion",
+    "type": "text",
+    "comment": "'derniere' (enquête juste après le diplôme) ou 'avant_derniere' (plus d'un an après).",
+    "samples": [
+     "avant_derniere",
+     "derniere"
+    ]
+   },
+   {
+    "name": "avec_primes",
+    "type": "boolean",
+    "comment": "Vrai : salaire primes comprises ; faux : hors primes.",
+    "samples": []
+   },
+   {
+    "name": "salaire_brut_median_eur",
+    "type": "numeric",
+    "comment": "Salaire annuel brut médian, en euros (ex. 41000).",
+    "samples": []
+   },
+   {
+    "name": "nb_reponses",
+    "type": "numeric",
+    "comment": "Nombre de réponses sur lesquelles porte la médiane.",
+    "samples": []
+   },
+   {
+    "name": "page",
+    "type": "integer",
+    "comment": "Page du PDF où figure la valeur (provenance).",
+    "samples": []
+   }
+  ]
+ }
+]

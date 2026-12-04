@@ -212,7 +212,7 @@ Invariants vérifiés par le modèle (tests `nl2sql/tests/test_contract.py`) :
 - une réponse `answered` cite au moins une source (F28) ; chaque ligne a autant de valeurs que de colonnes ;
 - champs inconnus refusés (`extra = forbid`), question de 1 à 1 000 caractères, stratégie `s0` à `s9`.
 
-Les erreurs qui empêchent toute réponse sont renvoyées au format RFC 9457 (`application/problem+json` : `type`, `title`, `status`, `detail`, `code`) : `429 quota_exceeded`, `503 llm_unavailable`, `500 engine_error`.
+Les erreurs qui empêchent toute réponse sont renvoyées au format RFC 9457 (`application/problem+json` : `type`, `title`, `status`, `detail`, `code`) : `429 quota_exceeded`, `503 llm_unavailable`, `503 database_unavailable`, `500 engine_error`.
 
 Écarts volontaires par rapport au contrat du cadrage, décidés à la phase 2 :
 

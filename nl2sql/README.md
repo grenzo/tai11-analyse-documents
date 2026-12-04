@@ -4,9 +4,60 @@ Le moteur transforme une question en français en requête SQL sur le schéma
 `analytics`, l'exécute et renvoie un résultat explicable ([contrat](src/nl2sql/contract.py),
 SPEC F13 à F22). Ce paquet ne dépend ni de l'API ni de l'interface.
 
-État au 04/12/2026 : la **chaîne d'exécution sécurisée** est en place et testée.
-L'abstraction des fournisseurs LLM, le pipeline (S0 à S6) et le calcul de la
-confiance viennent ensuite. En attendant, [`fake.py`](src/nl2sql/fake.py) sert de moteur simulé à l'API.
+État au 04/12/2026 : la **chaîne d'exécution sécurisée** et le **pipeline S0 à S6**
+sont en place et testés. Le score de confiance est provisoire : sa calibration viendra
+avec le banc (phase 5). L'API utilise le vrai moteur avec `TAI_ENGINE=pipeline`, et le
+moteur simulé ([`fake.py`](src/nl2sql/fake.py)) par défaut.
+
+## Pipeline ([`pipeline.py`](src/nl2sql/pipeline.py), F13 à F20, [ADR 0006](../docs/adr/0006-pipeline-provenance-vote-confiance.md))
+
+```mermaid
+flowchart LR
+  Q[question] --> I{intention<br/>S6}
+  I -- précision --> CL[clarification]
+  I -- hors périmètre --> AB[abstention]
+  I -- répondre --> L[schema linking<br/>S3+]
+  L --> G[génération<br/>schéma, few-shot S2+, plan S3+]
+  G --> V[validate_sql + bac à sable]
+  V -- erreur ou vide --> C[auto-correction<br/>S4+, au plus 2]
+  C --> V
+  V --> VO[vote entre N candidates<br/>S5+]
+  VO --> P[provenance, avertissements,<br/>graphique, confiance]
+```
+
+| Stratégie | Étapes ([`strategies/`](src/nl2sql/strategies)) |
+|---|---|
+| S0 | DDL brut, une requête |
+| S1 | + schéma enrichi : commentaires des vues, valeurs d'exemple en liste blanche, glossaire |
+| S2 | + 3 exemples few-shot validés, les plus proches de la question |
+| S3 | + schema linking (seules les vues utiles entrent dans le prompt) et plan en étapes |
+| S4 | + auto-correction, au plus 2 tentatives (stratégie de production par défaut) |
+| S5 | + 5 candidates (température 0 puis 0,7, graines fixes) et vote sur le résultat |
+| S6 | + garde-fou d'intention : clarification ou abstention motivée |
+
+- **Stratégies** : un fichier YAML par stratégie, validé par Pydantic. Leur empreinte
+  (SHA-256 de la stratégie normalisée) figure dans `meta.strategy_hash`.
+  `Strategy.without("vote")` donne les variantes d'ablation du banc.
+- **Prompts** ([`prompts.py`](src/nl2sql/prompts.py)) :
+  - consignes et schéma d'abord, question en dernier ;
+  - la question est traitée comme une donnée (T1) ;
+  - chaque sortie est validée par un schéma Pydantic strict (T14).
+- **Aucune ligne de résultat n'est envoyée au LLM** (T6). L'auto-correction ne transmet que
+  le code et le message d'erreur, et un résultat vide déclenche une vérification des
+  filtres, sans donnée.
+- **Provenance** ([`provenance.py`](src/nl2sql/provenance.py)) : des requêtes dérivées de l'arbre sqlglot
+  rendent le `document_id` et la page de chaque valeur, et repassent par le validateur
+  et le bac à sable. Sans source vérifiable, le pipeline s'abstient.
+- **Confiance** ([`confidence.py`](src/nl2sql/confidence.py)) : signaux du contrat et score provisoire.
+  Sans vote ni linking, le score ne dépasse pas « moyenne ».
+- **Exemples** ([`examples/seed.jsonl`](src/nl2sql/examples/seed.jsonl)) :
+  - 21 exemples vérifiés sur la base, sans recouvrement avec les questions de référence ;
+  - `NL2SQL_EXAMPLES` ajoute un fichier JSONL ;
+  - `exclude_examples` écarte les questions évaluées.
+- **Erreurs** :
+  - quota ou fournisseur indisponible : `429 quota_exceeded` ou `503 llm_unavailable` ;
+  - base injoignable : `503 database_unavailable` ;
+  - requête impossible à écrire : abstention motivée.
 
 ## Défense en profondeur
 
@@ -84,6 +135,34 @@ agrégats sur produits cartésiens, et usage direct des identifiants du rôle.
 
 ## Utilisation
 
+```bash
+export NL2SQL_DATABASE_URL=postgresql://nl2sql_reader:…@127.0.0.1:5433/tai11
+export GROQ_API_KEY=…                       # ou un modèle local : --model local-qwen3-4b
+uv run nl2sql ask "Combien d'enseignants-chercheurs à Polytech Lyon en 2026 ?" --strategy s4 --trace
+uv run nl2sql ask "…" --json                # réponse complète au format du contrat
+uv run nl2sql strategies                    # stratégies, étapes et empreintes
+uv run nl2sql schema --views effectifs      # schéma tel que le voit le modèle, avec son poids en tokens
+```
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `NL2SQL_DATABASE_URL` | connexion du rôle `nl2sql_reader` | (requise) |
+| `NL2SQL_STRATEGY` | stratégie de production | `s4` |
+| `NL2SQL_MODEL` | modèle imposé (clé de la configuration `tai_llm`) | celui de la stratégie |
+| `NL2SQL_EXAMPLES` | fichier JSONL d'exemples few-shot supplémentaires | aucun |
+
+```python
+from nl2sql.contract import QuestionRequest
+from nl2sql.pipeline import PipelineEngine
+
+engine = PipelineEngine.from_env()
+run = engine.run(QuestionRequest(question="…", strategy="s5"))
+run.response   # QuestionResponse (contrat v1)
+run.trace      # étapes, tokens, latences, issues : pour le banc
+```
+
+Exécuter une requête validée, sans LLM :
+
 ```python
 from nl2sql.sandbox import execute
 from nl2sql.validator import validate_sql
@@ -99,6 +178,9 @@ result.columns, result.rows, result.truncated
 |---|---|---|
 | [`test_validator.py`](tests/test_validator.py) | requêtes légitimes, codes de refus, plafond de lignes, propriétés (hypothesis) : toute requête acceptée est sûre au regard d'un contrôle indépendant, et la validation est idempotente | `make test-unit` |
 | [`adversarial_corpus.py`](tests/adversarial_corpus.py), [`test_adversarial.py`](tests/test_adversarial.py) | 77 requêtes hostiles (T3 à T5) toutes refusées par le validateur ; puis, validateur contourné, arrêtées par le rôle seul (connexion directe, plusieurs instructions possibles, passage en lecture-écriture compris) ou par le bac à sable ; base, rôles et droits inchangés après coup ; droits exacts du rôle ; requêtes non scellées refusées ; requêtes coûteuses mais acceptées interrompues en moins de 6,5 s | `make test-adversarial` (job CI `adversarial`) |
+| [`test_pipeline.py`](tests/test_pipeline.py) | chaque stratégie avec un LLM scripté et une base simulée : prompts, auto-correction, vérification d'un résultat vide, vote, intention, erreurs du fournisseur et de la base, abstention sans source ; aucune ligne de résultat dans un prompt (sonde canari) | `make test-unit` |
+| [`test_strategy.py`](tests/test_strategy.py), [`test_fewshot.py`](tests/test_fewshot.py), [`test_schema_catalog.py`](tests/test_schema_catalog.py), [`test_provenance.py`](tests/test_provenance.py), [`test_answer_format.py`](tests/test_answer_format.py), [`test_confidence.py`](tests/test_confidence.py), [`test_cli_nl2sql.py`](tests/test_cli_nl2sql.py) | étapes isolées : stratégies et ablations, exemples (valides, sans recouvrement), rendus du schéma et filtre des valeurs d'exemple, requêtes de provenance, mise en forme, confiance, commande | `make test-unit` |
+| `test_catalogue_lu_en_base…`, `test_requetes_de_provenance_executables_en_base` | catalogue lu avec le rôle de lecture ; exemples et requêtes de provenance exécutables | `make test-integration` |
 | [`ingestion/tests/test_analytics.py`](../ingestion/tests/test_analytics.py) | les 19 questions de référence de l'audit (B01 à B19) donnent la réponse attendue en passant par le validateur et le bac à sable ; aucun oracle sur les valeurs personnelles (F9) ; aucune valeur citée dans les erreurs (NF9) | `make test-integration` |
 
 Les tests d'intégration utilisent la base `<base>_test` du serveur de `DATABASE_URL`, jamais la base de développement.

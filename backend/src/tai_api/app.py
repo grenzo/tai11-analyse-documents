@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from nl2sql.contract import CONTRACT_VERSION, Problem, QuestionRequest, QuestionResponse
 from nl2sql.engine import Engine, EngineError
 from nl2sql.fake import FakeEngine
+from nl2sql.pipeline import PipelineEngine
 from tai_api import __version__
 from tai_api.settings import EngineKind, Settings
 
@@ -28,6 +29,8 @@ def build_engine(settings: Settings) -> Engine:
     match settings.engine:
         case EngineKind.FAKE:
             return FakeEngine(latency_s=settings.fake_latency_s)
+        case EngineKind.PIPELINE:
+            return PipelineEngine.from_env()
 
 
 def get_engine(request: Request) -> Engine:
