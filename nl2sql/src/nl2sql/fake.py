@@ -86,6 +86,9 @@ class FakeEngine:
         )
         return recorded.model_copy(update={"question": request.question, "meta": meta})
 
+    def refreshed(self) -> FakeEngine:
+        return self
+
     def replay(self, sql: str, question: str, filters: Filters) -> Replay:
         """Données enregistrées de la réponse épinglée ; sans base, aucun filtre n'est applicable."""
         del question

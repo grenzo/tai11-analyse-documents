@@ -31,9 +31,10 @@ from sqlalchemy import Connection, Engine, delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ingestion.db import cellules, dim_campagne, dim_ecole, documents, extraction_issues
-from ingestion.model import Cell, Extraction, Issue, Severity
+from ingestion.model import Cell, Extraction, ImportRefusedError, Issue, Severity
 from ingestion.plugins import (
     ExtractorPlugin,
+    UnknownDocumentError,
     discover_plugins,
     extract_document,
     read_first_page,
@@ -167,14 +168,16 @@ def _register(engine: Engine, path: Path, digest: str) -> tuple[int | None, Inge
                 documents.c.sha256 == digest, documents.c.nom_fichier == path.name
             )
         ).first()
-        if same_file is not None and same_file.statut in FINAL_STATUSES:
-            return None, IngestResult(path, Outcome.ALREADY_DONE, same_file.id, message="déjà importé")
         original = conn.execute(
             select(documents.c.id, documents.c.nom_fichier, documents.c.statut).where(
                 documents.c.sha256 == digest, documents.c.statut != "doublon"
             )
         ).first()
-        if original is not None and original.nom_fichier != path.name:
+        # La copie d'un document en erreur n'est pas un doublon : elle relance son extraction.
+        failed = original is not None and original.statut == "erreur"
+        if same_file is not None and same_file.statut in FINAL_STATUSES and not failed:
+            return None, IngestResult(path, Outcome.ALREADY_DONE, same_file.id, message="déjà importé")
+        if original is not None and original.nom_fichier != path.name and not failed:
             message = f"contenu identique à {original.nom_fichier} (document {original.id})"
             doc_id = conn.execute(
                 insert(documents)
@@ -192,13 +195,18 @@ def _register(engine: Engine, path: Path, digest: str) -> tuple[int | None, Inge
             ).scalar_one()
             return None, IngestResult(path, Outcome.DUPLICATE, doc_id, message=message)
         if original is not None:
-            # Même fichier, resté « en_attente », « en_cours » ou « erreur » : on le reprend.
+            # Même contenu, resté « en_attente », « en_cours » ou « erreur » : on le reprend.
             conn.execute(delete(cellules).where(cellules.c.document_id == original.id))
             conn.execute(delete(extraction_issues).where(extraction_issues.c.document_id == original.id))
             conn.execute(
                 update(documents)
                 .where(documents.c.id == original.id)
-                .values(statut="en_cours", statut_detail="")
+                # Nom du nouveau dépôt, sauf s'il est déjà celui d'une copie enregistrée.
+                .values(
+                    statut="en_cours",
+                    statut_detail="",
+                    nom_fichier=path.name if same_file is None else original.nom_fichier,
+                )
             )
             return int(original.id), None
         doc_id = conn.execute(
@@ -295,6 +303,80 @@ def extract_timed(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
     return plugin_name, extraction, time.monotonic() - start
 
 
+def keep_pdf(path: Path, digest: str, storage_dir: Path | None) -> None:
+    """Range le PDF sous son empreinte, pour que l'API puisse l'ouvrir à la page citée (F6, F28)."""
+    if storage_dir is None:
+        return
+    target = storage_dir / f"{digest}.pdf"
+    if target.exists():
+        return
+    try:
+        storage_dir.mkdir(parents=True, exist_ok=True)
+        partial = storage_dir / f"{digest}.part"
+        shutil.copyfile(path, partial)
+        partial.replace(target)  # jamais de PDF à moitié copié sous son nom définitif
+    except OSError:
+        # Disque plein, droits : les valeurs sont en base, le PDF se rangera au prochain import.
+        log.exception("PDF non conservé : %s", path.name)
+
+
+class ActivationError(ValueError):
+    """Document impossible à activer ; le message s'adresse à l'utilisateur."""
+
+
+def activate_document(engine: Engine, document_id: int, *, facts: FactLoader) -> int:
+    """Retient un document « à départager » : il devient actif, son concurrent redevient à départager (F4).
+
+    Tout se fait dans une transaction : à aucun moment les deux documents, ni aucun des deux, ne
+    sont comptés. Renvoie le nombre de faits chargés.
+    """
+    with engine.begin() as conn:
+        target = conn.execute(
+            select(documents).where(documents.c.id == document_id).with_for_update()
+        ).first()
+        if target is None:
+            raise ActivationError("document introuvable")
+        if target.statut != "a_decider":
+            raise ActivationError("ce document n'attend pas de décision")
+        if target.ecole is None or target.campagne is None:
+            raise ActivationError("école ou campagne non reconnue : ce document ne peut pas être activé")
+        competitor = conn.execute(
+            select(documents.c.id)
+            .where(
+                documents.c.actif,
+                documents.c.ecole == target.ecole,
+                documents.c.source == target.source,
+                documents.c.campagne == target.campagne,
+            )
+            .with_for_update()
+        ).scalar_one_or_none()
+        if competitor is not None:
+            conn.execute(
+                update(documents)
+                .where(documents.c.id == competitor)
+                .values(
+                    actif=False,
+                    statut="a_decider",
+                    statut_detail=f"remplacé par {target.nom_fichier} (document {document_id})",
+                )
+            )
+            facts(conn, competitor)  # document inactif : retire ses faits
+            detail = f"écarté au profit de {target.nom_fichier} (document {document_id})"
+            add_issues(conn, competitor, [Issue("document_concurrent", detail, Severity.WARNING)])
+        conn.execute(
+            delete(extraction_issues).where(
+                extraction_issues.c.document_id == document_id,
+                extraction_issues.c.code == "document_concurrent",
+            )
+        )
+        conn.execute(
+            update(documents)
+            .where(documents.c.id == document_id)
+            .values(actif=True, statut="extrait", statut_detail="")
+        )
+        return facts(conn, document_id)
+
+
 def _complete(
     engine: Engine,
     path: Path,
@@ -316,7 +398,9 @@ def _complete(
         )
     except Exception as exc:
         log.exception("Échec de l'import de %s", path.name)
-        message = f"{type(exc).__name__} : {exc}"
+        # Lu par tous les comptes (F5) : ni SQL, ni chemin, ni valeur ; le détail est dans le journal.
+        known = isinstance(exc, ImportRefusedError | UnknownDocumentError)
+        message = str(exc) if known else f"extraction impossible ({type(exc).__name__})"
         with engine.begin() as conn:
             conn.execute(
                 update(documents)
@@ -327,11 +411,7 @@ def _complete(
         return IngestResult(
             path, Outcome.ERROR, document_id, duree_s=time.monotonic() - start, message=message
         )
-    if storage_dir is not None:
-        storage_dir.mkdir(parents=True, exist_ok=True)
-        target = storage_dir / f"{digest}.pdf"
-        if not target.exists():
-            shutil.copyfile(path, target)
+    keep_pdf(path, digest, storage_dir)
     return IngestResult(
         path,
         outcome,
@@ -350,18 +430,21 @@ def ingest_file(
     plugins: Sequence[ExtractorPlugin],
     facts: FactLoader | None = None,
     storage_dir: Path | None = None,
+    extractor: Callable[[Path, Sequence[ExtractorPlugin]], Extracted] = extract_timed,
 ) -> IngestResult:
     """Importe un PDF. Ne lève pas d'exception : un échec devient un résultat « erreur »."""
     digest = sha256_file(path)
     document_id, done = _register(engine, path, digest)
     if done is not None or document_id is None:
+        # Déjà importé, peut-être avant que les PDF soient conservés : rien à refaire, sauf le ranger.
+        keep_pdf(path, digest, storage_dir)
         return done or IngestResult(path, Outcome.ERROR, message="enregistrement impossible")
     return _complete(
         engine,
         path,
         digest,
         document_id,
-        run=lambda: extract_timed(path, plugins),
+        run=lambda: extractor(path, plugins),
         plugins=plugins,
         facts=facts,
         storage_dir=storage_dir,
@@ -423,6 +506,7 @@ def ingest_paths(
             digest = sha256_file(path)
             document_id, done = _register(engine, path, digest)
             if done is not None or document_id is None:
+                keep_pdf(path, digest, storage_dir)
                 queue.append(
                     (
                         path,

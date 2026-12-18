@@ -348,6 +348,151 @@
         "title": "DashboardTitle",
         "type": "object"
       },
+      "DocumentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "actif": {
+            "description": "Vrai si ses valeurs servent aux réponses.",
+            "title": "Actif",
+            "type": "boolean"
+          },
+          "campagne": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campagne"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "doublon_de": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doublon De"
+          },
+          "duree_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duree S"
+          },
+          "ecole": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ecole"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "importe_le": {
+            "format": "date-time",
+            "title": "Importe Le",
+            "type": "string"
+          },
+          "nb_anomalies": {
+            "description": "Avertissements et erreurs, hors informations.",
+            "title": "Nb Anomalies",
+            "type": "integer"
+          },
+          "nb_pages": {
+            "title": "Nb Pages",
+            "type": "integer"
+          },
+          "nb_valeurs": {
+            "title": "Nb Valeurs",
+            "type": "integer"
+          },
+          "nom_fichier": {
+            "title": "Nom Fichier",
+            "type": "string"
+          },
+          "source": {
+            "description": "`cti`, `defi`, ou `inconnue` avant l'extraction.",
+            "title": "Source",
+            "type": "string"
+          },
+          "statut": {
+            "description": "`a_decider` : deux fiches pour la même école, source et campagne, ou fiche non reconnue.",
+            "enum": [
+              "en_attente",
+              "en_cours",
+              "extrait",
+              "a_decider",
+              "doublon",
+              "erreur"
+            ],
+            "title": "Statut",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nom_fichier",
+          "source",
+          "ecole",
+          "campagne",
+          "statut",
+          "detail",
+          "actif",
+          "doublon_de",
+          "nb_pages",
+          "nb_valeurs",
+          "nb_anomalies",
+          "duree_s",
+          "importe_le"
+        ],
+        "title": "DocumentOut",
+        "type": "object"
+      },
+      "DocumentsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "demandes": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRequestOut"
+            },
+            "title": "Demandes",
+            "type": "array"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "documents",
+          "demandes"
+        ],
+        "title": "DocumentsOut",
+        "type": "object"
+      },
       "FeedbackOut": {
         "additionalProperties": false,
         "properties": {
@@ -442,6 +587,167 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ImportOut": {
+        "additionalProperties": false,
+        "description": "Une demande d'import, ou le document existant si ce fichier était déjà importé.",
+        "properties": {
+          "deja_importe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "demande": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "demande",
+          "deja_importe"
+        ],
+        "title": "ImportOut",
+        "type": "object"
+      },
+      "ImportRequestOut": {
+        "additionalProperties": false,
+        "description": "Demande traitée par le worker d'import.",
+        "properties": {
+          "cree_le": {
+            "format": "date-time",
+            "title": "Cree Le",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nom_fichier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom Fichier"
+          },
+          "resultat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Issue d'une demande terminée : `extrait`, `a_decider`, `doublon`, `deja_importe`.",
+            "title": "Resultat"
+          },
+          "statut": {
+            "enum": [
+              "en_attente",
+              "en_cours",
+              "terminee",
+              "echec"
+            ],
+            "title": "Statut",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "import",
+              "activation"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "nom_fichier",
+          "document_id",
+          "statut",
+          "resultat",
+          "detail",
+          "cree_le"
+        ],
+        "title": "ImportRequestOut",
+        "type": "object"
+      },
+      "IssueOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "gravite": {
+            "enum": [
+              "info",
+              "avertissement",
+              "erreur"
+            ],
+            "title": "Gravite",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "section_code": {
+            "title": "Section Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "section_code",
+          "code",
+          "gravite",
+          "message"
+        ],
+        "title": "IssueOut",
         "type": "object"
       },
       "LayoutItem": {
@@ -1859,7 +2165,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
           },
           "422": {
             "content": {
@@ -1880,7 +2186,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Modèle de langage ou base de données indisponible, ou serveur occupé (busy)"
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
           }
         },
         "summary": "Create User",
@@ -1967,7 +2273,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
           },
           "422": {
             "content": {
@@ -1988,7 +2294,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Modèle de langage ou base de données indisponible, ou serveur occupé (busy)"
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
           }
         },
         "summary": "Update User",
@@ -2053,7 +2359,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Corps de la requête attendu en application/json"
+            "description": "Type de contenu refusé : JSON attendu, ou PDF pour un import"
           },
           "422": {
             "content": {
@@ -2085,7 +2391,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Modèle de langage ou base de données indisponible, ou serveur occupé (busy)"
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
           }
         },
         "summary": "Login",
@@ -2310,7 +2616,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
           },
           "422": {
             "content": {
@@ -2802,7 +3108,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
           },
           "422": {
             "content": {
@@ -2979,7 +3285,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
           },
           "422": {
             "content": {
@@ -3329,7 +3635,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
           },
           "422": {
             "content": {
@@ -3361,12 +3667,639 @@
               },
               "application/problem+json": {}
             },
-            "description": "Modèle de langage ou base de données indisponible, ou serveur occupé (busy)"
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
           }
         },
         "summary": "Widget Data",
         "tags": [
           "tableaux de bord"
+        ]
+      }
+    },
+    "/api/v1/documents": {
+      "get": {
+        "description": "Documents importés, les plus récents d'abord, et demandes en attente, en cours ou en échec depuis\nmoins d'un jour (F5).",
+        "operationId": "list_documents_api_v1_documents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Documents",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Dépose un PDF (corps brut, un fichier par requête) et demande son import (F1).\n\nRépond sans attendre l'extraction : suivre l'état par `GET /api/v1/documents`. Un fichier déjà\nimporté sous ce nom n'est pas retraité (F2) : `deja_importe` donne alors son document.",
+        "operationId": "import_document_api_v1_documents_post",
+        "parameters": [
+          {
+            "description": "Nom du fichier, en .pdf.",
+            "in": "query",
+            "name": "nom",
+            "required": true,
+            "schema": {
+              "description": "Nom du fichier, en .pdf.",
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Nom",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Envoi de fichier trop lent"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Fichier trop volumineux"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Type de contenu refusé : JSON attendu, ou PDF pour un import"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Paramètre ou nom de fichier refusé"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
+          }
+        },
+        "summary": "Import Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/requests/{request_id}": {
+      "get": {
+        "description": "Déroulement d'une demande d'import ou d'activation.",
+        "operationId": "get_request_api_v1_documents_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Request",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}": {
+      "get": {
+        "description": "État d'un document (F5).",
+        "operationId": "get_document_api_v1_documents__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/activation": {
+      "post": {
+        "description": "Retient ce document quand deux fiches couvrent la même école, source et campagne (F4).\n\nL'autre document redevient « à départager » ; ses valeurs ne comptent plus.",
+        "operationId": "activate_document_api_v1_documents__document_id__activation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
+          }
+        },
+        "summary": "Activate Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/issues": {
+      "get": {
+        "description": "Anomalies signalées à l'extraction ou au chargement, les plus graves d'abord (F5).",
+        "operationId": "document_issues_api_v1_documents__document_id__issues_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IssueOut"
+                  },
+                  "title": "Response Document Issues Api V1 Documents  Document Id  Issues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Document Issues",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/pdf": {
+      "get": {
+        "description": "PDF d'origine, à ouvrir à la page citée avec `#page=12` (F6, F28).",
+        "operationId": "document_pdf_api_v1_documents__document_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Le PDF d'origine"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Document Pdf",
+        "tags": [
+          "documents"
         ]
       }
     },
@@ -3469,7 +4402,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Modèle de langage ou base de données indisponible, ou serveur occupé (busy)"
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
           }
         },
         "summary": "Ask",

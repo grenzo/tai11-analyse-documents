@@ -18,7 +18,8 @@ from tai_api.accounts import check_connection_role
 from tai_api.auth import CSRF_HEADER
 from tai_api.db import make_engine
 from tai_api.errors import ApiError, problem_response
-from tai_api.routes import admin, auth, dashboards, questions
+from tai_api.freshness import EngineRefresher
+from tai_api.routes import admin, auth, dashboards, documents, questions
 from tai_api.settings import EngineKind, Settings
 
 logger = logging.getLogger(__name__)
@@ -45,7 +46,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Vrai moteur sans comptes (TAI_ALLOW_ANONYMOUS_PIPELINE) : ni limite de débit ni journal ; "
             "réservé à un poste de développement."
         )
-    app.state.engine = build_engine(config)
     # Questions simultanées dans ce processus : borne les fils, les appels au LLM et les
     # connexions de nl2sql_reader (10 au plus) ; au-delà, 503 `busy` plutôt qu'une file.
     app.state.engine_slots = threading.BoundedSemaphore(config.engine_concurrency)
@@ -56,6 +56,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if app.state.db is not None:
         with app.state.db.connect() as conn:
             check_connection_role(conn)
+    # Version des données d'abord, moteur ensuite : un import survenu entre les deux sera revu.
+    app.state.refresher = EngineRefresher(app.state.db)
+    app.state.engine = build_engine(config)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
@@ -84,5 +87,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(questions.router)
     app.include_router(auth.router)
     app.include_router(dashboards.router)
+    app.include_router(documents.router)
     app.include_router(admin.router)
     return app

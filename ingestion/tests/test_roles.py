@@ -12,10 +12,10 @@ from sqlalchemy import Engine, text
 pytestmark = pytest.mark.integration
 
 PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE")
-SCHEMAS = ("raw", "core", "analytics", "app", "public")
+SCHEMAS = ("raw", "core", "analytics", "app", "depot", "public")
 EXPECTED_USAGE = {
-    "app_rw": {"app"},
-    "ingest_rw": {"raw", "core"},
+    "app_rw": {"app", "depot"},
+    "ingest_rw": {"raw", "core", "depot"},
     "nl2sql_reader": {"analytics"},
 }
 EXPECTED_TABLE_RIGHTS = {
@@ -97,6 +97,40 @@ def test_table_rights_of_the_connection_roles(empty_db: Engine, role: str) -> No
                     assert granted == ({"SELECT"} if expected else set()), (role, table)
                 else:
                     assert granted == expected, (role, table)
+
+
+def test_deposit_queue_rights(empty_db: Engine) -> None:
+    """L'API demande et lit ; le worker note l'issue. Aucun des deux ne fait le travail de l'autre."""
+    described = {"type", "sha256", "nom_fichier", "document_id", "compte_id"}
+    columns = described | {"statut", "resultat", "detail", "tentatives", "cree_le", "fini_le"}
+    with empty_db.connect() as conn:
+
+        def has(role: str, table: str, privilege: str) -> bool:
+            return bool(
+                conn.execute(
+                    text("SELECT has_table_privilege(:r, :t, :p)"), {"r": role, "t": table, "p": privilege}
+                ).scalar()
+            )
+
+        def granted(role: str, privilege: str) -> set[str]:
+            return {
+                column
+                for column in columns
+                if conn.execute(
+                    text("SELECT has_column_privilege(:r, 'depot.demandes', :c, :p)"),
+                    {"r": role, "c": column, "p": privilege},
+                ).scalar()
+            }
+
+        assert granted("app_rw", "INSERT") == described
+        assert granted("app_rw", "UPDATE") == set()
+        assert granted("ingest_rw", "INSERT") == set()
+        assert granted("ingest_rw", "UPDATE") == columns - described - {"cree_le"} | {"document_id"}
+        for role in ("app_rw", "ingest_rw", "nl2sql_reader"):
+            assert not has(role, "depot.demandes", "DELETE")
+            assert has(role, "depot.demandes", "SELECT") == (role != "nl2sql_reader")
+            for view in ("depot.documents", "depot.anomalies"):
+                assert has(role, view, "SELECT") == (role == "app_rw")
 
 
 @pytest.mark.parametrize("role", ["app_rw", "ingest_rw"])

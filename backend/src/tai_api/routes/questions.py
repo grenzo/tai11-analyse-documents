@@ -18,6 +18,7 @@ from tai_api import journal, security
 from tai_api.accounts import Session
 from tai_api.auth import Reader, get_db, get_settings, optional_session
 from tai_api.errors import ApiError, not_found, problems, unauthenticated
+from tai_api.freshness import EngineRefresher
 from tai_api.schemas import FeedbackRequest
 from tai_api.settings import Settings
 
@@ -26,9 +27,13 @@ WINDOW = timedelta(hours=1)
 
 
 def get_engine(request: Request) -> QuestionEngine:
-    """Dépendance FastAPI : le moteur construit au démarrage de l'application."""
+    """Dépendance FastAPI : le moteur de l'application, au catalogue relu après un import."""
     engine: QuestionEngine = request.app.state.engine
-    return engine
+    refresher: EngineRefresher = request.app.state.refresher
+    current = refresher.current(engine)
+    if current is not engine:
+        request.app.state.engine = current
+    return current
 
 
 def pseudonym_of(settings: Settings, session: Session) -> str:
