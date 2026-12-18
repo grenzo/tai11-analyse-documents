@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable, Mapping, Set
+from collections.abc import Callable, Mapping, Sequence, Set
 from typing import Annotated
 
 from pydantic import Field
@@ -88,10 +88,13 @@ class _Budget:
         return self._executor(query)
 
 
-def _ignored_message(ignored: tuple[FilterName, ...]) -> str:
+def ignored_warning(ignored: Sequence[FilterName]) -> ResponseWarning:
     names = ", ".join(LABELS[name] for name in ignored)
     plural = "s" if len(ignored) > 1 else ""
-    return f"Filtre{plural} sans effet sur ce widget ({names}) : sa requête n'expose pas cette information."
+    message = (
+        f"Filtre{plural} sans effet sur ce widget ({names}) : sa requête n'expose pas cette information."
+    )
+    return ResponseWarning(code=WarningCode.FILTER_IGNORED, message=message)
 
 
 def _validated(sql: str, catalog: SchemaCatalog, max_rows: int) -> ValidatedSQL:
@@ -174,9 +177,7 @@ def replay(
     if filtered.after_selection:
         warnings.append(ResponseWarning(code=WarningCode.FILTER_AFTER_LIMIT, message=AFTER_SELECTION_MESSAGE))
     if filtered.ignored:
-        warnings.append(
-            ResponseWarning(code=WarningCode.FILTER_IGNORED, message=_ignored_message(filtered.ignored))
-        )
+        warnings.append(ignored_warning(filtered.ignored))
     return Replay(
         result=Result(columns=columns, rows=data.rows, row_count=data.row_count, truncated=data.truncated),
         chart_suggestion=answer.suggest_chart(data, columns),

@@ -25,7 +25,7 @@ from nl2sql.curation import example_sql
 from nl2sql.engine import CheckedSQL, LLMUnavailableError, QuotaExceededError, SQLRefusedError
 from nl2sql.fewshot import Example
 from nl2sql.filters import Filters
-from nl2sql.replay import Replay
+from nl2sql.replay import Replay, ignored_warning
 from nl2sql.validator import DEFAULT_MAX_ROWS, DIALECT, SQLRejectedError, validate_sql
 
 
@@ -123,10 +123,11 @@ class FakeEngine:
         )
         if recorded.result is None:  # exclu par le contrat d'une réponse « answered »
             raise TypeError("réponse enregistrée sans résultat")
+        ignored = list(filters.requested)
         return Replay(
             result=recorded.result,
             chart_suggestion=recorded.chart_suggestion,
             sources=recorded.sources,
-            warnings=recorded.warnings,
-            filters_ignored=list(filters.requested),
+            warnings=recorded.warnings + ([ignored_warning(ignored)] if ignored else []),
+            filters_ignored=ignored,
         )

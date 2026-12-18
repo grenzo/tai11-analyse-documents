@@ -6,6 +6,7 @@ import pytest
 from pipeline_fakes import CATALOG, RESULT_MARSEILLE, SQL_MARSEILLE, FakeDatabase
 from pydantic import ValidationError
 
+from nl2sql.contract import WarningCode
 from nl2sql.engine import DatabaseUnavailableError
 from nl2sql.fake import FakeEngine, Scenario, load_fixture
 from nl2sql.filters import FilteredSQL, FilterName, Filters
@@ -369,3 +370,5 @@ def test_moteur_simule_rejoue_la_reponse_enregistree() -> None:
     data = FakeEngine().replay(recorded.sql or "", QUESTION, NICE)
     assert data.result == recorded.result
     assert data.filters_ignored == [FilterName.ECOLE]
+    assert data.warnings[-1].code == WarningCode.FILTER_IGNORED
+    assert "école" in data.warnings[-1].message

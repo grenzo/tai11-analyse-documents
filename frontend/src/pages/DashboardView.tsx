@@ -193,7 +193,15 @@ function Board({ board }: { board: DashboardDetail }) {
       <p role="status" className="visually-hidden">
         {board.widgets.length > 0 && (refreshing ? 'Calcul des widgets en cours…' : 'Calcul des widgets terminé.')}
       </p>
-      {board.widgets.length > 0 && <FilterBar filters={filters} onApply={setFilters} />}
+      {board.widgets.length > 0 && (
+        <FilterBar
+          filters={filters}
+          onApply={(next) => {
+            setFilters(next)
+            setCut([])
+          }}
+        />
+      )}
       <div ref={sheet} className="sheet">
         <h1 ref={heading} tabIndex={-1}>
           {board.titre}

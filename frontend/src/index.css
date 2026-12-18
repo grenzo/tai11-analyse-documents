@@ -465,15 +465,15 @@ td {
 
 .pin {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
   margin-top: 1rem;
 }
 
 .panel {
   display: grid;
-  flex-basis: 100%;
+  width: 100%;
   gap: 0.5rem;
   max-width: 40rem;
   padding: 1rem;
@@ -583,7 +583,9 @@ td {
 }
 
 .widget__body .warnings {
+  padding: 0.3rem 0.6rem;
   margin: 0.25rem 0;
+  font-size: 0.85rem;
 }
 
 .widget .result-chart {
