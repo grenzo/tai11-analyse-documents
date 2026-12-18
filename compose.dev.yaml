@@ -52,6 +52,7 @@ services:
       # Environnement Linux séparé de celui de l'hôte (.venv Windows) et caches persistants.
       - venv:/home/dev/.venv
       - uvcache:/home/dev/.cache/uv
+      - navigateurs:/home/dev/.cache/ms-playwright
       - node_modules:/workspace/frontend/node_modules
     ports:
       - "127.0.0.1:8000:8000"
@@ -61,4 +62,5 @@ volumes:
   pgdata:
   venv:
   uvcache:
+  navigateurs:
   node_modules:

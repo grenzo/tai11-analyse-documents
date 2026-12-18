@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: { '/api': { target: apiTarget, changeOrigin: true } },
   },
   test: {
+    include: ['src/**/*.test.{ts,tsx}'], // e2e/ appartient à Playwright
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],

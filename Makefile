@@ -102,8 +102,8 @@ bench: ## Banc d'évaluation sur le jeu de dev (phase 5)
 bench-test: ## Évaluation unique sur le jeu de test figé (gel du 24/01)
 	@echo "make bench-test : disponible en phase 5 (issue #17)." && exit 2
 
-e2e: ## Parcours Playwright (phase 6)
-	@echo "make e2e : disponible en phase 6 (issue #25)." && exit 2
+e2e: sync ## Parcours Playwright et audit axe (base jetable tai11_e2e ; make up d'abord)
+	cd frontend && npx playwright install chromium && npm run e2e
 
 deploy: ## Déploiement sur le serveur du département (phase 7)
 	@echo "make deploy : disponible en phase 7 (issue #24)." && exit 2

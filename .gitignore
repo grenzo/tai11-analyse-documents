@@ -17,6 +17,8 @@ htmlcov/
 # Node
 node_modules/
 dist/
+/frontend/playwright-report/
+/frontend/test-results/
 
 # Artefacts générés par le prototype (reconstructibles, voir legacy/README.md)
 /legacy/cti_defi_sections.sqlite*
