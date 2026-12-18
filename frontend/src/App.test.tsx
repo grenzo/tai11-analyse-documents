@@ -1,9 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuestionResponse } from './api/client'
 import App from './App'
+import { createQueryClient } from './queryClient'
+import { clearDraft } from './session'
 // Réponses enregistrées du moteur simulé : l'interface est testée sur le vrai contrat.
 import abstention from '../../nl2sql/src/nl2sql/fixtures/abstention.json'
 import answered from '../../nl2sql/src/nl2sql/fixtures/answered.json'
@@ -24,6 +26,7 @@ const SESSION = {
 interface Reply {
   status?: number
   body?: unknown
+  headers?: Record<string, string>
 }
 type Replies = Record<string, Reply | (() => Reply)>
 
@@ -57,20 +60,21 @@ function open(replies: Replies, { accounts = 'on' } = {}) {
     }
     const reply = typeof found === 'function' ? found() : found
     const status = reply.status ?? 200
-    return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply.body), { status }))
+    return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply.body), { status, headers: reply.headers ?? {} }))
   })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  const client = createQueryClient(false)
+  return render(
     <QueryClientProvider client={client}>
       <App />
     </QueryClientProvider>,
   )
 }
 
-async function ask(reply: Reply, options = {}, others: Replies = {}) {
-  open({ 'POST /api/v1/questions': reply, ...others }, options)
+async function ask(reply: Reply | (() => Reply), options = {}, others: Replies = {}) {
+  const view = open({ 'POST /api/v1/questions': reply, ...others }, options)
   await userEvent.type(await screen.findByLabelText('Votre question'), 'Combien ?')
   await userEvent.click(screen.getByRole('button', { name: 'Poser la question' }))
+  return view
 }
 
 beforeEach(() => {
@@ -83,6 +87,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  clearDraft()
+  onlineManager.setOnline(true)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -123,6 +129,51 @@ describe('session', () => {
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
     expect(screen.queryByText(/session a expiré/)).not.toBeInTheDocument()
     expect(sent.at(-1)).toMatchObject({ path: '/api/v1/auth/logout', csrf: 'jeton' })
+  })
+
+  it.each([
+    ['le serveur échoue', () => problem(500, 'http_error', 'Erreur', 'Détail.')],
+    ['le réseau manque', () => { throw new TypeError('réseau') }],
+  ])('ne prétend pas être déconnecté quand %s', async (_, reply) => {
+    open({ 'POST /api/v1/auth/logout': reply })
+    await userEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('votre session est toujours ouverte')
+    expect(screen.getByLabelText('Votre question')).toBeInTheDocument()
+  })
+
+  it('reprend le jeton renouvelé dans un autre onglet, et rejoue une seule fois', async () => {
+    let sessions = 0
+    let refusals = 0
+    open({
+      'GET /api/v1/auth/me': () => ({ body: { ...SESSION, csrf_token: `jeton-${String(++sessions)}` } }),
+      'POST /api/v1/auth/logout': () =>
+        ++refusals === 1 ? problem(403, 'csrf_failed', 'Refus', 'Jeton invalide.') : { status: 204 },
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }))
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(sent.filter((call) => call.method === 'POST').map((call) => call.csrf)).toEqual(['jeton-1', 'jeton-2'])
+  })
+
+  it('ferme la page si un autre compte est ouvert dans le navigateur', async () => {
+    let sessions = 0
+    await ask(problem(403, 'csrf_failed', 'Refus', 'Jeton invalide.'), {}, {
+      'GET /api/v1/auth/me': () => ({ body: { ...SESSION, user: { ...SESSION.user, id: ++sessions } } }),
+    })
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(sent.filter((call) => call.path === '/api/v1/questions')).toHaveLength(1)
+  })
+
+  it.each([
+    ['rend la question au même compte', 1, 'Combien ?'],
+    ['ne la montre pas à un autre compte', 2, ''],
+  ])('après expiration : %s', async (_, id, expected) => {
+    await ask(problem(401, 'authentication_required', 'Connexion requise', 'Connectez-vous.'), {}, {
+      'POST /api/v1/auth/login': { body: { ...SESSION, user: { ...SESSION.user, id } } },
+    })
+    await userEvent.type(await screen.findByLabelText('Adresse électronique'), 'lecteur@exemple.fr')
+    await userEvent.type(screen.getByLabelText('Mot de passe'), 'secret')
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    expect(await screen.findByLabelText('Votre question')).toHaveValue(expected)
   })
 
   it('signale un serveur injoignable', async () => {
@@ -191,6 +242,19 @@ describe('réponse', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
+  it('montre un texte hostile comme du texte', async () => {
+    const name = '<img src=x onerror=alert(1)>'
+    const { container } = await ask({ body: { ...series, result: { ...series.result, rows: [[name, 1], ['Nice', 2]] } } })
+    expect(await screen.findByRole('cell', { name })).toBeInTheDocument()
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it("ne répète pas le message d'une abstention", async () => {
+    await ask({ body: { ...abstention, interpretation: abstention.abstention.message } })
+    expect(await screen.findAllByText(abstention.abstention.message)).toHaveLength(1)
+    expect(screen.queryByText(/Ce que j’ai compris/)).not.toBeInTheDocument()
+  })
+
   it('relance la question avec la précision choisie', async () => {
     await ask({ body: clarification })
     await userEvent.click(await screen.findByRole('button', { name: 'Salaire brut médian des diplômés' }))
@@ -203,12 +267,14 @@ describe('réponse', () => {
 describe('retours', () => {
   const request = `/api/v1/questions/${(answered as QuestionResponse).meta.request_id}/feedback`
 
-  it('envoie une correction facultative', async () => {
+  it('enregistre un 👎 dès le clic, puis une correction facultative', async () => {
     await ask({ body: answered }, {}, { [`POST ${request}`]: { status: 204 } })
     await userEvent.click(await screen.findByRole('button', { name: 'Non' }))
+    expect(await screen.findByText(/votre retour est enregistré/)).toBeInTheDocument()
+    expect(sent.at(-1)).toMatchObject({ path: request, body: { note: -1, commentaire: '' } })
     await userEvent.type(screen.getByLabelText(/Que fallait-il répondre/), 'Plutôt 130')
     await userEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
-    expect(await screen.findByText(/votre retour est enregistré/)).toBeInTheDocument()
+    expect(await screen.findByText(/votre correction est enregistrée/)).toHaveFocus()
     expect(sent.at(-1)).toMatchObject({ path: request, body: { note: -1, commentaire: 'Plutôt 130' } })
   })
 
@@ -222,7 +288,8 @@ describe('retours', () => {
 
 describe('erreurs', () => {
   it.each([
-    ['quota_exceeded', 429, /Le quota se renouvelle chaque jour/],
+    ['quota_exceeded', 429, /Réessayez plus tard/],
+    ['database_unavailable', 503, /Prévenez un administrateur/],
     ['llm_unavailable', 503, /pas de votre question/],
   ])('explique %s et propose de réessayer', async (code, status, advice) => {
     await ask(problem(status, code, 'Titre de l’erreur', 'Détail de l’erreur.'))
@@ -233,6 +300,18 @@ describe('erreurs', () => {
     const before = sent.length
     await userEvent.click(within(alert).getByRole('button', { name: 'Réessayer' }))
     expect(sent.length).toBe(before + 1)
+  })
+
+  it("annonce l'attente demandée par la limite de questions", async () => {
+    await ask({ ...problem(429, 'rate_limited', 'Limite atteinte', 'Détail.'), headers: { 'Retry-After': '2460' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nouvel essai possible dans 41 minutes.')
+  })
+
+  it('échoue tout de suite hors ligne, sans garder la question en attente', async () => {
+    onlineManager.setOnline(false)
+    await ask(() => { throw new TypeError('réseau') })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur ne répond pas')
+    expect(screen.queryByText(/Je cherche dans les fiches/)).not.toBeInTheDocument()
   })
 
   it("n'envoie pas une question vide", async () => {

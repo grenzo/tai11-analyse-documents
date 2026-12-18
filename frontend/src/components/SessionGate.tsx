@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { getHealth, getSession, logout, setCsrfToken, setSessionLostHandler, type Session } from '../api/client'
+import { getHealth, getSession, logout, rememberSession, setSessionLostHandler, type Session } from '../api/client'
 import { LoginPage } from '../pages/LoginPage'
-import { SessionContext } from '../session'
+import { clearDraft, readDraft, SessionContext } from '../session'
 import { ErrorBox } from './ErrorBox'
 
 const SESSION_KEY = ['session']
+const CHECK_EVERY_MS = 60_000
+const LONGEST_TIMER_MS = 2 ** 31 - 1
 
 /** Ouvre l'application à un compte connecté, ou à tous en mode démonstration (ADR 0007). */
 export function SessionGate({ children }: { children: ReactNode }) {
@@ -17,14 +19,20 @@ export function SessionGate({ children }: { children: ReactNode }) {
     queryFn: async (): Promise<Session | 'demo' | null> => {
       const health = await getHealth()
       const found = health.accounts === 'off' ? 'demo' : await getSession()
-      setCsrfToken(found && found !== 'demo' ? found.csrf_token : null)
+      rememberSession(found === 'demo' ? null : found)
       return found
     },
   })
-  const { mutate: leave } = useMutation({
+  // Seul le serveur peut effacer le cookie : sans son accord, la session est toujours ouverte.
+  const {
+    mutate: leave,
+    error: logoutError,
+    reset: forgetLogout,
+  } = useMutation({
     mutationFn: logout,
-    onSettled: () => {
-      setCsrfToken(null)
+    onSuccess: () => {
+      rememberSession(null)
+      clearDraft()
       client.clear() // rien d'un compte ne reste pour le suivant
       client.setQueryData(SESSION_KEY, null)
     },
@@ -33,7 +41,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSessionLostHandler(() => {
       if (client.getQueryData(SESSION_KEY)) {
-        setCsrfToken(null)
+        rememberSession(null)
         client.clear()
         client.setQueryData(SESSION_KEY, null)
         setExpired(true)
@@ -51,9 +59,37 @@ export function SessionGate({ children }: { children: ReactNode }) {
       logout: () => {
         leave()
       },
+      logoutError,
     }),
-    [current, leave],
+    [current, leave, logoutError],
   )
+
+  // Page laissée ouverte : à l'échéance, le serveur est interrogé (l'horloge du poste peut être
+  // fausse) et sa réponse 401 ferme la page.
+  useEffect(() => {
+    if (!current) {
+      return
+    }
+    let timer = 0
+    let stopped = false
+    const plan = (wait: number) => {
+      timer = window.setTimeout(() => {
+        void getSession()
+          .catch(() => null)
+          .then(() => {
+            if (!stopped) {
+              plan(CHECK_EVERY_MS)
+            }
+          })
+      }, wait)
+    }
+    const left = Date.parse(current.expires_at) - Date.now()
+    plan(Math.min(Math.max(left, CHECK_EVERY_MS), LONGEST_TIMER_MS))
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+    }
+  }, [current])
 
   if (session.isPending) {
     return (
@@ -75,7 +111,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
         notice={expired ? 'Votre session a expiré. Reconnectez-vous pour continuer.' : null}
         onLogin={(opened) => {
           setExpired(false)
-          setCsrfToken(opened.csrf_token)
+          forgetLogout()
+          if (!readDraft(opened.user.id)) {
+            clearDraft() // jamais la question d'un autre compte
+          }
+          rememberSession(opened)
           client.setQueryData(SESSION_KEY, opened)
         }}
       />

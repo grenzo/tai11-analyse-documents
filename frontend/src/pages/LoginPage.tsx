@@ -12,7 +12,11 @@ export function LoginPage({
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const id = useId()
-  const connect = useMutation({ mutationFn: login, onSuccess: onLogin })
+  const connect = useMutation({
+    mutationFn: login,
+    onSuccess: onLogin,
+    gcTime: 0, // le mot de passe ne reste pas dans le cache des mutations
+  })
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()

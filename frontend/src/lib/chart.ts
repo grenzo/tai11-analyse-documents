@@ -1,7 +1,7 @@
 // Du résultat au graphique (F24) : choix possibles, refus des tracés trompeurs, options ECharts.
 import type { EChartsCoreOption } from 'echarts/core'
 import type { ChartSuggestion, Column, Result } from '../api/client'
-import { formatValue, header, isNumeric, label, withUnit, type Scalar } from './format'
+import { formatValue, header, isMeasure, isTime, label, withUnit, type Scalar } from './format'
 
 export type ChartType = ChartSuggestion['type']
 export interface ChartSpec {
@@ -46,6 +46,9 @@ const MAX_CATEGORIES = 40
 const MAX_SLICES = 8
 const MAX_LABELLED = 15
 const HORIZONTAL_FROM = 6
+// Taux, montants, durées et moyennes ne s'additionnent pas : jamais de secteurs.
+const NOT_ADDITIVE_UNITS = new Set(['%', '€', 'ans', 'mois'])
+const NOT_ADDITIVE_NAMES = /(^|_)(taux|part|ratio|moyenne?|mediane?|duree|salaire)(_|$)/
 const MAX_AXIS_CHARACTERS = 60 // au-delà, les noms se chevauchent côte à côte
 
 interface Plot {
@@ -64,13 +67,15 @@ function cell(row: Scalar[], index: number): Scalar {
 }
 
 export function measures(result: Result): Column[] {
-  return result.columns.filter(isNumeric)
+  return result.columns.filter(isMeasure)
 }
 
 /** Point de départ : la suggestion du moteur, complétée pour pouvoir changer de type. */
 export function initialSpec(result: Result, suggestion: ChartSuggestion | null): ChartSpec {
-  const y = suggestion?.y ?? measures(result).find((column) => column.name !== 'campagne')?.name ?? null
-  const x = suggestion?.x ?? result.columns.find((column) => column.name !== y)?.name ?? null
+  const y = suggestion?.y ?? measures(result)[0]?.name ?? null
+  const varies = (index: number) => new Set(result.rows.map((row) => row[index])).size > 1
+  const time = result.columns.find((column, index) => isTime(column) && varies(index))
+  const x = suggestion?.x ?? (time ?? result.columns.find((column) => column.name !== y))?.name ?? null
   return { type: suggestion?.type ?? 'table', x, y, series: suggestion?.series ?? null }
 }
 
@@ -79,7 +84,32 @@ export function availableTypes(result: Result): ChartType[] {
   if (measures(result).length === 0 || result.rows.length === 0) {
     return ['table']
   }
-  return result.rows.length === 1 ? ['kpi', 'table'] : ['bar', 'line', 'pie', 'table']
+  if (result.rows.length === 1) {
+    return ['kpi', 'table']
+  }
+  return result.columns.some(isTime) ? ['bar', 'line', 'pie', 'table'] : ['bar', 'pie', 'table']
+}
+
+/** Change de type ; une courbe se place sur le temps, avec l'ancien axe en séries. */
+export function withType(result: Result, spec: ChartSpec, type: ChartType): ChartSpec {
+  const time = result.columns.find(isTime)
+  const x = result.columns[find(result, spec.x)]
+  if (type !== 'line' || !time || (x && isTime(x))) {
+    return { ...spec, type }
+  }
+  return { ...spec, type, x: time.name, series: spec.series && spec.series !== time.name ? spec.series : spec.x }
+}
+
+/** Change une colonne sans jamais laisser la même à deux places. */
+export function withColumn(spec: ChartSpec, place: 'x' | 'y' | 'series', name: string | null): ChartSpec {
+  const next = { ...spec, [place]: name }
+  if (place !== 'series' && next.x === next.y) {
+    next[place === 'x' ? 'y' : 'x'] = spec[place]
+  }
+  if (next.series === next.x || next.series === next.y) {
+    next.series = null
+  }
+  return next
 }
 
 type Prepared = { plot: Plot } | { problem: string }
@@ -90,6 +120,9 @@ export function prepare(result: Result, spec: ChartSpec): Prepared {
   const [x, y] = [result.columns[xi], result.columns[yi]]
   if (!x || !y || xi === yi) {
     return { problem: 'Choisissez deux colonnes différentes, dont une numérique pour les valeurs.' }
+  }
+  if (spec.type === 'line' && !isTime(x)) {
+    return { problem: 'Une courbe montre une évolution : choisissez une année dans « Par », ou des barres.' }
   }
   const points = new Map<string, Map<string, number | null>>()
   const keys = new Map<string, Scalar>()
@@ -133,7 +166,8 @@ export function prepare(result: Result, spec: ChartSpec): Prepared {
     if (series.length > 1) {
       return { problem: 'Des secteurs montrent une seule série : retirez la colonne de séries.' }
     }
-    if (y.unit === '%' || values.some((value) => value === null || value < 0) || values.every((v) => v === 0)) {
+    const additive = !isTime(x) && !NOT_ADDITIVE_UNITS.has(y.unit ?? '') && !NOT_ADDITIVE_NAMES.test(y.name)
+    if (!additive || values.some((value) => value === null || value < 0) || values.every((v) => v === 0)) {
       return { problem: 'Ces valeurs ne sont pas les parts d’un total : choisissez des barres.' }
     }
     if (categories.length > MAX_SLICES) {

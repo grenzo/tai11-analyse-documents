@@ -18,13 +18,16 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly title: string
+  /** Attente demandée par l'API (en-tête Retry-After), en secondes. */
+  readonly retryAfter: number | null
 
-  constructor(status: number, code: string, title: string, message: string) {
+  constructor(status: number, code: string, title: string, message: string, retryAfter: number | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.title = title
+    this.retryAfter = retryAfter
   }
 }
 
@@ -35,12 +38,12 @@ function isProblem(value: unknown): value is Problem {
   return typeof value === 'object' && value !== null && 'code' in value && 'detail' in value
 }
 
-// Jeton CSRF de la session (ADR 0007) : gardé en mémoire, jamais dans le stockage du navigateur.
-let csrfToken: string | null = null
+// Session et jeton CSRF (ADR 0007) : gardés en mémoire, jamais dans le stockage du navigateur.
+let current: Session | null = null
 let onSessionLost: (() => void) | null = null
 
-export function setCsrfToken(token: string | null): void {
-  csrfToken = token
+export function rememberSession(session: Session | null): void {
+  current = session
 }
 
 /** Appelé quand l'API répond que la session n'existe plus (expirée, fermée ailleurs). */
@@ -48,13 +51,28 @@ export function setSessionLostHandler(handler: (() => void) | null): void {
   onSessionLost = handler
 }
 
-async function send(path: string, init: RequestInit = {}): Promise<Response> {
+/** Reprend le jeton d'une session rouverte dans un autre onglet, si c'est toujours le même compte. */
+async function renewSession(): Promise<boolean> {
+  const before = current
+  const found = before && (await getSession())
+  if (!found) {
+    return false
+  }
+  if (found.user.id !== before.user.id) {
+    onSessionLost?.()
+    return false
+  }
+  current = found
+  return true
+}
+
+async function send(path: string, init: RequestInit = {}, replay = true): Promise<Response> {
   const headers = new Headers(init.headers)
   if (init.body != null && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  if (csrfToken && init.method && init.method !== 'GET') {
-    headers.set('X-CSRF-Token', csrfToken)
+  if (current && init.method && init.method !== 'GET') {
+    headers.set('X-CSRF-Token', current.csrf_token)
   }
   let response: Response
   try {
@@ -70,10 +88,15 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
     const message = `Erreur inattendue du serveur (${String(response.status)}).`
     throw new ApiError(response.status, 'http_error', 'Erreur du serveur', message)
   }
+  // Refusée avant tout traitement : la rejouer une fois ne pose pas la question deux fois.
+  if (body.code === 'csrf_failed' && replay && (await renewSession())) {
+    return send(path, init, false)
+  }
   if (body.code === 'authentication_required') {
     onSessionLost?.()
   }
-  throw new ApiError(response.status, body.code, body.title, body.detail)
+  const wait = Number(response.headers.get('Retry-After') ?? 0)
+  throw new ApiError(response.status, body.code, body.title, body.detail, wait > 0 ? wait : null)
 }
 
 async function getJson<T>(path: string): Promise<T> {

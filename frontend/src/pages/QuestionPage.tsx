@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
 import { askQuestion } from '../api/client'
 import { Answer } from '../components/Answer'
 import { ErrorBox } from '../components/ErrorBox'
+import { readDraft, saveDraft, useSession } from '../session'
 
 const MAX_LENGTH = 1000
 const EXAMPLES = [
@@ -12,22 +13,31 @@ const EXAMPLES = [
 ]
 
 export function QuestionPage() {
-  const [question, setQuestion] = useState('')
+  const { session } = useSession()
+  const user = session?.user.id ?? null
+  const [question, setQuestion] = useState(() => readDraft(user))
   const fieldId = useId()
+  const field = useRef<HTMLTextAreaElement>(null)
   const outcome = useRef<HTMLDivElement>(null)
   const ask = useMutation({ mutationFn: (text: string) => askQuestion({ question: text }) })
   const done = ask.isSuccess || ask.isError
 
   useEffect(() => {
-    if (done) {
-      outcome.current?.focus() // la réponse est annoncée, et le clavier repart de là
+    const typing = document.activeElement === field.current && field.current?.value !== ask.variables
+    if (done && !typing) {
+      outcome.current?.querySelector('h2')?.focus() // la réponse est annoncée, et le clavier repart de là
     }
-  }, [done, ask.submittedAt])
+  }, [done, ask.submittedAt, ask.variables])
+
+  function write(text: string) {
+    setQuestion(text)
+    saveDraft(user, text)
+  }
 
   function send(text: string) {
     const trimmed = text.trim().slice(0, MAX_LENGTH)
     if (trimmed && !ask.isPending) {
-      setQuestion(trimmed)
+      write(trimmed)
       ask.mutate(trimmed)
     }
   }
@@ -43,13 +53,14 @@ export function QuestionPage() {
       <form onSubmit={submit} className="question-form">
         <label htmlFor={fieldId}>Votre question</label>
         <textarea
+          ref={field}
           id={fieldId}
           value={question}
           rows={3}
           maxLength={MAX_LENGTH}
           aria-describedby={`${fieldId}-help`}
           onChange={(event) => {
-            setQuestion(event.target.value)
+            write(event.target.value)
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -66,7 +77,17 @@ export function QuestionPage() {
         </button>
       </form>
 
-      <div ref={outcome} tabIndex={-1} className="outcome" aria-busy={ask.isPending}>
+      {/* Zone d'annonce toujours présente : les lecteurs d'écran ne lisent que ses changements. */}
+      <div role="status" className="outcome">
+        {ask.isPending && (
+          <div className="box loading">
+            <span className="spinner" aria-hidden="true" />
+            Je cherche dans les fiches. Une réponse demande en général quelques secondes.
+          </div>
+        )}
+        {ask.isSuccess && <span className="visually-hidden">Réponse affichée.</span>}
+      </div>
+      <div ref={outcome}>
         {ask.isIdle && (
           <section aria-label="Exemples de questions">
             <h2>Par exemple</h2>
@@ -87,12 +108,6 @@ export function QuestionPage() {
             </ul>
           </section>
         )}
-        {ask.isPending && (
-          <div role="status" className="box loading">
-            <span className="spinner" aria-hidden="true" />
-            Je cherche dans les fiches. Une réponse demande en général quelques secondes.
-          </div>
-        )}
         {ask.isError && (
           <ErrorBox
             error={ask.error}
@@ -106,7 +121,9 @@ export function QuestionPage() {
             key={ask.data.meta.request_id}
             response={ask.data}
             onChoose={(option) => {
-              send(`${ask.data.question} Précision : ${option}`)
+              const detail = ` Précision : ${option}`
+              // Trop longue, la question est raccourcie, jamais la précision choisie.
+              send(ask.data.question.slice(0, MAX_LENGTH - detail.length) + detail)
             }}
           />
         )}

@@ -3,8 +3,10 @@ import type { Column, Result } from '../api/client'
 export type Scalar = Result['rows'][number][number]
 
 const NUMBER = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
-// Années et identifiants : jamais de séparateur de milliers (« 2026 », pas « 2 026 »).
-const PLAIN = /^(campagne|annee|promotion|document_id|page)(_|$)/
+const SMALL = new Intl.NumberFormat('fr-FR', { maximumSignificantDigits: 3 }) // 0,054 n'est pas 0,05
+const TIME = /^((premiere|derniere|min|max)_)?(campagne|annee|promotion)$/
+const IDENTIFIER = /^(document_id|page)$/
+const YEAR_WORD = /(^|_)(campagne|annee|promotion)(_|$)/
 
 export const MISSING = '—'
 
@@ -43,6 +45,21 @@ export function isNumeric(column: Column): boolean {
   return column.type === 'integer' || column.type === 'number'
 }
 
+/** Colonne qui se lit dans l'ordre du temps : campagne, année, date. */
+export function isTime(column: Column): boolean {
+  return column.type === 'date' || TIME.test(column.name)
+}
+
+/** Colonne numérique qui mesure quelque chose, et non une année ou un identifiant. */
+export function isMeasure(column: Column): boolean {
+  return isNumeric(column) && !isTime(column) && !IDENTIFIER.test(column.name)
+}
+
+/** Années et identifiants : jamais de séparateur de milliers (« 2026 », pas « 2 026 »). */
+function isPlain(value: number, name: string): boolean {
+  return IDENTIFIER.test(name) || (YEAR_WORD.test(name) && Number.isInteger(value) && value >= 1900 && value <= 2100)
+}
+
 export function formatValue(value: Scalar, column: Column): string {
   if (value === null) {
     return MISSING
@@ -51,7 +68,10 @@ export function formatValue(value: Scalar, column: Column): string {
     return value ? 'oui' : 'non'
   }
   if (typeof value === 'number') {
-    return PLAIN.test(column.name) ? String(value) : NUMBER.format(value)
+    if (isPlain(value, column.name)) {
+      return String(value)
+    }
+    return (Math.abs(value) < 1 ? SMALL : NUMBER).format(value)
   }
   if (column.type === 'date') {
     const date = new Date(value)
@@ -72,4 +92,11 @@ export function header(column: Column): string {
 
 export function plural(count: number, one: string, many: string): string {
   return `${NUMBER.format(count)} ${count > 1 ? many : one}`
+}
+
+/** Attente arrondie vers le haut : « 40 secondes », « 12 minutes ». */
+export function duration(seconds: number): string {
+  return seconds < 60
+    ? plural(Math.ceil(seconds), 'seconde', 'secondes')
+    : plural(Math.ceil(seconds / 60), 'minute', 'minutes')
 }

@@ -3,7 +3,7 @@ import { QuestionPage } from './pages/QuestionPage'
 import { useSession } from './session'
 
 function TopBar() {
-  const { session, logout } = useSession()
+  const { session, logout, logoutError } = useSession()
   return (
     <header className="topbar">
       <span className="topbar__name">Fiches CTI et DEFI</span>
@@ -16,6 +16,11 @@ function TopBar() {
         </span>
       ) : (
         <span className="topbar__account">Mode démonstration : réponses simulées ou non enregistrées</span>
+      )}
+      {logoutError && (
+        <p role="alert" className="error topbar__error">
+          La déconnexion a échoué : votre session est toujours ouverte. {logoutError.message}
+        </p>
       )}
     </header>
   )

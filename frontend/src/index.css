@@ -202,8 +202,18 @@ button:disabled {
   margin-top: 1.5rem;
 }
 
-.outcome:focus {
-  outline: none;
+.outcome + div h2:focus,
+.feedback [role='status']:focus {
+  outline: none; /* focus posé par la page, hors du parcours au clavier */
+}
+
+.feedback [role='status']:empty {
+  display: none;
+}
+
+.topbar__error {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .box,
@@ -427,4 +437,21 @@ td {
   display: grid;
   gap: 0.5rem;
   flex-basis: 100%;
+}
+
+/* Téléphone : l'infobulle prend la largeur de l'en-tête, où que soit le badge. */
+@media (max-width: 40rem) {
+  .answer__header {
+    position: relative;
+  }
+
+  .badge-box {
+    position: static;
+  }
+
+  .tooltip {
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
 }

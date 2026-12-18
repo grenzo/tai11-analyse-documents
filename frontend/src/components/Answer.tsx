@@ -27,12 +27,14 @@ export function Answer({
   return (
     <article className={`answer answer--${response.status}`} aria-labelledby="answer-title">
       <header className="answer__header">
-        <h2 id="answer-title">{TITLES[response.status]}</h2>
+        <h2 id="answer-title" tabIndex={-1}>{TITLES[response.status]}</h2>
         {confidence && result && <ConfidenceBadge confidence={confidence} />}
       </header>
-      <p className="understood">
-        <strong>Ce que j’ai compris :</strong> {response.interpretation}
-      </p>
+      {response.interpretation !== abstention?.message && (
+        <p className="understood">
+          <strong>Ce que j’ai compris :</strong> {response.interpretation}
+        </p>
+      )}
 
       {abstention && <p>{abstention.message}</p>}
       {clarification && (

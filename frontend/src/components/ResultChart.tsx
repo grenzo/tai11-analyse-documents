@@ -9,6 +9,8 @@ import {
   initialSpec,
   measures,
   prepare,
+  withColumn,
+  withType,
   type ChartSpec,
 } from '../lib/chart'
 import { columnLabel, formatValue, label } from '../lib/format'
@@ -107,7 +109,7 @@ export function ResultChart({ result, suggestion }: { result: Result; suggestion
           onChange={(value) => {
             const type = types.find((known) => known === value)
             if (type) {
-              setSpec({ ...spec, type })
+              setSpec(withType(result, spec, type))
             }
           }}
         />
@@ -117,7 +119,7 @@ export function ResultChart({ result, suggestion }: { result: Result; suggestion
             value={spec.y ?? ''}
             options={named(measures(result).map((column) => column.name))}
             onChange={(y) => {
-              setSpec({ ...spec, y })
+              setSpec(withColumn(spec, 'y', y))
             }}
           />
         )}
@@ -126,17 +128,22 @@ export function ResultChart({ result, suggestion }: { result: Result; suggestion
             <Choice
               name="Par"
               value={spec.x ?? ''}
-              options={named(result.columns.map((column) => column.name))}
+              options={named(result.columns.map((column) => column.name).filter((column) => column !== spec.y))}
               onChange={(x) => {
-                setSpec({ ...spec, x })
+                setSpec(withColumn(spec, 'x', x))
               }}
             />
             <Choice
               name="Séries"
               value={spec.series ?? ''}
-              options={[['', 'Aucune'], ...named(result.columns.map((column) => column.name))]}
+              options={[
+                ['', 'Aucune'],
+                ...named(
+                  result.columns.map((column) => column.name).filter((column) => column !== spec.x && column !== spec.y),
+                ),
+              ]}
               onChange={(series) => {
-                setSpec({ ...spec, series: series || null })
+                setSpec(withColumn(spec, 'series', series || null))
               }}
             />
           </>
