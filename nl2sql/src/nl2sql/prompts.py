@@ -136,12 +136,16 @@ INVALID_FEEDBACK = """Ta réponse précédente n'était pas un objet JSON confor
 (champs interpretation, assumptions, plan, sql). Renvoie l'objet JSON complet."""
 
 
+def neutralized(text: str) -> str:
+    """Texte écrit par un utilisateur, sans balise `<question>` même déguisée (T1)."""
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(char for char in text if unicodedata.category(char) != "Cf")
+    return _TAG.sub("[balise retirée]", text)
+
+
 def question_message(question: str) -> Message:
     """Question délimitée (T1) ; une balise glissée dans la question est neutralisée."""
-    text = unicodedata.normalize("NFKC", question)
-    text = "".join(char for char in text if unicodedata.category(char) != "Cf")
-    content = _TAG.sub("[balise retirée]", text)
-    return Message(role="user", content=f"<question>\n{content}\n</question>")
+    return Message(role="user", content=f"<question>\n{neutralized(question)}\n</question>")
 
 
 def intent_messages(
@@ -161,7 +165,11 @@ def linking_messages(overview: str, question: str) -> list[Message]:
 def render_examples(examples: Sequence[Example]) -> str:
     if not examples:
         return ""
-    blocks = [f"Question : {example.question}\nSQL : {example.sql}" for example in examples]
+    # Une question promue vient d'un utilisateur (T2) : sur une ligne, balises neutralisées.
+    blocks = [
+        f"Question : {' '.join(neutralized(example.question).split())}\nSQL : {example.sql}"
+        for example in examples
+    ]
     return "\n\nExemples validés :\n\n" + "\n\n".join(blocks)
 
 

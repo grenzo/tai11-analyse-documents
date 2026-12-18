@@ -2,7 +2,8 @@
 
 Le magasin part des exemples livrés avec le paquet (`examples/seed.jsonl`, chacun vérifié
 par le validateur et exécuté sur la base), complétés par un fichier JSONL désigné par
-NL2SQL_EXAMPLES (plus tard, la table `app.few_shot_examples` : #12).
+NL2SQL_EXAMPLES et par ceux que l'administration ajoute dans l'interface (F31, F44) : l'API les
+lit dans `app.exemples_few_shot` et les transmet au moteur (`Engine.refreshed`).
 
 Règle du banc (protocole §2.5) : aucun exemple ne doit recouvrir les questions évaluées.
 `select` écarte la question posée elle-même et toute question passée dans `exclude` ;
@@ -44,6 +45,7 @@ class Example:
     id: str
     question: str
     sql: str
+    added: bool = False  # ajouté par l'administration, et non livré avec le moteur
 
 
 def normalize(text: str) -> str:
@@ -91,6 +93,14 @@ class ExampleStore:
         if path is not None:
             examples += _parse(path.read_text(encoding="utf-8").splitlines(), str(path))
         return cls(examples)
+
+    def with_added(self, added: Iterable[Example]) -> ExampleStore:
+        """Les exemples livrés et ceux de l'administration, à la place des ajouts précédents. Pour une
+        même question, l'exemple ajouté remplace l'exemple livré."""
+        added = list(added)
+        replaced = {normalize(example.question) for example in added}
+        shipped = [e for e in self.examples if not e.added and normalize(e.question) not in replaced]
+        return ExampleStore([*shipped, *added])
 
     def _weights(self, vector: Counter[str]) -> dict[str, float]:
         return {term: count * self._idf.get(term, 1.0) for term, count in vector.items()}

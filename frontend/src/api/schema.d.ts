@@ -24,6 +24,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Examples
+         * @description Exemples ajoutés, les plus récents d'abord ; ceux livrés avec le moteur n'y figurent pas.
+         */
+        get: operations["list_examples_api_v1_admin_examples_get"];
+        put?: never;
+        /**
+         * Create Example
+         * @description Ajoute un exemple, ou promeut une réponse du journal (`request_id`).
+         */
+        post: operations["create_example_api_v1_admin_examples_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/examples/{example_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Example
+         * @description Supprime un exemple.
+         */
+        delete: operations["delete_example_api_v1_admin_examples__example_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Example
+         * @description Corrige un exemple, ou le met de côté (`actif` à faux). Le SQL est revérifié à la réactivation.
+         */
+        patch: operations["update_example_api_v1_admin_examples__example_id__patch"];
+        trace?: never;
+    };
     "/api/v1/admin/feedback": {
         parameters: {
             query?: never;
@@ -32,10 +80,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Negative Feedback
-         * @description Retours négatifs à traiter, les plus récents d'abord (F43).
+         * Pending Feedback
+         * @description Retours à traiter, les plus récents d'abord : négatifs (F43), ou positifs à promouvoir (F31).
          */
-        get: operations["negative_feedback_api_v1_admin_feedback_get"];
+        get: operations["pending_feedback_api_v1_admin_feedback_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -749,6 +797,56 @@ export interface components {
             /** Documents */
             documents: components["schemas"]["DocumentOut"][];
         };
+        /** ExampleCreate */
+        ExampleCreate: {
+            /** Question */
+            question: string;
+            /**
+             * Request Id
+             * @description Question du journal dont l'exemple vient : son retour est marqué traité.
+             */
+            request_id?: string | null;
+            /** Sql */
+            sql: string;
+        };
+        /** ExampleOut */
+        ExampleOut: {
+            /**
+             * Actif
+             * @description Faux : mis de côté, le moteur ne s'en sert pas.
+             */
+            actif: boolean;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /** Id */
+            id: number;
+            /**
+             * Modifie Le
+             * Format: date-time
+             */
+            modifie_le: string;
+            /**
+             * Nb Lignes
+             * @description Lignes rendues par la requête à sa dernière vérification.
+             */
+            nb_lignes: number;
+            /** Question */
+            question: string;
+            /** Sql */
+            sql: string;
+        };
+        /** ExampleUpdate */
+        ExampleUpdate: {
+            /** Actif */
+            actif?: boolean | null;
+            /** Question */
+            question?: string | null;
+            /** Sql */
+            sql?: string | null;
+        };
         /** FeedbackOut */
         FeedbackOut: {
             /** Commentaire */
@@ -1246,10 +1344,291 @@ export interface operations {
             };
         };
     };
-    negative_feedback_api_v1_admin_feedback_get: {
+    list_examples_api_v1_admin_examples_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleOut"][];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_example_api_v1_admin_examples_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExampleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleOut"];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Entrée refusée : paramètre, nom de fichier ou requête SQL */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    delete_example_api_v1_admin_examples__example_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                example_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_example_api_v1_admin_examples__example_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                example_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExampleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleOut"];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Entrée refusée : paramètre, nom de fichier ou requête SQL */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pending_feedback_api_v1_admin_feedback_get: {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description -1 : négatifs ; 1 : positifs. */
+                note?: "-1" | "1";
             };
             header?: never;
             path?: never;
@@ -2827,7 +3206,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Paramètre ou nom de fichier refusé */
+            /** @description Entrée refusée : paramètre, nom de fichier ou requête SQL */
             422: {
                 headers: {
                     [name: string]: unknown;

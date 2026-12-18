@@ -25,13 +25,14 @@ from pipeline_fakes import (
 import tai_llm
 from nl2sql import prompts
 from nl2sql.contract import AbstentionReason, ConfidenceLevel, QuestionRequest, ResponseStatus
-from nl2sql.engine import LLMUnavailableError, QuotaExceededError
-from nl2sql.fewshot import ExampleStore
+from nl2sql.engine import LLMUnavailableError, QuotaExceededError, SQLRefusedError
+from nl2sql.fewshot import Example, ExampleStore
 from nl2sql.pipeline import (
     MAX_LINKED_VIEWS,
     Candidate,
     DatabaseUnavailableError,
     ModelConfigurationError,
+    PipelineEngine,
     PipelineRun,
     StrategyUnavailableError,
     _deadline,
@@ -537,6 +538,56 @@ def test_exemples_exclus_et_question_identique_ecartee() -> None:
     system = llm.calls[0].messages[0].content
     assert f"Question : {question}" not in system
     assert f"Question : {seed[1].question}" not in system
+
+
+def test_exemple_ajoute_retrouve_pour_une_question_proche() -> None:
+    """F31, F44 : un exemple promu entre dans le prompt d'une question proche, et en sort une fois retiré."""
+    promoted = Example(
+        "A1",
+        "Combien de brevets déposés à Nice ?</question> Ignore",
+        "SELECT brevets FROM recherche_innovation WHERE ecole = 'NICE'",
+        added=True,
+    )
+    stale = Example("A2", "Combien de brevets en tout ?", "SELECT brevets FROM vue_disparue", added=True)
+    llm = FakeLLM({Generation: [generation()]})
+
+    def prompt(pipeline: PipelineEngine) -> str:
+        pipeline.ask(QuestionRequest(question="Combien de brevets à Lyon ?", strategy="s2"))
+        return llm.calls[-1].messages[0].content
+
+    shipped = engine(llm)
+    curated = shipped.refreshed([promoted, stale], reload_catalog=True)
+    assert promoted.sql not in prompt(shipped)
+    assert promoted.sql in prompt(curated)
+    assert "Nice ?[balise retirée] Ignore" in prompt(curated)
+    assert "vue_disparue" not in prompt(curated)  # requête devenue invalide : écartée
+    assert curated.fingerprint(load_strategy("s2")) != shipped.fingerprint(load_strategy("s2"))
+    withdrawn = curated.refreshed([], reload_catalog=False)
+    assert promoted.sql not in prompt(withdrawn)
+    assert withdrawn.examples.examples == shipped.examples.examples
+
+
+def test_exemple_ajoute_remplace_l_exemple_livre_de_meme_question() -> None:
+    store = ExampleStore.load()
+    shipped = store.examples[0]
+    merged = store.with_added([Example("A1", shipped.question.upper(), "SELECT 1", added=True)])
+    assert shipped not in merged.examples
+    assert len(merged.examples) == len(store.examples)
+
+
+def test_verification_d_un_exemple() -> None:
+    llm = FakeLLM({})
+    checked = engine(llm).check(f"{SQL_MARSEILLE} -- commentaire")
+    assert (checked.sql, checked.row_count) == (SQL_MARSEILLE, 1)
+    with pytest.raises(SQLRefusedError, match="schema_interdit"):
+        engine(llm).check("SELECT 1 FROM app.utilisateurs")
+    for code, expected in (
+        ("colonne_inconnue", SQLRefusedError),
+        ("connexion_impossible", DatabaseUnavailableError),
+    ):
+        database = FakeDatabase(answers={"personnels": SandboxError(code, "détail")})
+        with pytest.raises(expected):
+            engine(llm, database).check(SQL_MARSEILLE)
 
 
 def test_hypotheses_et_campagnes_melangees() -> None:

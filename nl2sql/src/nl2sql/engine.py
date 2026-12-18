@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from nl2sql.contract import QuestionRequest, QuestionResponse
 
 if TYPE_CHECKING:
+    from nl2sql.fewshot import Example
     from nl2sql.filters import Filters
     from nl2sql.replay import Replay
 
@@ -41,6 +44,20 @@ class DatabaseUnavailableError(EngineError):
     title = "Base de données indisponible"
 
 
+class SQLRefusedError(EngineError):
+    code = "sql_refused"
+    http_status = 422
+    title = "Requête refusée"
+
+
+@dataclass(frozen=True)
+class CheckedSQL:
+    """Requête d'exemple vérifiée : texte normalisé, sans commentaire, et nombre de lignes rendues."""
+
+    sql: str
+    row_count: int
+
+
 class Engine(Protocol):
     """Répond à une question ; lève EngineError quand aucune réponse n'est possible."""
 
@@ -50,6 +67,11 @@ class Engine(Protocol):
         """Rejoue la requête d'une réponse épinglée (F35), sans appel au LLM."""
         ...
 
-    def refreshed(self) -> Engine:
-        """Le même moteur, dont le catalogue (écoles, campagnes) est relu après un import."""
+    def check(self, sql: str) -> CheckedSQL:
+        """Valide et exécute le SQL d'un exemple proposé ; lève `SQLRefusedError` s'il ne passe pas."""
+        ...
+
+    def refreshed(self, added: Sequence[Example], *, reload_catalog: bool) -> Engine:
+        """Le même moteur, avec les exemples ajoutés par l'administration et, après un import, un
+        catalogue (écoles, campagnes) relu."""
         ...

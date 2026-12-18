@@ -19,7 +19,7 @@ from tai_api.auth import CSRF_HEADER
 from tai_api.db import make_engine
 from tai_api.errors import ApiError, problem_response
 from tai_api.freshness import EngineRefresher
-from tai_api.routes import admin, auth, dashboards, documents, questions
+from tai_api.routes import admin, auth, dashboards, documents, examples, questions
 from tai_api.settings import EngineKind, Settings
 
 logger = logging.getLogger(__name__)
@@ -89,4 +89,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dashboards.router)
     app.include_router(documents.router)
     app.include_router(admin.router)
+    app.include_router(examples.router)
     return app

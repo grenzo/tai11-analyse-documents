@@ -201,6 +201,23 @@ partages = Table(
 )
 
 
+# Exemples few-shot ajoutés par l'administration (F31, F44). Sans lien vers la question du journal
+# dont ils viennent (F42).
+exemples_few_shot = Table(
+    "exemples_few_shot",
+    metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("question", Text, nullable=False),
+    Column("sql", Text, nullable=False),
+    Column("actif", Boolean, nullable=False, server_default=text("true")),
+    Column("nb_lignes", Integer, nullable=False),  # à la dernière vérification
+    _now(),
+    _now("modifie_le"),
+    CheckConstraint("length(question) BETWEEN 1 AND 500", name="question_courte"),
+    CheckConstraint("length(sql) BETWEEN 1 AND 2000", name="sql_court"),
+)
+
+
 def make_engine(url: str) -> Engine:
     """Moteur SQLAlchemy de l'API (pilote psycopg 3), depuis TAI_DATABASE_URL."""
     for prefix in ("postgresql://", "postgres://"):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,6 +16,7 @@ from sqlalchemy import Engine, create_engine, text
 
 from nl2sql.engine import Engine as QuestionEngine
 from nl2sql.fake import FakeEngine
+from nl2sql.fewshot import Example
 from tai_api import documents
 from tai_api.accounts import Role
 from tai_api.freshness import INTERVAL_S, EngineRefresher
@@ -342,10 +343,11 @@ class CountingEngine(FakeEngine):
         super().__init__()
         self.generation, self.broken = generation, broken
 
-    def refreshed(self) -> FakeEngine:
+    def refreshed(self, added: Sequence[Example], *, reload_catalog: bool) -> FakeEngine:
+        del added
         if self.broken:
             raise RuntimeError("base en panne")
-        return CountingEngine(self.generation + 1)
+        return CountingEngine(self.generation + reload_catalog)
 
 
 @pytest.mark.integration

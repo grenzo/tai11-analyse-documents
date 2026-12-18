@@ -300,6 +300,11 @@ def _parse(sql: str) -> exp.Expression:
     return normalized
 
 
+def without_comments(sql: str) -> str:
+    """Texte normalisé d'une requête déjà validée, sans ses commentaires."""
+    return _parse(sql).sql(dialect=DIALECT, comments=False)
+
+
 def _apply_limit(tree: exp.Expression, max_rows: int) -> tuple[exp.Expression, bool]:
     if not isinstance(tree, exp.Query):  # exclu par _check ; garde pour le typage
         raise SQLRejectedError("racine_non_select", "seule une requête SELECT est acceptée")

@@ -245,3 +245,35 @@ class IssueOut(_Model):
     code: str
     gravite: Literal["info", "avertissement", "erreur"]
     message: str
+
+
+# --- Exemples few-shot (F31, F44) ----------------------------------------------------------
+
+ExampleQuestion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+# 2000 caractères : trois exemples tiennent dans le budget d'un appel au LLM (NF4). Entrée plus courte,
+# car le texte normalisé peut être un peu plus long que le texte saisi.
+ExampleSQL = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1500)]
+
+
+class ExampleCreate(_Model):
+    question: ExampleQuestion
+    sql: ExampleSQL
+    request_id: UUID | None = Field(
+        default=None, description="Question du journal dont l'exemple vient : son retour est marqué traité."
+    )
+
+
+class ExampleUpdate(_Model):
+    question: ExampleQuestion | None = None
+    sql: ExampleSQL | None = None
+    actif: bool | None = None
+
+
+class ExampleOut(_Model):
+    id: int
+    question: str
+    sql: str
+    actif: bool = Field(description="Faux : mis de côté, le moteur ne s'en sert pas.")
+    nb_lignes: int = Field(description="Lignes rendues par la requête à sa dernière vérification.")
+    cree_le: datetime
+    modifie_le: datetime

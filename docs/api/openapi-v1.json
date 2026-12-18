@@ -493,6 +493,134 @@
         "title": "DocumentsOut",
         "type": "object"
       },
+      "ExampleCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Question",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Question du journal dont l'exemple vient : son retour est marqué traité.",
+            "title": "Request Id"
+          },
+          "sql": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Sql",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "sql"
+        ],
+        "title": "ExampleCreate",
+        "type": "object"
+      },
+      "ExampleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "actif": {
+            "description": "Faux : mis de côté, le moteur ne s'en sert pas.",
+            "title": "Actif",
+            "type": "boolean"
+          },
+          "cree_le": {
+            "format": "date-time",
+            "title": "Cree Le",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "modifie_le": {
+            "format": "date-time",
+            "title": "Modifie Le",
+            "type": "string"
+          },
+          "nb_lignes": {
+            "description": "Lignes rendues par la requête à sa dernière vérification.",
+            "title": "Nb Lignes",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "sql": {
+            "title": "Sql",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "sql",
+          "actif",
+          "nb_lignes",
+          "cree_le",
+          "modifie_le"
+        ],
+        "title": "ExampleOut",
+        "type": "object"
+      },
+      "ExampleUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "actif": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actif"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "sql": {
+            "anyOf": [
+              {
+                "maxLength": 1500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql"
+          }
+        },
+        "title": "ExampleUpdate",
+        "type": "object"
+      },
       "FeedbackOut": {
         "additionalProperties": false,
         "properties": {
@@ -1809,10 +1937,341 @@
         ]
       }
     },
+    "/api/v1/admin/examples": {
+      "get": {
+        "description": "Exemples ajoutés, les plus récents d'abord ; ceux livrés avec le moteur n'y figurent pas.",
+        "operationId": "list_examples_api_v1_admin_examples_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExampleOut"
+                  },
+                  "title": "Response List Examples Api V1 Admin Examples Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          }
+        },
+        "summary": "List Examples",
+        "tags": [
+          "administration"
+        ]
+      },
+      "post": {
+        "description": "Ajoute un exemple, ou promeut une réponse du journal (`request_id`).",
+        "operationId": "create_example_api_v1_admin_examples_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExampleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExampleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Entrée refusée : paramètre, nom de fichier ou requête SQL"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
+          }
+        },
+        "summary": "Create Example",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/examples/{example_id}": {
+      "delete": {
+        "description": "Supprime un exemple.",
+        "operationId": "delete_example_api_v1_admin_examples__example_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "example_id",
+            "required": true,
+            "schema": {
+              "title": "Example Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Example",
+        "tags": [
+          "administration"
+        ]
+      },
+      "patch": {
+        "description": "Corrige un exemple, ou le met de côté (`actif` à faux). Le SQL est revérifié à la réactivation.",
+        "operationId": "update_example_api_v1_admin_examples__example_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "example_id",
+            "required": true,
+            "schema": {
+              "title": "Example Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExampleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExampleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Entrée refusée : paramètre, nom de fichier ou requête SQL"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré"
+          }
+        },
+        "summary": "Update Example",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
     "/api/v1/admin/feedback": {
       "get": {
-        "description": "Retours négatifs à traiter, les plus récents d'abord (F43).",
-        "operationId": "negative_feedback_api_v1_admin_feedback_get",
+        "description": "Retours à traiter, les plus récents d'abord : négatifs (F43), ou positifs à promouvoir (F31).",
+        "operationId": "pending_feedback_api_v1_admin_feedback_get",
         "parameters": [
           {
             "in": "query",
@@ -1825,6 +2284,22 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "-1 : négatifs ; 1 : positifs.",
+            "in": "query",
+            "name": "note",
+            "required": false,
+            "schema": {
+              "default": "-1",
+              "description": "-1 : négatifs ; 1 : positifs.",
+              "enum": [
+                "-1",
+                "1"
+              ],
+              "title": "Note",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1835,7 +2310,7 @@
                   "items": {
                     "$ref": "#/components/schemas/FeedbackOut"
                   },
-                  "title": "Response Negative Feedback Api V1 Admin Feedback Get",
+                  "title": "Response Pending Feedback Api V1 Admin Feedback Get",
                   "type": "array"
                 }
               }
@@ -1886,7 +2361,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Negative Feedback",
+        "summary": "Pending Feedback",
         "tags": [
           "administration"
         ]
@@ -3869,7 +4344,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Paramètre ou nom de fichier refusé"
+            "description": "Entrée refusée : paramètre, nom de fichier ou requête SQL"
           },
           "503": {
             "content": {

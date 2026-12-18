@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import Engine
@@ -103,12 +103,15 @@ def stats(
 
 
 @router.get("/feedback", responses=problems(*ADMIN_ERRORS))
-def negative_feedback(
-    _: Admin, db: Annotated[Engine, Depends(get_db)], limit: Annotated[int, Query(ge=1, le=200)] = 50
+def pending_feedback(
+    _: Admin,
+    db: Annotated[Engine, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    note: Annotated[Literal["-1", "1"], Query(description="-1 : négatifs ; 1 : positifs.")] = "-1",
 ) -> list[FeedbackOut]:
-    """Retours négatifs à traiter, les plus récents d'abord (F43)."""
+    """Retours à traiter, les plus récents d'abord : négatifs (F43), ou positifs à promouvoir (F31)."""
     with db.begin() as conn:
-        items = journal.negative_feedback(conn, limit)
+        items = journal.pending_feedback(conn, note=int(note), limit=limit)
     return [
         FeedbackOut(
             request_id=item.request_id,

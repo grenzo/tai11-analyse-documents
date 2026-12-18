@@ -33,7 +33,7 @@ import math
 import os
 import time
 import uuid
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -56,8 +56,15 @@ from nl2sql.contract import (
     Result,
     WarningCode,
 )
-from nl2sql.engine import DatabaseUnavailableError, EngineError, LLMUnavailableError, QuotaExceededError
-from nl2sql.fewshot import ExampleStore
+from nl2sql.engine import (
+    CheckedSQL,
+    DatabaseUnavailableError,
+    EngineError,
+    LLMUnavailableError,
+    QuotaExceededError,
+    SQLRefusedError,
+)
+from nl2sql.fewshot import Example, ExampleStore
 from nl2sql.filters import Filters
 from nl2sql.prompts import Generation, IntentDecision, Linking
 from nl2sql.provenance import Cited, cite
@@ -65,7 +72,7 @@ from nl2sql.replay import DATABASE_MESSAGE, Replay, replay
 from nl2sql.sandbox import INFRASTRUCTURE_CODES, QueryResult, SandboxError, execute, reader_url
 from nl2sql.schema import GLOSSARY, SAMPLES_ENV, SchemaCatalog, render
 from nl2sql.strategy import Strategy, StrategyError, load_strategy
-from nl2sql.validator import DEFAULT_MAX_ROWS, SQLRejectedError, ValidatedSQL, validate_sql
+from nl2sql.validator import DEFAULT_MAX_ROWS, SQLRejectedError, ValidatedSQL, validate_sql, without_comments
 from tai_llm import LLMClient, Message
 
 logger = logging.getLogger(__name__)
@@ -314,14 +321,26 @@ class PipelineEngine:
 
     # --- Interface Engine ----------------------------------------------------------------
 
-    def refreshed(self) -> PipelineEngine:
-        """Nouveau moteur au catalogue relu ; celui-ci finit ses questions avec l'ancien."""
-        if self._load_catalog is None:
-            return self
+    def check(self, sql: str) -> CheckedSQL:
+        try:
+            validated = validate_sql(sql, self.catalog.names, max_rows=self.max_rows)
+            result = self.executor(validated)
+        except SQLRejectedError as error:
+            raise SQLRefusedError(f"{error.code} : {error.detail}") from None
+        except SandboxError as error:
+            if error.code in INFRASTRUCTURE_CODES:
+                logger.error("vérification d'un exemple impossible : %s", error.code)
+                raise DatabaseUnavailableError(DATABASE_MESSAGE) from None
+            raise SQLRefusedError(f"{error.code} : {error.detail}") from None
+        return CheckedSQL(without_comments(sql), result.row_count)
+
+    def refreshed(self, added: Sequence[Example], *, reload_catalog: bool) -> PipelineEngine:
+        """Nouveau moteur ; celui-ci finit ses questions avec l'ancien catalogue et les anciens exemples."""
+        catalog = self._load_catalog() if reload_catalog and self._load_catalog else self.catalog
         return PipelineEngine(
-            self._load_catalog(),
+            catalog,
             self.llm,
-            examples=self.examples,
+            examples=self.examples.with_added(self._usable(added, catalog)),
             executor=self.executor,
             strategy=self.default_strategy,
             model=self.model,
@@ -335,6 +354,17 @@ class PipelineEngine:
 
     def ask(self, request: QuestionRequest) -> QuestionResponse:
         return self.run(request).response
+
+    @staticmethod
+    def _usable(added: Sequence[Example], catalog: SchemaCatalog) -> Iterator[Example]:
+        """Exemples encore valides : une vue peut avoir changé depuis leur vérification."""
+        for example in added:
+            try:
+                validate_sql(example.sql, catalog.names)
+            except SQLRejectedError as error:
+                logger.warning("exemple %s écarté : %s", example.id, error.code)
+            else:
+                yield example
 
     def replay(self, sql: str, question: str, filters: Filters) -> Replay:
         return replay(
