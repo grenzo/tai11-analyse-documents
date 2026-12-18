@@ -5,7 +5,7 @@ import { canEdit, useSession } from '../session'
 import { ConfidenceBadge } from './ConfidenceBadge'
 import { Feedback } from './Feedback'
 import { Pin } from './Pin'
-import { ResultChart } from './ResultChart'
+import { ChartSettings, ResultChart } from './ResultChart'
 import { ResultTable } from './ResultTable'
 import { Sources } from './Sources'
 import { SqlBlock } from './SqlBlock'
@@ -67,7 +67,8 @@ export function Answer({
 
       {result && spec && result.rows.length > 0 && (
         <>
-          <ResultChart result={result} spec={spec} onChange={setSpec} />
+          <ChartSettings result={result} spec={spec} onChange={setSpec} />
+          <ResultChart result={result} spec={spec} />
           <ResultTable result={result} caption={response.interpretation} />
           {canEdit(session) && (
             <Pin requestId={response.meta.request_id} question={response.question} spec={spec} />

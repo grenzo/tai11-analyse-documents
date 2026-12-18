@@ -10,7 +10,7 @@ const GAP = 12
 const NARROW_WIDGET = 560
 
 export interface WidgetSize {
-  height: number
+  minHeight: number
   narrow: boolean
 }
 
@@ -35,10 +35,7 @@ export function DashboardGrid<T extends LayoutItem>({
 
   function size(item: T): WidgetSize {
     const column = (width - GAP * (COLUMNS - 1)) / COLUMNS
-    return {
-      height: item.hauteur * ROW + (item.hauteur - 1) * GAP,
-      narrow: item.largeur * (column + GAP) < NARROW_WIDGET,
-    }
+    return { minHeight: 150, narrow: item.largeur * (column + GAP) < NARROW_WIDGET }
   }
 
   return (
@@ -48,7 +45,7 @@ export function DashboardGrid<T extends LayoutItem>({
           {[...items]
             .sort((a, b) => a.y - b.y || a.x - b.x)
             .map((item) => (
-              <div key={item.id}>{children(item, { height: 360, narrow: true })}</div>
+              <div key={item.id}>{children(item, { minHeight: 240, narrow: true })}</div>
             ))}
         </div>
       ) : (

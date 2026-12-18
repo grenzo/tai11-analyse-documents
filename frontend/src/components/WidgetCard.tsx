@@ -1,18 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type SubmitEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import { deleteWidget, updateWidget, widgetData, type DashboardDetail, type Widget } from '../api/client'
 import { effectiveSpec, initialSpec, type ChartSpec } from '../lib/chart'
 import { replayDelay, replaySlot, retryReplay } from '../lib/dashboards'
 import { download, fileName, toCsv } from '../lib/download'
-import type { Move } from '../lib/layout'
+import { COLUMNS, type Move } from '../lib/layout'
 import type { WidgetSize } from './DashboardGrid'
-import { ResultChart } from './ResultChart'
+import { ChartSettings, ResultChart } from './ResultChart'
 import { ResultTable } from './ResultTable'
 import { Sources } from './Sources'
 import { SqlBlock } from './SqlBlock'
 import { Warnings } from './Warnings'
 
-const HEADER = 130 // titre, pied et marges d'un widget
 const TIME = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
 const MOVES: [Move, string, string][] = [
   ['left', '←', 'Déplacer à gauche'],
@@ -50,6 +49,14 @@ export function WidgetCard({
   const id = useId()
   const [menu, setMenu] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const actions = useRef<HTMLButtonElement>(null)
+  const titleField = useRef<HTMLInputElement>(null)
+  const editing = draft !== null
+  useEffect(() => {
+    if (editing) {
+      titleField.current?.focus()
+    }
+  }, [editing])
   const data = useQuery({
     queryKey: ['widget', dashboardId, widget.id, query],
     queryFn: () => replaySlot(() => widgetData(dashboardId, widget.id, query)),
@@ -70,7 +77,7 @@ export function WidgetCard({
       updateWidget(dashboardId, widget.id, { titre: body.titre.trim() || null, graphique: body.spec }),
     onSuccess: ({ titre, graphique }) => {
       change((widgets) => widgets.map((other) => (other.id === widget.id ? { ...other, titre, graphique } : other)))
-      setDraft(null)
+      closeEditor()
     },
   })
   const remove = useMutation({
@@ -85,6 +92,20 @@ export function WidgetCard({
   const pinned = result ? initialSpec(result, widget.graphique) : null
   const spec = draft?.spec ?? pinned
   const shown = result && spec ? effectiveSpec(result, spec) : null
+  const onTheRight = widget.x + widget.largeur / 2 > COLUMNS / 2 // le panneau s'ouvre vers le centre
+
+  // Le focus revient au bouton du widget au lieu de se perdre en haut de la page (NF15).
+  function closeEditor() {
+    setDraft(null)
+    actions.current?.focus()
+  }
+
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      setMenu(false)
+      actions.current?.focus()
+    }
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -99,8 +120,10 @@ export function WidgetCard({
         type="button"
         className="secondary"
         disabled={disabled}
+        onKeyDown={closeOnEscape}
         onClick={() => {
           setMenu(false)
+          actions.current?.focus()
           run()
         }}
       >
@@ -125,15 +148,12 @@ export function WidgetCard({
           }}
         >
           <button
+            ref={actions}
             type="button"
             className="secondary"
             aria-expanded={menu}
             aria-label={`Actions : ${widget.titre}`}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                setMenu(false)
-              }
-            }}
+            onKeyDown={closeOnEscape}
             onClick={() => {
               setMenu(!menu)
             }}
@@ -167,49 +187,57 @@ export function WidgetCard({
         </div>
       </header>
 
-      <div className="widget__body">
-        {draft && (
-          <form onSubmit={submit} className="panel" data-export="non">
-            <label htmlFor={`${id}-name`}>Titre</label>
-            <input
-              id={`${id}-name`}
-              required
-              maxLength={200}
-              value={draft.titre}
-              onChange={(event) => {
-                setDraft({ ...draft, titre: event.target.value })
+      {draft && (
+        <form onSubmit={submit} className={`panel widget__edit${onTheRight ? ' widget__edit--right' : ''}`} data-export="non">
+          <label htmlFor={`${id}-name`}>Titre</label>
+          <input
+            ref={titleField}
+            id={`${id}-name`}
+            required
+            maxLength={200}
+            value={draft.titre}
+            onChange={(event) => {
+              setDraft({ ...draft, titre: event.target.value })
+            }}
+          />
+          {result && spec && (
+            <ChartSettings
+              result={result}
+              spec={spec}
+              onChange={(next) => {
+                setDraft({ ...draft, spec: next })
               }}
             />
-            <div className="toolbar" role="group" aria-label="Position et taille">
-              {MOVES.map(([move, sign, name]) => (
-                <button
-                  key={move}
-                  type="button"
-                  className="secondary"
-                  aria-label={name}
-                  title={name}
-                  onClick={() => {
-                    onMove(move)
-                  }}
-                >
-                  {sign}
-                </button>
-              ))}
-            </div>
-            <div className="toolbar">
-              <button type="submit">Enregistrer</button>
+          )}
+          <div className="toolbar" role="group" aria-label="Position et taille">
+            {MOVES.map(([move, sign, name]) => (
               <button
+                key={move}
                 type="button"
                 className="secondary"
+                aria-label={name}
+                title={name}
                 onClick={() => {
-                  setDraft(null)
+                  onMove(move)
                 }}
               >
-                Annuler
+                {sign}
               </button>
-            </div>
-          </form>
-        )}
+            ))}
+          </div>
+          <div className="toolbar">
+            <button type="submit">Enregistrer</button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={closeEditor}
+            >
+              Annuler
+            </button>
+          </div>
+        </form>
+      )}
+      <div className="widget__body">
         {(save.error ?? remove.error) && (
           <p role="alert" className="error">
             {(save.error ?? remove.error)?.message}
@@ -228,21 +256,11 @@ export function WidgetCard({
           <>
             <Warnings warnings={data.data.warnings} />
             {data.data.result.rows.length === 0 && <p>Aucune donnée.</p>}
-            <ResultChart
-              result={data.data.result}
-              spec={shown}
-              onChange={
-                draft
-                  ? (next) => {
-                      setDraft({ ...draft, spec: next })
-                    }
-                  : undefined
-              }
-              size={{ height: Math.max(150, size.height - HEADER), narrow: size.narrow }}
-            />
+            <ResultChart result={data.data.result} spec={shown} size={size} />
             {shown.type === 'table' && data.data.result.rows.length > 0 && (
               <ResultTable result={data.data.result} caption={widget.titre} />
             )}
+            <p className="note">Calculé à {TIME.format(data.dataUpdatedAt)}</p>
             <details className="widget__more" data-export="non">
               <summary>Données, sources et requête</summary>
               <p>
@@ -255,7 +273,6 @@ export function WidgetCard({
               {data.data.sources.length > 0 && <Sources sources={data.data.sources} />}
               <SqlBlock sql={widget.sql} />
             </details>
-            <p className="note">Calculé à {TIME.format(data.dataUpdatedAt)}</p>
           </>
         )}
       </div>

@@ -11,10 +11,13 @@ export default function Chart({
   option,
   height,
   description,
+  fill = false,
 }: {
   option: echarts.EChartsCoreOption
   height: number
   description: string
+  /** Remplit la place restante (widget) ; `height` est alors un minimum. */
+  fill?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<echarts.EChartsType | null>(null)
@@ -41,5 +44,5 @@ export default function Chart({
     chart.current?.resize()
   }, [option, height])
 
-  return <div ref={box} role="img" aria-label={description} className="chart" style={{ height }} />
+  return <div ref={box} role="img" aria-label={description} className="chart" style={fill ? { flex: `1 0 ${String(height)}px`, minHeight: height } : { height }} />
 }

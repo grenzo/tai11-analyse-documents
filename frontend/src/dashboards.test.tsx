@@ -201,6 +201,18 @@ describe('tableau de bord', () => {
     })
   })
 
+  it('garde le focus dans le widget au clavier', async () => {
+    show()
+    const card = await choose('Widget a', 'Modifier')
+    const actions = within(card).getByRole('button', { name: 'Actions : Widget a' })
+    expect(within(card).getByLabelText('Titre')).toHaveFocus()
+    await userEvent.click(within(card).getByRole('button', { name: 'Annuler' }))
+    expect(actions).toHaveFocus()
+    await userEvent.keyboard('{Enter}{Tab}{Escape}')
+    expect(actions).toHaveFocus()
+    expect(within(card).queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument()
+  })
+
   it('change le titre et le graphique, puis retire un widget', async () => {
     show({
       [`PATCH ${PATH}/widgets/a`]: {

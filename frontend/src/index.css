@@ -541,6 +541,7 @@ td {
 }
 
 .widget {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -570,9 +571,48 @@ td {
 }
 
 .widget__body {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow: auto;
+}
+
+.widget__body > * {
+  flex-shrink: 0;
+}
+
+.widget__body .warnings {
+  margin: 0.25rem 0;
+}
+
+.widget .result-chart {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.widget__edit {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 6;
+  width: max(100%, 24rem);
+  background: var(--surface);
+  border-color: var(--field);
+}
+
+.widget__edit--right {
+  right: 0;
+  left: auto;
+}
+
+.widget__edit .toolbar {
+  margin: 0.25rem 0;
+}
+
+.react-grid-item:has(.widget__edit) {
+  z-index: 4;
 }
 
 .widget__body .note {
@@ -618,6 +658,13 @@ td {
   border-radius: 10px;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .react-grid-layout,
+  .react-grid-item {
+    transition: none;
+  }
+}
+
 /* Téléphone : l'infobulle prend la largeur de l'en-tête, où que soit le badge. */
 @media (max-width: 40rem) {
   .answer__header {
@@ -632,5 +679,11 @@ td {
     left: 0;
     width: auto;
     max-width: none;
+  }
+
+  .widget__edit {
+    position: static;
+    order: 1;
+    width: auto;
   }
 }
