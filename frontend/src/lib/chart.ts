@@ -38,11 +38,15 @@ export const THEMES = {
 } as const
 export type Theme = keyof typeof THEMES
 
+// Police nommée, comme dans index.css : ECharts mesure les textes, ce que « inherit » ne permet pas.
+const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+
 export const MAX_SERIES = 8
 const MAX_CATEGORIES = 40
 const MAX_SLICES = 8
 const MAX_LABELLED = 15
 const HORIZONTAL_FROM = 6
+const MAX_AXIS_CHARACTERS = 60 // au-delà, les noms se chevauchent côte à côte
 
 interface Plot {
   x: Column
@@ -147,27 +151,31 @@ export function describe(plot: Plot, type: ChartType): string {
 }
 
 /** Hauteur utile : des barres horizontales demandent une ligne par catégorie. */
-export function chartHeight(plot: Plot, type: ChartType): number {
-  return type === 'bar' && isHorizontal(plot)
-    ? Math.max(220, plot.categories.length * Math.max(28, plot.series.length * 16) + 90)
+export function chartHeight(plot: Plot, type: ChartType, narrow = false): number {
+  return type === 'bar' && isHorizontal(plot, narrow)
+    ? Math.max(220, plot.categories.length * Math.max(narrow ? 40 : 28, plot.series.length * 16) + 90)
     : 320
 }
 
-function isHorizontal(plot: Plot): boolean {
-  return plot.categories.length > HORIZONTAL_FROM || plot.categories.some((name) => name.length > 18)
+function isHorizontal(plot: Plot, narrow: boolean): boolean {
+  return (
+    plot.categories.length > HORIZONTAL_FROM ||
+    plot.categories.some((name) => name.length > 18) ||
+    plot.categories.join('').length > (narrow ? MAX_AXIS_CHARACTERS / 3 : MAX_AXIS_CHARACTERS)
+  )
 }
 
 const compact = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 })
 
-export function chartOption(plot: Plot, type: ChartType, theme: Theme): EChartsCoreOption {
+export function chartOption(plot: Plot, type: ChartType, theme: Theme, narrow = false): EChartsCoreOption {
   const colors = THEMES[theme]
-  const text = { color: colors.muted, fontFamily: 'inherit', fontSize: 12 }
+  const text = { color: colors.muted, fontFamily: FONT, fontSize: 12 }
   const show = (value: unknown) => withUnit(typeof value === 'number' ? value : null, plot.y)
   const many = plot.series.length > 1
   const base = {
     color: [...colors.series],
     animationDuration: 250,
-    textStyle: { fontFamily: 'inherit', color: colors.ink },
+    textStyle: { fontFamily: FONT, color: colors.ink },
     legend: { show: many || type === 'pie', bottom: 0, type: 'scroll', textStyle: text, icon: 'roundRect' },
     tooltip: {
       trigger: type === 'pie' ? 'item' : 'axis',
@@ -194,14 +202,19 @@ export function chartOption(plot: Plot, type: ChartType, theme: Theme): EChartsC
       ],
     }
   }
-  const horizontal = type === 'bar' && isHorizontal(plot)
+  const horizontal = type === 'bar' && isHorizontal(plot, narrow)
   const categoryAxis = {
     type: 'category',
     data: plot.categories,
     inverse: horizontal,
     axisTick: { show: false },
     axisLine: { lineStyle: { color: colors.grid } },
-    axisLabel: { ...text, width: horizontal ? 180 : undefined, overflow: 'truncate' },
+    axisLabel: {
+      ...text,
+      width: horizontal ? (narrow ? 100 : 180) : undefined,
+      overflow: narrow ? 'break' : 'truncate',
+      interval: type === 'bar' ? 0 : 'auto', // une barre n'est jamais sans nom
+    },
   }
   const valueAxis = {
     type: 'value',
@@ -210,6 +223,7 @@ export function chartOption(plot: Plot, type: ChartType, theme: Theme): EChartsC
     nameGap: horizontal ? 28 : 12,
     nameTextStyle: { ...text, align: horizontal ? 'center' : 'left' },
     scale: type === 'line', // des barres partent toujours de zéro
+    splitNumber: horizontal && narrow ? 3 : 5,
     axisLabel: { ...text, formatter: (value: number) => compact.format(value) },
     splitLine: { lineStyle: { color: colors.grid } },
   }

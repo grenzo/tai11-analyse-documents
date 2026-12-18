@@ -11,8 +11,8 @@ import {
   prepare,
   type ChartSpec,
 } from '../lib/chart'
-import { formatValue, label } from '../lib/format'
-import { useTheme } from '../lib/useTheme'
+import { columnLabel, formatValue, label } from '../lib/format'
+import { useNarrow, useTheme } from '../lib/useTheme'
 
 const Chart = lazy(() => import('./Chart'))
 
@@ -27,7 +27,7 @@ function Kpi({ result, spec }: { result: Result; spec: ChartSpec }) {
       <span className="kpi__value">{formatValue(result.rows[0]?.[index] ?? null, column)}</span>{' '}
       <span className="kpi__label">
         {column.unit ? `${column.unit} · ` : ''}
-        {label(column.name)}
+        {columnLabel(column)}
       </span>
     </p>
   )
@@ -35,16 +35,17 @@ function Kpi({ result, spec }: { result: Result; spec: ChartSpec }) {
 
 function Plot({ result, spec }: { result: Result; spec: ChartSpec }) {
   const theme = useTheme()
+  const narrow = useNarrow()
   const drawing = useMemo(() => {
     const prepared = prepare(result, spec)
     return 'problem' in prepared
       ? prepared
       : {
-          option: chartOption(prepared.plot, spec.type, theme),
-          height: chartHeight(prepared.plot, spec.type),
+          option: chartOption(prepared.plot, spec.type, theme, narrow),
+          height: chartHeight(prepared.plot, spec.type, narrow),
           description: describe(prepared.plot, spec.type),
         }
-  }, [result, spec, theme])
+  }, [result, spec, theme, narrow])
   if ('problem' in drawing) {
     return <p className="note">{drawing.problem}</p>
   }

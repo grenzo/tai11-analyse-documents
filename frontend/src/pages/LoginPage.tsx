@@ -2,7 +2,13 @@ import { useMutation } from '@tanstack/react-query'
 import { useId, useState, type SubmitEvent } from 'react'
 import { login, type Session } from '../api/client'
 
-export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) {
+export function LoginPage({
+  notice,
+  onLogin,
+}: {
+  notice: string | null
+  onLogin: (session: Session) => void
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const id = useId()
@@ -17,6 +23,7 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
     <main className="login">
       <h1>Connexion</h1>
       <p>Questions sur les fiches CTI et DEFI des écoles d’ingénieurs.</p>
+      {notice && <p role="status">{notice}</p>}
       <form onSubmit={submit}>
         <label htmlFor={`${id}-email`}>Adresse électronique</label>
         <input

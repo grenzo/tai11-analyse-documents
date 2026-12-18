@@ -114,12 +114,14 @@ describe('session', () => {
   it('revient à la connexion quand la session expire', async () => {
     await ask(problem(401, 'authentication_required', 'Connexion requise', 'Connectez-vous.'))
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Votre session a expiré')
   })
 
   it('se déconnecte avec le jeton CSRF', async () => {
     open({ 'POST /api/v1/auth/logout': { status: 204 } })
     await userEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }))
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(screen.queryByText(/session a expiré/)).not.toBeInTheDocument()
     expect(sent.at(-1)).toMatchObject({ path: '/api/v1/auth/logout', csrf: 'jeton' })
   })
 

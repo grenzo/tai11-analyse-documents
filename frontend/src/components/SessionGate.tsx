@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getHealth, getSession, logout, setCsrfToken, setSessionLostHandler, type Session } from '../api/client'
 import { LoginPage } from '../pages/LoginPage'
 import { SessionContext } from '../session'
@@ -10,6 +10,7 @@ const SESSION_KEY = ['session']
 /** Ouvre l'application à un compte connecté, ou à tous en mode démonstration (ADR 0007). */
 export function SessionGate({ children }: { children: ReactNode }) {
   const client = useQueryClient()
+  const [expired, setExpired] = useState(false)
   const session = useQuery({
     queryKey: SESSION_KEY,
     staleTime: Infinity,
@@ -33,7 +34,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
     setSessionLostHandler(() => {
       if (client.getQueryData(SESSION_KEY)) {
         setCsrfToken(null)
+        client.clear()
         client.setQueryData(SESSION_KEY, null)
+        setExpired(true)
       }
     })
     return () => {
@@ -69,7 +72,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
   if (session.data === null) {
     return (
       <LoginPage
+        notice={expired ? 'Votre session a expiré. Reconnectez-vous pour continuer.' : null}
         onLogin={(opened) => {
+          setExpired(false)
           setCsrfToken(opened.csrf_token)
           client.setQueryData(SESSION_KEY, opened)
         }}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Column, Result } from '../api/client'
 import { availableTypes, chartOption, initialSpec, prepare, type ChartSpec } from './chart'
-import { formatValue, withUnit } from './format'
+import { formatValue, header, label, withUnit } from './format'
 import { tokenize } from './sql'
 
 const ECOLE: Column = { name: 'nom_ecole', type: 'text', unit: null }
@@ -23,6 +23,15 @@ describe('format', () => {
     expect(formatValue(2026, CAMPAGNE)).toBe('2026')
     expect(withUnit(91.5, TAUX)).toBe('91,5\u00a0%')
     expect(withUnit(null, TAUX)).toBe('—')
+  })
+
+  it('rend leurs accents et leurs sigles aux noms de colonnes', () => {
+    expect(label('nom_ecole')).toBe('Nom école')
+    expect(label('ecole')).toBe('École')
+    expect(label('diplomes_en_emploi')).toBe('Diplômés en emploi')
+    expect(label('enseignants_chercheurs_etp')).toBe('Enseignants chercheurs ETP')
+    expect(header({ name: 'taux_reussite_pct', type: 'number', unit: '%' })).toBe('Taux réussite (%)')
+    expect(label('taux_reussite_pct')).toBe('Taux réussite %')
   })
 })
 
@@ -94,5 +103,16 @@ describe('graphique', () => {
       throw new Error(prepared.problem)
     }
     expect(chartOption(prepared.plot, 'bar', 'light')).toMatchObject({ yAxis: { scale: false } })
+  })
+
+  it('nomme chaque barre, à l’horizontale quand les noms ne tiennent pas côte à côte', () => {
+    const rows: Result['rows'] = [['Polytech Sorbonne', 159], ['Polytech Lille', 137], ['Polytech Marseille', 124]]
+    const prepared = prepare(result([ECOLE, EFFECTIF], rows), spec({}))
+    if ('problem' in prepared) {
+      throw new Error(prepared.problem)
+    }
+    const names = { type: 'category', axisLabel: { interval: 0 } }
+    expect(chartOption(prepared.plot, 'bar', 'light')).toMatchObject({ xAxis: names })
+    expect(chartOption(prepared.plot, 'bar', 'light', true)).toMatchObject({ yAxis: names })
   })
 })
