@@ -28,6 +28,7 @@ interface Sent {
   method: string
   body: unknown
   csrf: string | null
+  type: string | null
 }
 
 /** Appels reçus par l'API simulée pendant le test. */
@@ -47,7 +48,8 @@ export function open(replies: Replies, { accounts = 'on' } = {}) {
     const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
     const method = init?.method ?? 'GET'
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    sent.push({ path, method, body, csrf: new Headers(init?.headers).get('X-CSRF-Token') })
+    const headers = new Headers(init?.headers)
+    sent.push({ path, method, body, csrf: headers.get('X-CSRF-Token'), type: headers.get('Content-Type') })
     const found = all[`${method} ${path}`]
     if (!found) {
       return Promise.reject(new TypeError(`appel imprévu : ${method} ${path}`))

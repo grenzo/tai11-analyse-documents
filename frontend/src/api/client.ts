@@ -13,6 +13,14 @@ export type Session = Schemas['SessionOut']
 export type Problem = Schemas['Problem']
 export type ResponseWarning = Schemas['ResponseWarning']
 export type Document = Schemas['DocumentOut']
+export type Documents = Schemas['DocumentsOut']
+export type ImportRequest = Schemas['ImportRequestOut']
+export type Issue = Schemas['IssueOut']
+export type Statistics = Schemas['StatisticsOut']
+export type FeedbackItem = Schemas['FeedbackOut']
+export type Example = Schemas['ExampleOut']
+export type User = Schemas['UserOut']
+export type Role = User['role']
 export type Dashboard = Schemas['DashboardOut']
 export type DashboardDetail = Schemas['DashboardDetail']
 export type Widget = Schemas['WidgetOut']
@@ -164,8 +172,76 @@ export function pdfUrl(documentId: number, page: number): string {
   return `/api/v1/documents/${String(documentId)}/pdf#page=${String(page)}`
 }
 
-export function listDocuments(): Promise<Schemas['DocumentsOut']> {
+// --- Documents (ADR 0009) ------------------------------------------------------------------
+
+export function listDocuments(): Promise<Documents> {
   return getJson('/api/v1/documents?limit=1000')
+}
+
+/** Dépose un PDF, corps brut ; l'extraction se fait ensuite, sans attendre (F1). */
+export async function importDocument(file: File): Promise<Schemas['ImportOut']> {
+  const response = await send(`/api/v1/documents?nom=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/pdf' },
+    body: file,
+  })
+  return (await response.json()) as Schemas['ImportOut']
+}
+
+export function getImportRequest(id: number): Promise<ImportRequest> {
+  return getJson(`/api/v1/documents/requests/${String(id)}`)
+}
+
+export function listIssues(id: number): Promise<Issue[]> {
+  return getJson(`/api/v1/documents/${String(id)}/issues?limit=1000`)
+}
+
+export async function activateDocument(id: number): Promise<void> {
+  await send(`/api/v1/documents/${String(id)}/activation`, { method: 'POST' })
+}
+
+// --- Administration (ADR 0007 et 0010) -----------------------------------------------------
+
+const ADMIN = '/api/v1/admin'
+
+export function getStatistics(days: number): Promise<Statistics> {
+  return getJson(`${ADMIN}/stats?days=${String(days)}`)
+}
+
+export function listFeedback(note: '-1' | '1'): Promise<FeedbackItem[]> {
+  return getJson(`${ADMIN}/feedback?note=${note}&limit=200`)
+}
+
+export async function markHandled(requestId: string): Promise<void> {
+  await send(`${ADMIN}/feedback/${encodeURIComponent(requestId)}/handled`, { method: 'POST' })
+}
+
+export function listExamples(): Promise<Example[]> {
+  return getJson(`${ADMIN}/examples`)
+}
+
+export function createExample(body: Schemas['ExampleCreate']): Promise<Example> {
+  return sendJson('POST', `${ADMIN}/examples`, body)
+}
+
+export function updateExample(id: number, body: Schemas['ExampleUpdate']): Promise<Example> {
+  return sendJson('PATCH', `${ADMIN}/examples/${String(id)}`, body)
+}
+
+export async function deleteExample(id: number): Promise<void> {
+  await send(`${ADMIN}/examples/${String(id)}`, { method: 'DELETE' })
+}
+
+export function listUsers(): Promise<User[]> {
+  return getJson(`${ADMIN}/users`)
+}
+
+export function createUser(body: Schemas['UserCreate']): Promise<User> {
+  return sendJson('POST', `${ADMIN}/users`, body)
+}
+
+export function updateUser(id: number, body: Schemas['UserUpdate']): Promise<User> {
+  return sendJson('PATCH', `${ADMIN}/users/${String(id)}`, body)
 }
 
 // --- Tableaux de bord (ADR 0008) ---------------------------------------------------------
