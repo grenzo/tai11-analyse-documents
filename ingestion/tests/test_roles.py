@@ -49,6 +49,9 @@ def test_app_schema_and_vector_extension(empty_db: Engine) -> None:
         "tentatives_connexion",
         "journal_questions",
         "retours",
+        "tableaux_de_bord",
+        "widgets",
+        "partages",
     }
     assert vector == "app"
     assert roles == ["admin", "editeur", "lecteur"]

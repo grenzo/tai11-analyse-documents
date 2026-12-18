@@ -82,6 +82,10 @@ class WarningCode(StrEnum):
     LOW_CONFIDENCE = "low_confidence"
     ASSUMPTION = "assumption"
     SOURCES_TRUNCATED = "sources_truncated"
+    # Widgets des tableaux de bord (F35, F36), jamais émis par une question.
+    NO_SOURCE = "no_source"
+    FILTER_IGNORED = "filter_ignored"
+    FILTER_AFTER_LIMIT = "filter_after_limit"
 
 
 class QuestionRequest(_Model):

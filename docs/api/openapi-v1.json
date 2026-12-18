@@ -29,7 +29,53 @@
         "title": "AbstentionReason",
         "type": "string"
       },
-      "ChartSuggestion": {
+      "ChartSuggestion-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChartType"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ChartSuggestion",
+        "type": "object"
+      },
+      "ChartSuggestion-Output": {
         "additionalProperties": false,
         "properties": {
           "series": {
@@ -240,6 +286,114 @@
         "title": "ConfidenceSignals",
         "type": "object"
       },
+      "DashboardDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "a_moi": {
+            "description": "Vrai pour son propre tableau ; faux s'il est partagé en lecture.",
+            "title": "A Moi",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "modifie_le": {
+            "format": "date-time",
+            "title": "Modifie Le",
+            "type": "string"
+          },
+          "nb_widgets": {
+            "title": "Nb Widgets",
+            "type": "integer"
+          },
+          "proprietaire": {
+            "title": "Proprietaire",
+            "type": "string"
+          },
+          "titre": {
+            "title": "Titre",
+            "type": "string"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetOut"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "titre",
+          "proprietaire",
+          "a_moi",
+          "nb_widgets",
+          "modifie_le",
+          "widgets"
+        ],
+        "title": "DashboardDetail",
+        "type": "object"
+      },
+      "DashboardOut": {
+        "additionalProperties": false,
+        "properties": {
+          "a_moi": {
+            "description": "Vrai pour son propre tableau ; faux s'il est partagé en lecture.",
+            "title": "A Moi",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "modifie_le": {
+            "format": "date-time",
+            "title": "Modifie Le",
+            "type": "string"
+          },
+          "nb_widgets": {
+            "title": "Nb Widgets",
+            "type": "integer"
+          },
+          "proprietaire": {
+            "title": "Proprietaire",
+            "type": "string"
+          },
+          "titre": {
+            "title": "Titre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "titre",
+          "proprietaire",
+          "a_moi",
+          "nb_widgets",
+          "modifie_le"
+        ],
+        "title": "DashboardOut",
+        "type": "object"
+      },
+      "DashboardTitle": {
+        "additionalProperties": false,
+        "properties": {
+          "titre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Titre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "titre"
+        ],
+        "title": "DashboardTitle",
+        "type": "object"
+      },
       "FeedbackOut": {
         "additionalProperties": false,
         "properties": {
@@ -313,6 +467,16 @@
         "title": "FeedbackRequest",
         "type": "object"
       },
+      "FilterName": {
+        "enum": [
+          "ecole",
+          "campagne",
+          "source",
+          "reseau_polytech"
+        ],
+        "title": "FilterName",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -324,6 +488,50 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LayoutItem": {
+        "additionalProperties": false,
+        "description": "Place d'un widget dans la grille de 12 colonnes.",
+        "properties": {
+          "hauteur": {
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Hauteur",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "largeur": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Largeur",
+            "type": "integer"
+          },
+          "x": {
+            "maximum": 11.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "largeur",
+          "hauteur"
+        ],
+        "title": "LayoutItem",
         "type": "object"
       },
       "LoginRequest": {
@@ -501,7 +709,7 @@
           "chart_suggestion": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ChartSuggestion"
+                "$ref": "#/components/schemas/ChartSuggestion-Output"
               },
               {
                 "type": "null"
@@ -595,6 +803,64 @@
           "meta"
         ],
         "title": "QuestionResponse",
+        "type": "object"
+      },
+      "Replay": {
+        "additionalProperties": false,
+        "description": "Données à jour d'un widget : résultat, graphique possible, sources et avertissements.",
+        "properties": {
+          "chart_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartSuggestion-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filters_applied": {
+            "items": {
+              "$ref": "#/components/schemas/FilterName"
+            },
+            "title": "Filters Applied",
+            "type": "array"
+          },
+          "filters_ignored": {
+            "description": "Filtres demandés que la requête du widget ne permet pas d'appliquer.",
+            "items": {
+              "$ref": "#/components/schemas/FilterName"
+            },
+            "title": "Filters Ignored",
+            "type": "array"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ResponseWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result",
+          "chart_suggestion",
+          "sources",
+          "warnings",
+          "filters_applied",
+          "filters_ignored"
+        ],
+        "title": "Replay",
         "type": "object"
       },
       "ResponseStatus": {
@@ -707,6 +973,47 @@
           "expires_at"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "ShareCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "pattern": "^[^@\\s]+@[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ShareCreate",
+        "type": "object"
+      },
+      "ShareOut": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "utilisateur_id": {
+            "title": "Utilisateur Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "utilisateur_id",
+          "email",
+          "nom"
+        ],
+        "title": "ShareOut",
         "type": "object"
       },
       "Source": {
@@ -1017,6 +1324,144 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WidgetOut": {
+        "additionalProperties": false,
+        "properties": {
+          "graphique": {
+            "$ref": "#/components/schemas/ChartSuggestion-Output"
+          },
+          "hauteur": {
+            "title": "Hauteur",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "largeur": {
+            "title": "Largeur",
+            "type": "integer"
+          },
+          "niveau_confiance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Confiance de la réponse au moment de l'épinglage.",
+            "title": "Niveau Confiance"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "sql": {
+            "title": "Sql",
+            "type": "string"
+          },
+          "titre": {
+            "title": "Titre",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "titre",
+          "question",
+          "sql",
+          "graphique",
+          "niveau_confiance",
+          "x",
+          "y",
+          "largeur",
+          "hauteur"
+        ],
+        "title": "WidgetOut",
+        "type": "object"
+      },
+      "WidgetPin": {
+        "additionalProperties": false,
+        "properties": {
+          "graphique": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartSuggestion-Input"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Par défaut, un tableau."
+          },
+          "request_id": {
+            "description": "`meta.request_id` de la réponse à épingler.",
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "titre": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Par défaut, la question.",
+            "title": "Titre"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "WidgetPin",
+        "type": "object"
+      },
+      "WidgetUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "graphique": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartSuggestion-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "titre": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titre"
+          }
+        },
+        "title": "WidgetUpdate",
         "type": "object"
       }
     }
@@ -1410,7 +1855,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Conflit : adresse déjà prise, ou dernier administrateur"
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
           },
           "422": {
             "content": {
@@ -1518,7 +1963,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Conflit : adresse déjà prise, ou dernier administrateur"
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
           },
           "422": {
             "content": {
@@ -1734,6 +2179,1179 @@
         "summary": "Me",
         "tags": [
           "comptes"
+        ]
+      }
+    },
+    "/api/v1/dashboards": {
+      "get": {
+        "description": "Ses tableaux de bord et ceux partagés avec soi, les plus récents d'abord.",
+        "operationId": "list_dashboards_api_v1_dashboards_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardOut"
+                  },
+                  "title": "Response List Dashboards Api V1 Dashboards Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          }
+        },
+        "summary": "List Dashboards",
+        "tags": [
+          "tableaux de bord"
+        ]
+      },
+      "post": {
+        "description": "Crée un tableau de bord vide.",
+        "operationId": "create_dashboard_api_v1_dashboards_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardTitle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Dashboard",
+        "tags": [
+          "tableaux de bord"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_id}": {
+      "delete": {
+        "description": "Supprime son tableau de bord, ses widgets et ses partages.",
+        "operationId": "delete_dashboard_api_v1_dashboards__dashboard_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Dashboard",
+        "tags": [
+          "tableaux de bord"
+        ]
+      },
+      "get": {
+        "description": "Un tableau de bord et ses widgets (disposition, requête, graphique), sans leurs données.",
+        "operationId": "get_dashboard_api_v1_dashboards__dashboard_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dashboard",
+        "tags": [
+          "tableaux de bord"
+        ]
+      },
+      "patch": {
+        "description": "Renomme son tableau de bord (F34).",
+        "operationId": "rename_dashboard_api_v1_dashboards__dashboard_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardTitle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Dashboard",
+        "tags": [
+          "tableaux de bord"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_id}/layout": {
+      "put": {
+        "description": "Enregistre la position et la taille des widgets (F34), toutes ensemble ou aucune.",
+        "operationId": "save_layout_api_v1_dashboards__dashboard_id__layout_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/LayoutItem"
+                },
+                "maxItems": 30,
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Layout",
+        "tags": [
+          "tableaux de bord"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_id}/shares": {
+      "get": {
+        "description": "Comptes qui peuvent lire son tableau de bord.",
+        "operationId": "list_shares_api_v1_dashboards__dashboard_id__shares_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShareOut"
+                  },
+                  "title": "Response List Shares Api V1 Dashboards  Dashboard Id  Shares Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Shares",
+        "tags": [
+          "tableaux de bord"
+        ]
+      },
+      "post": {
+        "description": "Partage son tableau de bord en lecture avec un compte, désigné par son adresse.",
+        "operationId": "add_share_api_v1_dashboards__dashboard_id__shares_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Share",
+        "tags": [
+          "tableaux de bord"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_id}/shares/{user_id}": {
+      "delete": {
+        "description": "Retire un partage.",
+        "operationId": "remove_share_api_v1_dashboards__dashboard_id__shares__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Share",
+        "tags": [
+          "tableaux de bord"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_id}/widgets": {
+      "post": {
+        "description": "Épingle une de ses réponses (F33). La requête SQL est reprise du journal, pas du navigateur.",
+        "operationId": "pin_answer_api_v1_dashboards__dashboard_id__widgets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetPin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin Answer",
+        "tags": [
+          "tableaux de bord"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_id}/widgets/{widget_id}": {
+      "delete": {
+        "description": "Retire un widget.",
+        "operationId": "delete_widget_api_v1_dashboards__dashboard_id__widgets__widget_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "widget_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Widget Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Widget",
+        "tags": [
+          "tableaux de bord"
+        ]
+      },
+      "patch": {
+        "description": "Change le titre ou le graphique d'un widget.",
+        "operationId": "update_widget_api_v1_dashboards__dashboard_id__widgets__widget_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "widget_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Widget Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Widget",
+        "tags": [
+          "tableaux de bord"
+        ]
+      }
+    },
+    "/api/v1/dashboards/{dashboard_id}/widgets/{widget_id}/data": {
+      "get": {
+        "description": "Rejoue la requête du widget sur les données actuelles (F35), avec les filtres globaux (F36).\n\nUn filtre que la requête ne permet pas d'appliquer est listé dans `filters_ignored`.",
+        "operationId": "widget_data_api_v1_dashboards__dashboard_id__widgets__widget_id__data_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dashboard Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "widget_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Widget Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ecole",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "pattern": "^[A-Z0-9-]{1,40}$",
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ecole"
+            }
+          },
+          {
+            "in": "query",
+            "name": "campagne",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 2100,
+                    "minimum": 2000,
+                    "type": "integer"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campagne"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "cti",
+                      "defi"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 2,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reseau_polytech",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Reseau Polytech",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Replay"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Connexion requise, ou identifiants refusés"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rôle insuffisant, ou jeton CSRF absent ou faux"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Modèle de langage ou base de données indisponible, ou serveur occupé (busy)"
+          }
+        },
+        "summary": "Widget Data",
+        "tags": [
+          "tableaux de bord"
         ]
       }
     },

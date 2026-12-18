@@ -205,13 +205,17 @@ Le test `ingestion/tests/test_analytics.py` importe les 27 fiches utiles et vér
 
 ### 3.4 Schéma `app` (lot B1)
 
-Le schéma appartient au backend : son modèle de référence est [`backend/src/tai_api/db.py`](../backend/src/tai_api/db.py), la migration `0005` le crée dans la chaîne Alembic commune, et un test d'intégration du backend vérifie qu'ils concordent ([ADR 0007](adr/0007-comptes-sessions-journal.md)).
+Le schéma appartient au backend : son modèle de référence est [`backend/src/tai_api/db.py`](../backend/src/tai_api/db.py), les migrations `0005` et `0006` le créent dans la chaîne Alembic commune, et un test d'intégration du backend vérifie qu'ils concordent ([ADR 0007](adr/0007-comptes-sessions-journal.md), [ADR 0008](adr/0008-tableaux-de-bord.md)).
 
 ```mermaid
 erDiagram
   roles ||--o{ utilisateurs : "role"
   utilisateurs ||--o{ sessions : "ouvre"
   journal_questions ||--o| retours : "reçoit"
+  utilisateurs ||--o{ tableaux_de_bord : "possède"
+  tableaux_de_bord ||--o{ widgets : "contient"
+  tableaux_de_bord ||--o{ partages : "partagé par"
+  utilisateurs ||--o{ partages : "lit"
   roles { text code PK "admin, editeur, lecteur" }
   utilisateurs { bigint id PK
     text email UK "minuscules"
@@ -232,6 +236,17 @@ erDiagram
   retours { uuid request_id FK
     smallint note "-1 ou 1"
     bool traite }
+  tableaux_de_bord { uuid id PK
+    bigint proprietaire_id FK
+    text titre }
+  widgets { uuid id PK
+    uuid tableau_id FK
+    text question
+    text sql "requête validée, pas le résultat"
+    jsonb graphique
+    smallint x_y_largeur_hauteur "grille de 12 colonnes" }
+  partages { uuid tableau_id PK
+    bigint utilisateur_id PK }
 ```
 
 | Table | Contenu | Exigences |
@@ -242,8 +257,11 @@ erDiagram
 | `tentatives_connexion` | adresse, IP, succès : limite de 10 échecs par 15 minutes ; purgées après un jour | NF8 |
 | `journal_questions` | une ligne par question : pseudonyme HMAC de l'utilisateur, question, statut ou code d'erreur, stratégie, empreinte, modèle, SQL, confiance, latence, tokens, coût ; sert aussi de compteur pour la limite de 30 questions par heure ; purgé après 12 mois | F42, F43, NF8, NF9 |
 | `retours` | un 👍/👎 par question, commentaire, traité ou non ; supprimé avec sa question | F42, F43 |
+| `tableaux_de_bord` | titre et propriétaire ; supprimé avec le compte | F33, F34 |
+| `widgets` | question, requête SQL validée (jamais le résultat), type de graphique, confiance à l'épinglage, position et taille ; aucun lien vers le journal (il lèverait la pseudonymisation) | F33 à F36 |
+| `partages` | comptes qui lisent un tableau de bord sans pouvoir le modifier | F37 |
 
-À venir avec leurs routes : `tableaux_de_bord`, `widgets` (requête SQL validée stockée, pas le résultat : F35), `partages` (F37), `exemples_few_shot` (avec un vecteur `pgvector` de la question : F44). L'extension `vector` est déjà installée, dans le schéma `app`, que `nl2sql_reader` ne voit pas.
+À venir avec ses routes : `exemples_few_shot` (avec un vecteur `pgvector` de la question : F44). L'extension `vector` est déjà installée, dans le schéma `app`, que `nl2sql_reader` ne voit pas.
 
 ## 4. Rôles PostgreSQL
 

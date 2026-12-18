@@ -18,7 +18,7 @@ from tai_api.accounts import check_connection_role
 from tai_api.auth import CSRF_HEADER
 from tai_api.db import make_engine
 from tai_api.errors import ApiError, problem_response
-from tai_api.routes import admin, auth, questions
+from tai_api.routes import admin, auth, dashboards, questions
 from tai_api.settings import EngineKind, Settings
 
 logger = logging.getLogger(__name__)
@@ -49,6 +49,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Questions simultanées dans ce processus : borne les fils, les appels au LLM et les
     # connexions de nl2sql_reader (10 au plus) ; au-delà, 503 `busy` plutôt qu'une file.
     app.state.engine_slots = threading.BoundedSemaphore(config.engine_concurrency)
+    # Les widgets rejoués ont leurs propres places : un tableau de bord ne bloque pas les questions.
+    app.state.replay_slots = threading.BoundedSemaphore(config.replay_concurrency)
+    app.state.replay_pending = threading.BoundedSemaphore(dashboards.MAX_PENDING)
     url = config.database_url
     app.state.db = make_engine(url.get_secret_value()) if url else None
     if app.state.db is not None:
@@ -57,7 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
-        allow_methods=["GET", "POST", "PATCH"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Content-Type", CSRF_HEADER],
     )
 
@@ -81,5 +84,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(questions.router)
     app.include_router(auth.router)
+    app.include_router(dashboards.router)
     app.include_router(admin.router)
     return app

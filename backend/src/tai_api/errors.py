@@ -11,7 +11,8 @@ DESCRIPTIONS: dict[int, str] = {
     401: "Connexion requise, ou identifiants refusés",
     403: "Rôle insuffisant, ou jeton CSRF absent ou faux",
     404: "Ressource introuvable, ou comptes désactivés (mode démonstration)",
-    409: "Conflit : adresse déjà prise, ou dernier administrateur",
+    409: "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre "
+    "atteinte, widget dont la requête ne s'exécute plus",
     415: "Corps de la requête attendu en application/json",
     429: (
         "Limite de questions (par heure ou simultanées) ou de tentatives de connexion "

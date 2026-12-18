@@ -28,12 +28,13 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
+from nl2sql.contract import Source
 from nl2sql.sandbox import QueryResult, SandboxError
 from nl2sql.schema import SchemaCatalog
 from nl2sql.validator import DIALECT, SQLRejectedError, ValidatedSQL, validate_sql
@@ -189,3 +190,24 @@ def describe_documents(
         if isinstance(document, int):
             infos[document] = DocumentInfo(document, str(nom_ecole), str(source), int(campagne))
     return infos
+
+
+@dataclass(frozen=True)
+class Cited:
+    """Sources d'un résultat, prêtes pour le contrat, et documents dont elles viennent."""
+
+    sources: list[Source] = field(default_factory=list)
+    documents: list[DocumentInfo] = field(default_factory=list)
+    truncated: bool = False
+
+
+def cite(sql: str, catalog: SchemaCatalog, executor: Executor) -> Cited:
+    """Pages des fiches d'où viennent les lignes de `sql` (F28), avec le titre de chaque document."""
+    found = collect_sources(sql, catalog, executor)
+    infos = describe_documents((document for document, _ in found.pairs), catalog, executor)
+    sources = [
+        Source(document_id=document, title=infos[document].title, page=page)
+        for document, page in found.pairs
+        if document in infos
+    ]
+    return Cited(sources, list(infos.values()), truncated=found.truncated)

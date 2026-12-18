@@ -1,7 +1,7 @@
-"""Schéma `app` (SQLAlchemy Core) : comptes, sessions, journal des questions, retours.
+"""Schéma `app` (SQLAlchemy Core) : comptes, sessions, journal, retours, tableaux de bord.
 
-Le schéma appartient au backend ; ses tables sont créées par la migration
-`0005_schema_app` de la chaîne Alembic commune (`tai-ingest --migrer-seulement`), et un test
+Le schéma appartient au backend ; ses tables sont créées par les migrations
+`0005` et `0006` de la chaîne Alembic commune (`tai-ingest --migrer-seulement`), et un test
 d'intégration vérifie que ce modèle et la base concordent. Rôle de connexion de
 l'API : `app_rw`, lecture-écriture sur `app` seulement (ADR 0007).
 """
@@ -29,7 +29,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 SCHEMA = "app"
 NAMING = {
@@ -44,8 +44,17 @@ metadata = MetaData(schema=SCHEMA, naming_convention=NAMING)
 ROLES = (("admin", "Administrateur"), ("editeur", "Éditeur"), ("lecteur", "Lecteur"))
 
 
-def _now() -> Column[object]:
-    return Column("cree_le", DateTime(timezone=True), nullable=False, server_default=func.now())
+def _now(name: str = "cree_le") -> Column[object]:
+    return Column(name, DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+def _uuid_key() -> Column[object]:
+    return Column("id", UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+
+
+def _user_fk(name: str, *, primary_key: bool = False) -> Column[object]:
+    target = ForeignKey("app.utilisateurs.id", ondelete="CASCADE")
+    return Column(name, BigInteger, target, nullable=False, primary_key=primary_key)
 
 
 roles = Table(
@@ -135,6 +144,59 @@ retours = Table(
     _now(),
     CheckConstraint("note IN (-1, 1)", name="note"),
     CheckConstraint("length(commentaire) <= 1000", name="commentaire_court"),
+)
+
+
+tableaux_de_bord = Table(
+    "tableaux_de_bord",
+    metadata,
+    _uuid_key(),
+    _user_fk("proprietaire_id"),
+    Column("titre", Text, nullable=False),
+    _now(),
+    _now("modifie_le"),
+    CheckConstraint("length(titre) BETWEEN 1 AND 120", name="titre_court"),
+    Index("ix_tableaux_de_bord_proprietaire_id", "proprietaire_id"),
+)
+
+
+def _dashboard_fk(*, primary_key: bool = False) -> Column[object]:
+    target = ForeignKey("app.tableaux_de_bord.id", ondelete="CASCADE")
+    return Column("tableau_id", UUID(as_uuid=True), target, nullable=False, primary_key=primary_key)
+
+
+widgets = Table(
+    "widgets",
+    metadata,
+    _uuid_key(),
+    _dashboard_fk(),
+    Column("titre", Text, nullable=False),
+    Column("question", Text, nullable=False),
+    # Requête validée de la réponse épinglée, jamais son résultat (F35). Le `request_id` du journal
+    # n'est pas gardé : il relierait le pseudonyme de l'auteur à son compte (F42).
+    Column("sql", Text, nullable=False),
+    Column("graphique", JSONB, nullable=False),
+    Column("niveau_confiance", Text, nullable=True),
+    Column("x", SmallInteger, nullable=False),
+    Column("y", SmallInteger, nullable=False),
+    Column("largeur", SmallInteger, nullable=False),
+    Column("hauteur", SmallInteger, nullable=False),
+    _now(),
+    CheckConstraint("length(titre) BETWEEN 1 AND 200", name="titre_court"),
+    CheckConstraint(
+        "x >= 0 AND largeur >= 1 AND x + largeur <= 12 AND y BETWEEN 0 AND 1000 AND hauteur BETWEEN 1 AND 24",
+        name="dans_la_grille",
+    ),
+    Index("ix_widgets_tableau_id", "tableau_id"),
+)
+
+partages = Table(
+    "partages",
+    metadata,
+    _dashboard_fk(primary_key=True),
+    _user_fk("utilisateur_id", primary_key=True),
+    _now(),
+    Index("ix_partages_utilisateur_id", "utilisateur_id"),
 )
 
 

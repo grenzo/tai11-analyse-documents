@@ -29,6 +29,9 @@ _YEAR = re.compile(r"\b20[12]\d\b")
 # écrit par le LLM n'est recopié dans un avertissement que s'il a la forme d'un code (T14).
 _CODE = {"ecole": re.compile(r"^[A-Z0-9-]{1,40}$"), "campagne": re.compile(r"^20[0-9]{2}$")}
 MAX_LISTED = 10
+SOURCES_TRUNCATED_MESSAGE = (
+    "Seules les premières pages sources sont citées : le calcul s'appuie sur d'autres pages des fiches."
+)
 FILTERED: dict[str, Callable[[str], str]] = {"ecole": str.upper, "campagne": str}
 
 

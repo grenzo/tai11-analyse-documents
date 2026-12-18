@@ -86,6 +86,12 @@ _GENERIC_MESSAGES = {
 MAX_EXACT_DIGITS = 15  # au-delà, un nombre est rendu en texte (JSON et float n'en gardent pas plus)
 
 
+# Erreurs d'infrastructure : ni le modèle ni l'auteur de la requête n'y peuvent rien.
+INFRASTRUCTURE_CODES = frozenset(
+    {"connexion_impossible", "role_incorrect", "encodage_incorrect", "requete_non_validee"}
+)
+
+
 class SandboxError(RuntimeError):
     """Échec d'exécution. `code` est stable ; `detail` sert à l'auto-correction et ne cite aucune donnée.
 

@@ -1,7 +1,7 @@
 # `backend/` — API FastAPI
 
-Paquet `tai11-api` (module `tai_api`). Décisions : [ADR 0007](../docs/adr/0007-comptes-sessions-journal.md) (comptes, sessions, journal) ;
-contrat des questions : [SPEC §8.1](../SPEC.md) et [`docs/api/openapi-v1.json`](../docs/api/openapi-v1.json) ; exigences : F19, F41 à F43, NF8, NF9.
+Paquet `tai11-api` (module `tai_api`). Décisions : [ADR 0007](../docs/adr/0007-comptes-sessions-journal.md) (comptes, sessions, journal), [ADR 0008](../docs/adr/0008-tableaux-de-bord.md) (tableaux de bord) ;
+contrat des questions : [SPEC §8.1](../SPEC.md) et [`docs/api/openapi-v1.json`](../docs/api/openapi-v1.json) ; exigences : F19, F33 à F37, F41 à F43, NF8, NF9.
 
 ```powershell
 uv run uvicorn tai_api.app:create_app --factory --reload   # http://localhost:8000/docs
@@ -37,21 +37,26 @@ uv run uvicorn tai_api.app:create_app --factory --reload
 | `POST /api/v1/auth/logout` | 401 | ✓ | ✓ | ✓ | Ferme la session |
 | `POST /api/v1/questions` | 401 | ✓ | ✓ | ✓ | Question (contrat §8.1), inscrite au journal, 30 par heure |
 | `POST /api/v1/questions/{request_id}/feedback` | 401 | ses questions | ses questions | ses questions | Retour 👍/👎 avec commentaire |
+| `GET /api/v1/dashboards` | 401 | ✓ | ✓ | ✓ | Ses tableaux de bord et ceux partagés avec soi |
+| `POST /api/v1/dashboards` | 401 | 403 | ✓ | ✓ | Crée un tableau de bord |
+| `GET /api/v1/dashboards/{id}`, `GET …/widgets/{wid}/data` | 401 | siens ou partagés | siens ou partagés | siens ou partagés | Widgets et disposition ; données rejouées (F35), filtrées par `?ecole=&campagne=&source=&reseau_polytech=` (F36) |
+| `PATCH`, `DELETE /api/v1/dashboards/{id}`, `PUT …/layout`, `POST …/widgets`, `PATCH`, `DELETE …/widgets/{wid}` | 401 | 403 | les siens | les siens | Renommer, supprimer, disposer (F34), épingler une de ses réponses par son `request_id` (F33) |
+| `GET`, `POST …/shares`, `DELETE …/shares/{compte}` | 401 | 403 | les siens | les siens | Partage en lecture, par adresse (F37) |
 | `GET`, `POST /api/v1/admin/users`, `PATCH /api/v1/admin/users/{id}` | 401 | 403 | 403 | ✓ | Comptes et rôles (F41) |
 | `GET /api/v1/admin/stats?days=30` | 401 | 403 | 403 | ✓ | Succès, abstention, coût, latences p50/p95 (F43) ; taux de succès = réponses (non vides ou vides) sur toutes les questions, erreurs comprises ; taux d'abstention = abstentions sur les questions qui n'ont pas échoué |
 | `GET /api/v1/admin/feedback`, `POST …/feedback/{request_id}/handled` | 401 | 403 | 403 | ✓ | Retours négatifs à traiter |
 
-En mode démonstration, seules les deux premières lignes et `POST /api/v1/questions` (anonyme) répondent. L'éditeur recevra l'import de documents et les tableaux de bord avec leurs routes. Les erreurs suivent la RFC 9457 (`application/problem+json`, champ `code` stable), sauf les `422` de validation des entrées, au format par défaut de FastAPI (`detail` : liste des champs refusés) :
+En mode démonstration, seules les deux premières lignes et `POST /api/v1/questions` (anonyme) répondent. L'éditeur recevra l'import de documents avec ses routes. Les erreurs suivent la RFC 9457 (`application/problem+json`, champ `code` stable), sauf les `422` de validation des entrées, au format par défaut de FastAPI (`detail` : liste des champs refusés) :
 
 | Code HTTP | `code` | Cas |
 |---|---|---|
 | 401 | `authentication_required`, `invalid_credentials` | pas de session ; identifiants refusés (même message dans tous les cas) |
 | 403 | `forbidden`, `csrf_failed` | rôle insuffisant ; en-tête `X-CSRF-Token` absent ou faux |
 | 404 | `not_found`, `accounts_disabled` | ressource inconnue ou d'un autre ; mode démonstration |
-| 409 | `email_taken`, `last_admin` | adresse déjà prise ; dernier administrateur actif |
+| 409 | `email_taken`, `last_admin`, `limit_reached`, `own_dashboard`, `replay_failed` | adresse déjà prise ; dernier administrateur actif ; 50 tableaux par compte, 30 widgets ou 100 partages par tableau ; partage avec soi-même ; widget dont la requête ne s'exécute plus |
 | 415 | `unsupported_media_type` | connexion sans `Content-Type: application/json` |
 | 429 | `rate_limited`, `question_in_progress`, `too_many_attempts`, `quota_exceeded` | 30 questions par heure ; 2 questions à la fois ; 10 échecs de connexion en 15 min (ces trois-là avec l'en-tête `Retry-After`) ; quota du fournisseur |
-| 503 | `busy`, `llm_unavailable`, `database_unavailable` | trop de questions ou de connexions simultanées ; panne du LLM ou de la base |
+| 503 | `busy`, `llm_unavailable`, `database_unavailable` | trop de questions, de connexions ou de widgets rafraîchis en même temps ; panne du LLM ou de la base |
 
 ## Configuration
 
@@ -67,6 +72,7 @@ Variables d'environnement (préfixe `TAI_`, lues aussi dans `.env`) :
 | `TAI_QUESTIONS_PER_HOUR` | `30` | Limite par utilisateur (NF8) |
 | `TAI_QUESTIONS_IN_FLIGHT` | `2` | Questions en cours à la fois par utilisateur (`429 question_in_progress` au-delà) |
 | `TAI_ENGINE_CONCURRENCY` | `8` | Questions en cours à la fois par processus, sous les 10 connexions de `nl2sql_reader` (`503 busy` au-delà) |
+| `TAI_REPLAY_CONCURRENCY` | `2` | Widgets rafraîchis à la fois par processus (16 en cours ou en attente, puis `503 busy`) |
 | `TAI_LOGIN_ATTEMPTS`, `TAI_LOGIN_ATTEMPTS_PER_IP`, `TAI_LOGIN_WINDOW_MINUTES` | `10`, `50`, `15` | Échecs de connexion admis par adresse, par IP, et fenêtre |
 | `TAI_RETENTION_DAYS` | `365` | Conservation du journal (NF9) |
 | `TAI_CORS_ORIGINS` | `["http://localhost:5173"]` | Origines autorisées (l'interface passe normalement par le proxy de Vite ou de Caddy, même origine) |
@@ -85,14 +91,14 @@ Variables d'environnement (préfixe `TAI_`, lues aussi dans `.env`) :
 |---|---|
 | `app.py` | Construction de l'application, traduction des erreurs en problem+json |
 | `settings.py` | Configuration validée au démarrage (secret exigé avec les comptes, vrai moteur derrière des comptes) |
-| `routes/` | `questions.py` (contrat §8.1, journal, limite, retours), `auth.py` (connexion), `admin.py` (comptes, indicateurs, retours) |
+| `routes/` | `questions.py` (contrat §8.1, journal, limite, retours), `auth.py` (connexion), `dashboards.py` (tableaux de bord), `admin.py` (comptes, indicateurs, retours) |
 | `auth.py` | Session par cookie, CSRF, rôles ordonnés (lecteur < éditeur < administrateur) |
 | `security.py` | argon2id borné, jetons, pseudonymes HMAC |
-| `accounts.py`, `journal.py` | Accès au schéma `app` (SQLAlchemy Core) : comptes, sessions, tentatives ; journal, retours, statistiques, purge |
-| `db.py` | Modèle du schéma `app` ; la migration `0005` (chaîne Alembic de `ingestion/`) le crée, un test vérifie qu'ils concordent |
+| `accounts.py`, `journal.py`, `dashboards.py` | Accès au schéma `app` (SQLAlchemy Core) : comptes, sessions, tentatives ; journal, retours, statistiques, purge ; tableaux de bord, widgets, partages |
+| `db.py` | Modèle du schéma `app` ; les migrations `0005` et `0006` (chaîne Alembic de `ingestion/`) le créent, un test vérifie qu'ils concordent |
 | `cli.py` | `tai-api-admin` : premier compte, mot de passe, purge |
 
 ## Vérifications
 
 - `uv run pytest backend/tests -m "not integration"` : moteur simulé, mode démonstration, sécurité, réglages, instantané OpenAPI.
-- `uv run pytest backend/tests -m integration` (avec `DATABASE_URL` et `APP_RW_PASSWORD`, jamais de valeur par défaut pour ce rôle commun au serveur) : base dédiée `<base>_test`, API connectée avec le rôle `app_rw` ; matrice de droits route par route et rôle par rôle, cookie, CSRF, limites, journal complet et pseudonymisé, retours, statistiques, purge, ligne de commande, concordance du modèle et de la migration.
+- `uv run pytest backend/tests -m integration` (avec `DATABASE_URL` et `APP_RW_PASSWORD`, jamais de valeur par défaut pour ce rôle commun au serveur) : base dédiée `<base>_test`, API connectée avec le rôle `app_rw` ; matrice de droits route par route et rôle par rôle, cookie, CSRF, limites, journal complet et pseudonymisé, retours, statistiques, purge, ligne de commande, concordance du modèle et des migrations ; tableaux de bord : chaque route essayée par un étranger, un destinataire et l'administrateur, épinglage, disposition, filtres, bornes.
