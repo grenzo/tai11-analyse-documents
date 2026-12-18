@@ -12,5 +12,6 @@ Chaque choix structurant fait l'objet d'un ADR court : contexte, options, décis
 | [0006](0006-pipeline-provenance-vote-confiance.md) | Pipeline S0–S6 : provenance dérivée du SQL, vote sur le résultat, abstention sans source | accepté | 04/12/2026 |
 | [0007](0007-comptes-sessions-journal.md) | Comptes locaux, sessions en base, journal pseudonymisé et rôles de connexion séparés | accepté | 04/12/2026 |
 | [0008](0008-tableaux-de-bord.md) | Tableaux de bord : requête reprise du journal, rejeu validé, filtres réécrits dans le SQL | accepté | 18/12/2026 |
+| [0009](0009-import-par-l-interface.md) | Import par l'interface : file d'attente en base, worker séparé, extraction isolée | accepté | 18/12/2026 |
 
 Modèle de nommage : `NNNN-titre-en-kebab-case.md`. Une décision remplacée n'est pas supprimée : son statut devient « remplacé par NNNN ».

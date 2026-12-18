@@ -6,11 +6,11 @@ import hashlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 from api_fixtures import Api
 from fastapi.testclient import TestClient
-from httpx import Response
 from sqlalchemy import Engine, text
 
 from nl2sql.engine import Engine as QuestionEngine
@@ -91,12 +91,12 @@ class Site:
 
 @pytest.fixture
 def site(make_api: Callable[..., Api], owner: Engine, tmp_path: Path) -> Iterator[Site]:
+    from ingestion.pipeline import sync_reference_data  # noqa: PLC0415
+
     clean = text("TRUNCATE raw.documents, depot.demandes RESTART IDENTITY CASCADE")
     with owner.begin() as conn:
         conn.execute(clean)
-        conn.execute(
-            text("INSERT INTO core.dim_ecole (code, nom) VALUES ('NICE', 'Nice') ON CONFLICT DO NOTHING")
-        )
+        sync_reference_data(conn)
         conn.execute(
             text(
                 "INSERT INTO core.dim_campagne (annee, libelle) VALUES (2026, '2026') ON CONFLICT DO NOTHING"
@@ -117,7 +117,7 @@ def editor(site: Site) -> TestClient:
 
 def send(
     client: TestClient, content: object = PDF, nom: str = "fiche.pdf", mime: str = "application/pdf"
-) -> Response:
+) -> Any:
     return client.post(ROOT, params={"nom": nom}, content=content, headers={"Content-Type": mime})  # type: ignore[arg-type]
 
 

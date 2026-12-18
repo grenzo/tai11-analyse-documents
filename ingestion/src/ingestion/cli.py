@@ -70,7 +70,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("entrees", nargs="*", help="PDF ou dossiers de PDF")
     parser.add_argument("--database-url", help="URL PostgreSQL (défaut : DATABASE_URL)")
-    parser.add_argument("--stockage", type=Path, help="dossier où copier les PDF importés (<sha256>.pdf)")
+    parser.add_argument(
+        "--stockage",
+        type=Path,
+        default=os.environ.get("TAI_STORAGE_DIR") or None,
+        help="dossier où copier les PDF importés (<sha256>.pdf) ; défaut : TAI_STORAGE_DIR",
+    )
     parser.add_argument("--sans-faits", action="store_true", help="ne pas charger core.fait_valeur")
     parser.add_argument(
         "--migrer-seulement", action="store_true", help="appliquer les migrations puis s'arrêter"

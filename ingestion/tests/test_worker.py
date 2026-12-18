@@ -132,6 +132,11 @@ def test_demande_traitee_sous_le_role_ingest_rw(
     ask(empty_db, settings, "copie.pdf")
     assert worker.drain(ingest_rw, settings, extractor=extractor) == 2
     assert outcomes(empty_db)[1:] == [("terminee", "deja_importe"), ("terminee", "doublon")]
+    # Document importé avant que les PDF soient conservés : le redéposer range son PDF.
+    (settings.storage_dir / f"{digest}.pdf").unlink()
+    ask(empty_db, settings, "Fiche ENSIM.pdf")
+    worker.drain(ingest_rw, settings, extractor=extractor)
+    assert (settings.storage_dir / f"{digest}.pdf").exists()
 
 
 @pytest.mark.integration

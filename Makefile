@@ -11,7 +11,7 @@ NOM1 ?= NOM1
 NOM2 ?= NOM2
 
 .PHONY: help setup hooks sync lint format typecheck test-unit test test-integration test-adversarial \
-	check frontend-check openapi api dev api-types up down e2e bench bench-test ingest ingest-reload oracle deploy zip
+	check frontend-check openapi api dev api-types up down e2e bench bench-test ingest ingest-reload worker oracle deploy zip
 
 help: ## Liste les cibles disponibles
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -85,6 +85,9 @@ down: ## Arrête les services de développement
 # --- Données : ingestion des fiches (phase 3) ---------------------------------
 ingest: sync ## Importe les PDF de documents_brut/ dans PostgreSQL (DOCS=… pour un autre dossier)
 	$(UV) run tai-ingest $(or $(DOCS),documents_brut)
+
+worker: sync ## Traite les imports demandés par l'interface (rôle ingest_rw)
+	$(UV) run tai-ingest-worker
 
 ingest-reload: sync ## Recharge core.fait_valeur après une mise à jour du catalogue d'indicateurs
 	$(UV) run tai-ingest --recharger-faits

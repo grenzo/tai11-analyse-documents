@@ -371,6 +371,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Documents
+         * @description Documents importés, et demandes en attente, en cours ou en échec depuis moins d'un jour (F5).
+         */
+        get: operations["list_documents_api_v1_documents_get"];
+        put?: never;
+        /**
+         * Import Document
+         * @description Dépose un PDF (corps brut, un fichier par requête) et demande son import (F1).
+         *
+         *     Répond sans attendre l'extraction : suivre l'état par `GET /api/v1/documents`. Un fichier déjà
+         *     importé sous ce nom n'est pas retraité (F2) : `deja_importe` donne alors son document.
+         */
+        post: operations["import_document_api_v1_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Request
+         * @description Déroulement d'une demande d'import ou d'activation.
+         */
+        get: operations["get_request_api_v1_documents_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document
+         * @description État d'un document (F5).
+         */
+        get: operations["get_document_api_v1_documents__document_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate Document
+         * @description Retient ce document quand deux fiches couvrent la même école, source et campagne (F4).
+         *
+         *     L'autre document redevient « à départager » ; ses valeurs ne comptent plus.
+         */
+        post: operations["activate_document_api_v1_documents__document_id__activation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document Issues
+         * @description Anomalies signalées à l'extraction ou au chargement, les plus graves d'abord (F5).
+         */
+        get: operations["document_issues_api_v1_documents__document_id__issues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document Pdf
+         * @description PDF d'origine, à ouvrir à la page citée avec `#page=12` (F6, F28).
+         */
+        get: operations["document_pdf_api_v1_documents__document_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/questions": {
         parameters: {
             query?: never;
@@ -565,6 +694,60 @@ export interface components {
             /** Titre */
             titre: string;
         };
+        /** DocumentOut */
+        DocumentOut: {
+            /**
+             * Actif
+             * @description Vrai si ses valeurs servent aux réponses.
+             */
+            actif: boolean;
+            /** Campagne */
+            campagne: number | null;
+            /** Detail */
+            detail: string;
+            /** Doublon De */
+            doublon_de: number | null;
+            /** Duree S */
+            duree_s: number | null;
+            /** Ecole */
+            ecole: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Importe Le
+             * Format: date-time
+             */
+            importe_le: string;
+            /**
+             * Nb Anomalies
+             * @description Avertissements et erreurs, hors informations.
+             */
+            nb_anomalies: number;
+            /** Nb Pages */
+            nb_pages: number;
+            /** Nb Valeurs */
+            nb_valeurs: number;
+            /** Nom Fichier */
+            nom_fichier: string;
+            /**
+             * Source
+             * @description `cti`, `defi`, ou `inconnue` avant l'extraction.
+             */
+            source: string;
+            /**
+             * Statut
+             * @description `a_decider` : deux fiches pour la même école, source et campagne, ou fiche non reconnue.
+             * @enum {string}
+             */
+            statut: "en_attente" | "extrait" | "a_decider" | "doublon" | "erreur";
+        };
+        /** DocumentsOut */
+        DocumentsOut: {
+            /** Demandes */
+            demandes: components["schemas"]["ImportRequestOut"][];
+            /** Documents */
+            documents: components["schemas"]["DocumentOut"][];
+        };
         /** FeedbackOut */
         FeedbackOut: {
             /** Commentaire */
@@ -609,6 +792,64 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * ImportOut
+         * @description Une demande d'import, ou le document existant si ce fichier était déjà importé.
+         */
+        ImportOut: {
+            deja_importe: components["schemas"]["DocumentOut"] | null;
+            demande: components["schemas"]["ImportRequestOut"] | null;
+        };
+        /**
+         * ImportRequestOut
+         * @description Demande traitée par le worker d'import.
+         */
+        ImportRequestOut: {
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /** Detail */
+            detail: string;
+            /** Document Id */
+            document_id: number | null;
+            /** Id */
+            id: number;
+            /** Nom Fichier */
+            nom_fichier: string | null;
+            /**
+             * Resultat
+             * @description Issue d'une demande terminée : `extrait`, `a_decider`, `doublon`, `deja_importe`.
+             */
+            resultat: string | null;
+            /**
+             * Statut
+             * @enum {string}
+             */
+            statut: "en_attente" | "en_cours" | "terminee" | "echec";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "import" | "activation";
+        };
+        /** IssueOut */
+        IssueOut: {
+            /** Code */
+            code: string;
+            /**
+             * Gravite
+             * @enum {string}
+             */
+            gravite: "info" | "avertissement" | "erreur";
+            /** Message */
+            message: string;
+            /** Page */
+            page: number | null;
+            /** Section Code */
+            section_code: string;
         };
         /**
          * LayoutItem
@@ -1287,7 +1528,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus */
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1306,7 +1547,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Modèle de langage ou base de données indisponible, ou serveur occupé (busy) */
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1372,7 +1613,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus */
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1391,7 +1632,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Modèle de langage ou base de données indisponible, ou serveur occupé (busy) */
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1445,7 +1686,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Corps de la requête attendu en application/json */
+            /** @description Type de contenu refusé : JSON attendu, ou PDF pour un import */
             415: {
                 headers: {
                     [name: string]: unknown;
@@ -1474,7 +1715,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Modèle de langage ou base de données indisponible, ou serveur occupé (busy) */
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1676,7 +1917,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus */
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2060,7 +2301,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus */
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2195,7 +2436,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus */
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2398,7 +2639,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus */
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2427,7 +2668,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Modèle de langage ou base de données indisponible, ou serveur occupé (busy) */
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2435,6 +2676,480 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                     "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_documents_api_v1_documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentsOut"];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    import_document_api_v1_documents_post: {
+        parameters: {
+            query: {
+                /** @description Nom du fichier, en .pdf. */
+                nom: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Fichier trop volumineux */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Type de contenu refusé : JSON attendu, ou PDF pour un import */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Paramètre ou nom de fichier refusé */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_request_api_v1_documents_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRequestOut"];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_api_v1_documents__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_document_api_v1_documents__document_id__activation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRequestOut"];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    document_issues_api_v1_documents__document_id__issues_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueOut"][];
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    document_pdf_api_v1_documents__document_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Le PDF d'origine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Connexion requise, ou identifiants refusés */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rôle insuffisant, ou jeton CSRF absent ou faux */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2520,7 +3235,7 @@ export interface operations {
                     "application/problem+json": unknown;
                 };
             };
-            /** @description Modèle de langage ou base de données indisponible, ou serveur occupé (busy) */
+            /** @description Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), ou import non configuré */
             503: {
                 headers: {
                     [name: string]: unknown;

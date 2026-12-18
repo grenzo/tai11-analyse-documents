@@ -218,6 +218,8 @@ Avec des comptes ([ADR 0007](docs/adr/0007-comptes-sessions-journal.md)), la mê
 
 Les tableaux de bord (F33 à F37, [ADR 0008](docs/adr/0008-tableaux-de-bord.md)) ont leurs propres routes, `/api/v1/dashboards`. Un widget rafraîchi renvoie le même `result`, `chart_suggestion`, `sources` et `warnings` qu'une réponse, avec `filters_applied` et `filters_ignored` ; il peut porter trois avertissements de plus : `no_source`, `filter_ignored`, `filter_after_limit`. Le filtre du réseau Polytech s'applique, comme celui de l'école, aux requêtes qui exposent `ecole` ou `nom_ecole`. *(Ajouté le 18/12/2026, sans changement du contrat des questions.)*
 
+Les documents (F1 à F6, [ADR 0009](docs/adr/0009-import-par-l-interface.md)) ont les leurs, `/api/v1/documents` : un PDF par requête, en corps `application/pdf` ; réponse `202` immédiate, puis suivi par `GET /api/v1/documents`. `GET /api/v1/documents/{id}/pdf` sert le PDF d'une source citée (F28). *(Ajouté le 18/12/2026.)*
+
 Écarts volontaires par rapport au contrat du cadrage, décidés à la phase 2 :
 
 - `status` explicite et objet `abstention` (motif codé + message) : l'interface n'a pas à déduire l'état de champs nuls ;

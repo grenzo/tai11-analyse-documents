@@ -30,7 +30,8 @@ flowchart LR
 | `normalize.py` | Règles déterministes : code normalisé, voie et sexe tirés des libellés, spécialité des formations |
 | `db.py`, `migrations/` | Schéma `raw`/`core` (SQLAlchemy Core) et migrations Alembic ; un test vérifie qu'ils concordent |
 | `migrations/versions/0002_vues_analytics.py` | Vues `analytics` commentées, seule surface du LLM (SPEC §8.2) |
-| `migrations/versions/0003_…`, `0005_schema_app.py`, `0006_tableaux_de_bord.py` | Rôles de connexion `nl2sql_reader`, `app_rw`, `ingest_rw` ; schéma `app` du backend et extension pgvector ; tableaux de bord, widgets, partages |
+| `migrations/versions/0003_…`, `0005_schema_app.py`, `0006_tableaux_de_bord.py`, `0007_file_de_depot.py` | Rôles de connexion `nl2sql_reader`, `app_rw`, `ingest_rw` ; schéma `app` du backend et extension pgvector ; tableaux de bord, widgets, partages ; file d'attente des imports |
+| `worker.py` | Worker des imports demandés par l'interface (voir plus bas) |
 | `data/ecoles.csv` | Référentiel des écoles et motifs de reconnaissance |
 | `data/indicateurs.csv` | Catalogue relu : libellé, thème, unité, type, rubriques personnelles (F8, F9) |
 | `data/correspondances.csv` | Codes renumérotés d'une campagne à l'autre (DEFI) |
@@ -48,10 +49,29 @@ Les migrations créent trois rôles de connexion, sans droit de connexion ni mot
 |---|---|---|
 | `nl2sql_reader` | `NL2SQL_READER_PASSWORD` | lecture des vues `analytics` (moteur) |
 | `app_rw` | `APP_RW_PASSWORD` | lecture-écriture sur `app` (API) |
-| `ingest_rw` | `INGEST_RW_PASSWORD` | lecture-écriture sur `raw` et `core` (worker d'import, phase 6) |
+| `ingest_rw` | `INGEST_RW_PASSWORD` | lecture-écriture sur `raw` et `core` et suivi de `depot.demandes` (worker d'import) |
 
 Détail des droits : [modèle de données §4](../docs/data-model.md#4-rôles-postgresql). Les rôles sont communs à
 tout le serveur : un retour arrière retire leurs droits sur la base sans les supprimer.
+
+## Worker d'import ([ADR 0009](../docs/adr/0009-import-par-l-interface.md))
+
+L'API dépose un PDF et ajoute une demande ; `tai-ingest-worker` la traite, une à la fois, sous le rôle `ingest_rw` :
+
+```bash
+make worker                          # dans le conteneur de développement
+uv run tai-ingest-worker --une-fois  # traite ce qui attend, puis s'arrête
+```
+
+| Variable | Rôle |
+|---|---|
+| `INGEST_DATABASE_URL` | Connexion sous `ingest_rw` ; un rôle plus puissant est refusé |
+| `TAI_DEPOSIT_DIR` | Dossier où l'API dépose les PDF (`<sha256>.pdf`), vidé au fur et à mesure |
+| `TAI_STORAGE_DIR` | Dossier des PDF importés, d'où l'API les sert ; aussi utilisé par `tai-ingest` |
+| `TAI_IMPORT_TIMEOUT_S` | Délai d'une extraction (300 s par défaut), faite dans un processus à part ; 200 pages au plus |
+
+Pour que l'interface ouvre les PDF d'un corpus importé avant ce réglage, relancer `tai-ingest` avec `TAI_STORAGE_DIR` :
+les documents déjà extraits ne sont pas retraités, leurs PDF sont seulement rangés.
 
 ## Ajouter un type de document
 

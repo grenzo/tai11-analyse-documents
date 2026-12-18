@@ -295,6 +295,19 @@ def extract_timed(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
     return plugin_name, extraction, time.monotonic() - start
 
 
+def keep_pdf(path: Path, digest: str, storage_dir: Path | None) -> None:
+    """Range le PDF sous son empreinte, pour que l'API puisse l'ouvrir à la page citée (F6, F28)."""
+    if storage_dir is None:
+        return
+    target = storage_dir / f"{digest}.pdf"
+    if target.exists():
+        return
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    partial = storage_dir / f"{digest}.part"
+    shutil.copyfile(path, partial)
+    partial.replace(target)  # jamais de PDF à moitié copié sous son nom définitif
+
+
 class ImportRefusedError(ValueError):
     """Fichier refusé ; le message s'adresse à l'utilisateur."""
 
@@ -380,11 +393,7 @@ def _complete(
         return IngestResult(
             path, Outcome.ERROR, document_id, duree_s=time.monotonic() - start, message=message
         )
-    if storage_dir is not None:
-        storage_dir.mkdir(parents=True, exist_ok=True)
-        target = storage_dir / f"{digest}.pdf"
-        if not target.exists():
-            shutil.copyfile(path, target)
+    keep_pdf(path, digest, storage_dir)
     return IngestResult(
         path,
         outcome,
@@ -409,6 +418,8 @@ def ingest_file(
     digest = sha256_file(path)
     document_id, done = _register(engine, path, digest)
     if done is not None or document_id is None:
+        # Déjà importé, peut-être avant que les PDF soient conservés : rien à refaire, sauf le ranger.
+        keep_pdf(path, digest, storage_dir)
         return done or IngestResult(path, Outcome.ERROR, message="enregistrement impossible")
     return _complete(
         engine,
@@ -477,6 +488,7 @@ def ingest_paths(
             digest = sha256_file(path)
             document_id, done = _register(engine, path, digest)
             if done is not None or document_id is None:
+                keep_pdf(path, digest, storage_dir)
                 queue.append(
                     (
                         path,

@@ -58,7 +58,7 @@ Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-we
 | 3 — Données | MCD/MLD, migrations, ingestion des 43 documents, qualité d'extraction mesurée | en cours : modèle de données ✅, ingestion ✅, vues `analytics` ✅, schéma `app` et rôles de connexion ✅ ; qualité d'extraction à venir |
 | 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | en cours : validateur SQL, rôle `nl2sql_reader`, bac à sable et corpus adversarial de 77 requêtes ✅ ([#31](https://github.com/grenzo/tai11-analyse-documents/pull/31)) ; abstraction des fournisseurs LLM ✅ ([#34](https://github.com/grenzo/tai11-analyse-documents/pull/34)) ; pipeline S0–S6, provenance et confiance provisoire ✅ ([ADR 0006](docs/adr/0006-pipeline-provenance-vote-confiance.md)) ; calibration en phase 5 |
 | 5 — Banc | 150–200 questions doublement validées, matrice modèles × stratégies, rapport | à venir |
-| 6 — Interface | API complète, pages Question, Tableaux de bord, Documents, Administration | en cours : comptes et rôles, sessions, CSRF, journal pseudonymisé, limite de 30 questions par heure, routes d'administration ✅ ([ADR 0007](docs/adr/0007-comptes-sessions-journal.md)) ; API des tableaux de bord (épinglage, disposition, rafraîchissement, filtres, partage) ✅ ([ADR 0008](docs/adr/0008-tableaux-de-bord.md)) ; documents et pages à venir |
+| 6 — Interface | API complète, pages Question, Tableaux de bord, Documents, Administration | en cours : comptes et rôles, sessions, CSRF, journal pseudonymisé, limite de 30 questions par heure, routes d'administration ✅ ([ADR 0007](docs/adr/0007-comptes-sessions-journal.md)) ; API des tableaux de bord (épinglage, disposition, rafraîchissement, filtres, partage) ✅ ([ADR 0008](docs/adr/0008-tableaux-de-bord.md)) ; API des documents et worker d'import (dépôt, état, anomalies, départage, PDF source) ✅ ([ADR 0009](docs/adr/0009-import-par-l-interface.md)) ; pages à venir |
 | 7 — Déploiement | Production, charge, recette avec des collègues | à venir |
 | 8 — Livrables | Rapport, vidéo, poster, archive | à venir |
 
@@ -96,7 +96,7 @@ flowchart LR
 ```text
 .
 ├── backend/                API FastAPI (paquet tai11-api)
-│   ├── src/tai_api/        application, routes (questions, comptes, tableaux de bord, administration), sécurité, journal,
+│   ├── src/tai_api/        application, routes (questions, comptes, tableaux de bord, documents, administration), sécurité, journal,
 │   │                       schéma app, commande d'administration tai-api-admin, export OpenAPI
 │   └── tests/              dont la matrice de droits par rôle, contre PostgreSQL
 ├── nl2sql/                 moteur Text-to-SQL (paquet tai11-nl2sql, testable sans le web)
@@ -207,6 +207,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make api-types` | Régénère les types TypeScript du client depuis l'instantané OpenAPI |
 | `make ingest` | Importe les PDF de `documents_brut/` (migrations comprises ; idempotent) |
 | `make ingest-reload` | Recharge les faits après une modification du catalogue d'indicateurs |
+| `make worker` | Traite les imports demandés par l'interface (rôle `ingest_rw`) |
 | `make oracle` | Compare l'extraction au prototype sur tout le corpus (`docs/ingestion/oracle.md`) |
 | `uv run tai-api-admin create-user --email … --role admin` | Crée un compte (rôles `lecteur`, `editeur`, `admin`) ; `set-password` change un mot de passe et ferme les sessions |
 | `uv run tai-api-admin purge` | Applique la conservation de 12 mois au journal et supprime les sessions expirées (à planifier chaque jour) |
