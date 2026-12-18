@@ -103,6 +103,7 @@ bench-test: ## Évaluation unique sur le jeu de test figé (gel du 24/01)
 	@echo "make bench-test : disponible en phase 5 (issue #17)." && exit 2
 
 e2e: sync ## Parcours Playwright et audit axe (base jetable tai11_e2e ; make up d'abord)
+	@test -d frontend/node_modules/.bin || (cd frontend && npm ci)
 	cd frontend && npx playwright install chromium && npm run e2e
 
 deploy: ## Déploiement sur le serveur du département (phase 7)

@@ -59,3 +59,20 @@ test('épingler, puis recharger le tableau de bord', async ({ page }) => {
   await expect(widget).toHaveCount(1)
   await expect(widget).toContainText('124')
 })
+
+test('un titre piégé reste du texte (T10)', async ({ page }) => {
+  let executed = false
+  page.on('dialog', (dialog) => {
+    executed = true
+    void dialog.dismiss()
+  })
+  const trap = '<img src=x onerror=alert(1)><script>alert(2)</script>'
+  await open(page, 'editeur')
+  await ask(page, trap)
+  await expect(page.getByRole('article')).toBeVisible()
+  await pin(page, trap)
+  await expect(page.getByRole('article')).toContainText(trap)
+  await page.reload()
+  await expect(page.getByRole('article')).toContainText(trap)
+  expect(executed).toBe(false)
+})

@@ -45,7 +45,7 @@ def main() -> int:
 
     app_url = url("app_rw", os.environ["APP_RW_PASSWORD"])
     python = sys.executable
-    subprocess.run(
+    subprocess.run(  # noqa: S603 — commande fixe
         [python, "-m", "ingestion.cli", "--migrer-seulement"],
         env=os.environ | {"DATABASE_URL": url()},
         check=True,
@@ -67,10 +67,10 @@ def main() -> int:
             "TAI_PSEUDONYM_SECRET": "parcours-de-bout-en-bout-sans-valeur",
             "TAI_COOKIE_SECURE": "false",
         }
-        worker = subprocess.Popen([python, "-m", "ingestion.worker"], env=env)
+        worker = subprocess.Popen([python, "-m", "ingestion.worker"], env=env)  # noqa: S603 — commande fixe
         try:
             api = [python, "-m", "uvicorn", "tai_api.app:create_app", "--factory", "--port", PORT]
-            return subprocess.run(api, env=env, check=False).returncode
+            return subprocess.run(api, env=env, check=False).returncode  # noqa: S603 — commande fixe
         finally:
             worker.terminate()
             worker.wait(timeout=30)
