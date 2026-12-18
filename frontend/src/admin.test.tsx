@@ -60,7 +60,10 @@ describe('documents', () => {
     visit('#/documents', SESSION, {
       [DOCUMENTS]: { body: { documents: [fiche(1), fiche(2, { statut: 'erreur', detail: 'PDF illisible' })], demandes: [] } },
       'GET /api/v1/documents/1/issues?limit=1000': {
-        body: [{ page: 4, section_code: 'II.1', code: 'x', gravite: 'avertissement', message: 'Valeur illisible.' }],
+        body: [
+          { page: 4, section_code: 'II.1', code: 'x', gravite: 'avertissement', message: 'Valeur illisible.' },
+          { page: 5, section_code: null, code: 'y', gravite: 'info', message: 'Total calculé.' },
+        ],
       },
     })
     expect(await screen.findByText('2 documents (extrait : 1, erreur : 1).', {}, LATER)).toBeInTheDocument()
@@ -70,6 +73,8 @@ describe('documents', () => {
     await userEvent.click(screen.getByRole('button', { name: '2 anomalies : NICE-1.pdf' }))
     const issues = await screen.findByRole('list', { name: 'Anomalies de NICE-1.pdf' })
     expect(issues).toHaveTextContent('Avertissement, section II.1, page 4 : Valeur illisible.')
+    expect(issues).not.toHaveTextContent('Total calculé.')
+    expect(screen.getByText('1 information d’extraction')).toBeInTheDocument()
     expect(within(issues).getByRole('link')).toHaveAttribute('href', '/api/v1/documents/1/pdf#page=4')
   })
 
@@ -94,15 +99,66 @@ describe('documents', () => {
       pdf('c.pdf'),
     ])
     const list = await screen.findByRole('list', { name: 'Fichiers envoyés' })
-    expect(await within(list).findByText('importé, à départager')).toBeInTheDocument()
+    expect(await within(list).findByText('importé, décision à prendre : voir le tableau')).toBeInTheDocument()
     expect(await within(list).findByText('déjà importé sous le nom NICE-1.pdf')).toBeInTheDocument()
-    expect(await within(list).findByText('refusé : La taille maximale est de 20 Mo.')).toBeInTheDocument()
+    expect(await within(list).findByText('refusé. La taille maximale est de 20 Mo.')).toBeInTheDocument()
     const post = sent.find((call) => call.method === 'POST')
     expect(post).toMatchObject({ csrf: 'jeton', type: 'application/pdf' })
     // La liste survit à un aller-retour entre les pages.
     await userEvent.click(screen.getByRole('link', { name: 'Question' }))
     await userEvent.click(screen.getByRole('link', { name: 'Documents' }))
-    expect(await screen.findByText('refusé : La taille maximale est de 20 Mo.')).toBeInTheDocument()
+    expect(await screen.findByText('refusé. La taille maximale est de 20 Mo.')).toBeInTheDocument()
+    expect(screen.getByText('importé, décision à prendre : voir le tableau')).toBeInTheDocument()
+    expect(sent.filter((call) => call.path.endsWith('/requests/5'))).toHaveLength(1) // issue déjà connue
+  })
+
+  it('reprend tout seul quand la file d’import était pleine', async () => {
+    let tries = 0
+    visit('#/documents', EDITOR, {
+      [DOCUMENTS]: { body: { documents: [], demandes: [] } },
+      'POST /api/v1/documents?nom=a.pdf': () => {
+        tries += 1
+        return tries === 1
+          ? { ...problem(503, 'busy', 'Occupé', 'Trop d’imports.'), headers: { 'Retry-After': '1' } }
+          : { status: 202, body: { demande: null, deja_importe: fiche(1) } }
+      },
+    })
+    await userEvent.upload(await screen.findByLabelText(/Importer des fiches PDF/, {}, LATER), [pdf('a.pdf')])
+    expect(await screen.findByText(/file d’import pleine/)).toBeInTheDocument()
+    expect(await screen.findByText('déjà importé sous le nom NICE-1.pdf', {}, LATER)).toBeInTheDocument()
+  })
+
+  it('relance les envois interrompus et montre un import en échec', async () => {
+    let failing = true
+    visit('#/documents', EDITOR, {
+      [DOCUMENTS]: () => ({
+        body: { documents: [], demandes: failing ? [] : [demande(5, { statut: 'echec', detail: 'PDF protégé.' })] },
+      }),
+      'POST /api/v1/documents?nom=a.pdf': () =>
+        failing
+          ? { status: 502, body: 'passerelle' }
+          : { status: 202, body: { demande: demande(5), deja_importe: null } },
+    })
+    await userEvent.upload(await screen.findByLabelText(/Importer des fiches PDF/, {}, LATER), [pdf('a.pdf')])
+    expect(await screen.findByText(/^échec de l’envoi/)).toBeInTheDocument()
+    failing = false
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer 1 envoi' }))
+    expect(screen.getByText('Nouvel essai en cours.')).toHaveFocus()
+    expect(await screen.findByText('échec de l’import. PDF protégé.')).toBeInTheDocument()
+  })
+
+  it('distingue une fiche non reconnue et un service d’import arrêté', async () => {
+    visit('#/documents', EDITOR, {
+      [DOCUMENTS]: {
+        body: {
+          documents: [fiche(1, { statut: 'a_decider', actif: false, ecole: null, nb_valeurs: 0 })],
+          demandes: [demande(5, { cree_le: '2020-01-01T00:00:00Z' })],
+        },
+      },
+    })
+    expect(await screen.findByText('1 document (non reconnue : 1).', {}, LATER)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Retenir/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/prévenez un administrateur/)).toBeInTheDocument()
   })
 
   it('refuse un fichier qui n’est pas un PDF déposé à la souris', async () => {
@@ -119,18 +175,19 @@ describe('documents', () => {
       [DOCUMENTS]: () => ({
         body: {
           documents: [fiche(1), fiche(2, { statut: 'a_decider', actif: false })],
-          demandes: asked ? [demande(9, { type: 'activation', document_id: 2 })] : [],
+          demandes: asked ? [demande(9, { type: 'activation', nom_fichier: null, document_id: 2 })] : [],
         },
       }),
       'POST /api/v1/documents/2/activation': () => {
         asked = true
-        return { status: 202, body: demande(9, { type: 'activation', document_id: 2 }) }
+        return { status: 202, body: demande(9, { type: 'activation', nom_fichier: null, document_id: 2 }) }
       },
     })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     await userEvent.click(await screen.findByRole('button', { name: 'Retenir NICE-2.pdf' }, LATER))
-    expect(confirm.mock.calls[0]?.[0]).toContain('à la place de NICE-1.pdf')
     expect(await screen.findByRole('button', { name: 'Changement en cours…' })).toBeDisabled()
+    expect(confirm.mock.calls[0]?.[0]).toContain('à la place de NICE-1.pdf')
+    expect(screen.getByText('Choix de NICE-2.pdf : en attente')).toBeInTheDocument()
   })
 })
 
@@ -210,6 +267,8 @@ describe('administration', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: /^En faire un exemple/ }, LATER))
     expect(screen.getByLabelText('Question')).toHaveFocus()
+    expect(screen.getByText(/Retirez toute donnée personnelle/)).toBeInTheDocument()
+    expect(screen.getByText(/jugée mauvaise/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer l’exemple' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Table inconnue.')
     await userEvent.clear(screen.getByLabelText('Requête SQL'))
@@ -237,6 +296,7 @@ describe('administration', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: /^Marquer comme traité/ }, LATER))
     expect(await screen.findByText('Aucun retour à traiter.')).toBeInTheDocument()
+    expect(screen.getByText('Retour traité.')).toHaveFocus()
   })
 
   it('met un exemple de côté puis le supprime', async () => {
@@ -260,7 +320,25 @@ describe('administration', () => {
     expect(await screen.findByText('Aucun exemple ajouté pour l’instant.')).toBeInTheDocument()
   })
 
-  it('crée un compte et change un rôle sans toucher au mot de passe', async () => {
+  it('n’envoie que le nom modifié, et demande confirmation avant de donner tous les droits', async () => {
+    visit('#/administration/comptes', ADMIN, {
+      'GET /api/v1/admin/users': { body: USERS },
+      'PATCH /api/v1/admin/users/2': { body: USERS[1] },
+    })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await userEvent.click(await screen.findByRole('button', { name: 'Modifier sacha@exemple.fr' }, LATER))
+    await userEvent.selectOptions(screen.getByLabelText('Rôle'), 'Administrateur')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le compte' }))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(sent.some((call) => call.method === 'PATCH')).toBe(false)
+    await userEvent.selectOptions(screen.getByLabelText('Rôle'), 'Lecteur')
+    await userEvent.type(screen.getByLabelText(/^Nom affiché/), 'Sacha')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le compte' }))
+    expect(await screen.findByText('Compte enregistré.')).toHaveFocus()
+    expect(sent.find((call) => call.method === 'PATCH')?.body).toEqual({ nom: 'Sacha' })
+  })
+
+  it('crée un compte et change un rôle sans toucher au reste', async () => {
     visit('#/administration/comptes', ADMIN, {
       'GET /api/v1/admin/users': { body: USERS },
       'POST /api/v1/admin/users': { status: 201, body: USERS[1] },
@@ -280,11 +358,6 @@ describe('administration', () => {
     await userEvent.selectOptions(screen.getByLabelText('Rôle'), 'Éditeur')
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le compte' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Il doit rester un administrateur.')
-    expect(sent.find((call) => call.method === 'PATCH')?.body).toEqual({
-      nom: '',
-      role: 'editeur',
-      actif: true,
-      password: null,
-    })
+    expect(sent.find((call) => call.method === 'PATCH')?.body).toEqual({ role: 'editeur' })
   })
 })

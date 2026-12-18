@@ -1,32 +1,41 @@
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useState } from 'react'
 import { getImportRequest, type ImportRequest } from '../api/client'
-import { addUploads, isOpen, retryUpload, UPLOADS_KEY, type Upload } from '../lib/uploads'
+import { plural } from '../lib/format'
+import { addUploads, isOpen, retryUploads, settleUpload, UPLOADS_KEY, type Upload } from '../lib/uploads'
+import { useNotice } from './Notice'
 
 const POLL_MS = 3000
+const RETRY_MS = 15_000
 const OUTCOMES: Record<string, string> = {
   extrait: 'importé',
-  a_decider: 'importé, à départager',
+  a_decider: 'importé, décision à prendre : voir le tableau',
   doublon: 'doublon d’une fiche déjà importée',
   deja_importe: 'déjà importé',
 }
 
-function describe(upload: Upload, request: ImportRequest | undefined): string {
+function describe(upload: Upload, request: ImportRequest | null | undefined): string {
   switch (upload.state) {
     case 'waiting':
       return 'en attente d’envoi'
     case 'sending':
       return 'envoi en cours…'
+    case 'paused':
+      return 'file d’import pleine, l’envoi reprendra tout seul'
     case 'known':
-      return `déjà importé sous le nom ${upload.known?.nom_fichier ?? upload.name}`
+      return upload.known && upload.known.nom_fichier !== upload.name
+        ? `déjà importé sous le nom ${upload.known.nom_fichier}`
+        : 'déjà importé'
+    case 'refused':
+      return `refusé. ${upload.error}`
     case 'failed':
-      return `refusé : ${upload.error}`
+      return `échec de l’envoi. ${upload.error}`
     case 'queued':
       if (request?.statut === 'en_cours') {
         return 'extraction en cours…'
       }
       if (request?.statut === 'echec') {
-        return `échec : ${request.detail}`
+        return `échec de l’import. ${request.detail}`
       }
       if (request?.statut === 'terminee') {
         return OUTCOMES[request.resultat ?? ''] ?? 'terminé'
@@ -37,38 +46,24 @@ function describe(upload: Upload, request: ImportRequest | undefined): string {
 
 function UploadLine({ upload, listed }: { upload: Upload; listed: ImportRequest | undefined }) {
   const client = useQueryClient()
-  // Une demande terminée quitte la liste des documents : son issue se lit à part.
+  const { key, request: id, outcome } = upload
+  // Une demande terminée quitte la liste des documents : son issue se lit à part, une seule fois.
   const followed = useQuery({
-    queryKey: ['import', upload.request],
-    queryFn: upload.request !== null && !listed ? () => getImportRequest(Number(upload.request)) : skipToken,
-    refetchInterval: (query) => (isOpen(query.state.data) ? POLL_MS : false),
+    queryKey: ['import', id],
+    queryFn: id !== null && !listed && !outcome ? () => getImportRequest(id) : skipToken,
+    refetchInterval: ({ state }) => (state.status === 'error' ? RETRY_MS : isOpen(state.data) ? POLL_MS : false),
   })
-  const request = listed ?? followed.data
-  const done = request?.statut === 'terminee'
+  const request = outcome ?? listed ?? followed.data
   useEffect(() => {
-    if (done) {
-      void client.invalidateQueries({ queryKey: ['documents'] })
+    if (request && !isOpen(request)) {
+      settleUpload(client, key, request)
     }
-  }, [client, done])
-  const failed = upload.state === 'failed' || request?.statut === 'echec'
+  }, [client, key, request])
+  const bad = upload.state === 'refused' || upload.state === 'failed' || request?.statut === 'echec'
   return (
-    <li>
-      <strong>{upload.name}</strong> : <span className={failed ? 'error' : undefined}>{describe(upload, request)}</span>
-      {upload.state === 'failed' && (
-        <>
-          {' '}
-          <button
-            type="button"
-            className="secondary"
-            aria-label={`Réessayer ${upload.name}`}
-            onClick={() => {
-              retryUpload(client, upload.key)
-            }}
-          >
-            Réessayer
-          </button>
-        </>
-      )}
+    <li aria-atomic="true">
+      <strong>{upload.name}</strong> : <span className={bad ? 'error' : undefined}>{describe(upload, request)}</span>
+      {followed.isError && !request && <span className="note"> (suivi impossible pour l’instant)</span>}
     </li>
   )
 }
@@ -77,9 +72,25 @@ function UploadLine({ upload, listed }: { upload: Upload; listed: ImportRequest 
 export function UploadPanel({ requests }: { requests: ImportRequest[] }) {
   const client = useQueryClient()
   const id = useId()
+  const [notice, say] = useNotice()
   const [over, setOver] = useState(false)
   const [refused, setRefused] = useState<string[]>([])
   const { data: uploads = [] } = useQuery<Upload[]>({ queryKey: UPLOADS_KEY, queryFn: skipToken, gcTime: Infinity })
+
+  const failed = uploads.filter((upload) => upload.state === 'failed').map((upload) => upload.key)
+
+  // Un PDF lâché à côté de la zone s'ouvrirait à la place de l'application.
+  useEffect(() => {
+    const ignore = (event: DragEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener('dragover', ignore)
+    window.addEventListener('drop', ignore)
+    return () => {
+      window.removeEventListener('dragover', ignore)
+      window.removeEventListener('drop', ignore)
+    }
+  }, [])
 
   function add(files: FileList | null) {
     const all = [...(files ?? [])]
@@ -137,6 +148,19 @@ export function UploadPanel({ requests }: { requests: ImportRequest[] }) {
           ))}
         </ul>
       )}
+      {failed.length > 0 && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            retryUploads(client, failed)
+            say('Nouvel essai en cours.')
+          }}
+        >
+          Réessayer {plural(failed.length, 'envoi', 'envois')}
+        </button>
+      )}
+      {notice}
     </section>
   )
 }

@@ -8,6 +8,7 @@ import {
   type Document,
   type Documents,
   type ImportRequest,
+  type Issue,
 } from '../api/client'
 import { ErrorBox } from '../components/ErrorBox'
 import { PageTitle } from '../components/PageTitle'
@@ -29,6 +30,15 @@ const STATUS: Record<Document['statut'], string> = {
 }
 const GRAVITY = { info: 'Information', avertissement: 'Avertissement', erreur: 'Erreur' }
 
+/** École ou campagne illisible : rien à départager, la fiche n'est rattachée à rien. */
+function unknown(document: Document): boolean {
+  return document.statut === 'a_decider' && (document.ecole === null || document.campagne === null)
+}
+
+function label(document: Document): string {
+  return unknown(document) ? 'Non reconnue' : STATUS[document.statut]
+}
+
 /** Fiche retenue pour la même école, source et campagne (F4). */
 function rival(document: Document, documents: Document[]): Document | undefined {
   return documents.find(
@@ -41,18 +51,10 @@ function rival(document: Document, documents: Document[]): Document | undefined 
   )
 }
 
-function Issues({ document }: { document: Document }) {
-  const issues = useQuery({ queryKey: ['issues', document.id], queryFn: () => listIssues(document.id) })
-  if (issues.isPending) {
-    return <p role="status">Chargement…</p>
-  }
-  if (issues.isError) {
-    return <ErrorBox error={issues.error} onRetry={() => void issues.refetch()} />
-  }
+function IssueList({ issues, document, name }: { issues: Issue[]; document: Document; name: string }) {
   return (
-    <ul aria-label={`Anomalies de ${document.nom_fichier}`}>
-      {issues.data.length === 0 && <li>Aucune anomalie.</li>}
-      {issues.data.map((issue, index) => (
+    <ul aria-label={name}>
+      {issues.map((issue, index) => (
         <li key={index}>
           <strong>{GRAVITY[issue.gravite]}</strong>
           {issue.section_code && `, section ${issue.section_code}`}
@@ -71,16 +73,51 @@ function Issues({ document }: { document: Document }) {
   )
 }
 
+function Issues({ document }: { document: Document }) {
+  const issues = useQuery({ queryKey: ['issues', document.id], queryFn: () => listIssues(document.id) })
+  if (issues.isPending) {
+    return <p role="status">Chargement…</p>
+  }
+  if (issues.isError) {
+    return <ErrorBox error={issues.error} onRetry={() => void issues.refetch()} />
+  }
+  const notes = issues.data.filter((issue) => issue.gravite === 'info')
+  const anomalies = issues.data.filter((issue) => issue.gravite !== 'info')
+  return (
+    <>
+      {anomalies.length === 0 ? (
+        <p>Aucune anomalie.</p>
+      ) : (
+        <IssueList issues={anomalies} document={document} name={`Anomalies de ${document.nom_fichier}`} />
+      )}
+      {notes.length > 0 && (
+        <details>
+          <summary>{plural(notes.length, 'information d’extraction', 'informations d’extraction')}</summary>
+          <IssueList issues={notes} document={document} name={`Informations de ${document.nom_fichier}`} />
+        </details>
+      )}
+    </>
+  )
+}
+
 function Row({ document, data, editable }: { document: Document; data: Documents; editable: boolean }) {
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const activate = useMutation({
-    mutationFn: () => activateDocument(document.id),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['documents'] }),
+    mutationFn: async () => {
+      // La fiche remplacée est nommée d'après une liste relue à l'instant.
+      const { documents } = await client.query({ queryKey: ['documents'], queryFn: listDocuments, staleTime: 0 })
+      const current = rival(document, documents)
+      const replaced = current ? ` à la place de ${current.nom_fichier}` : ''
+      if (window.confirm(`Retenir ${document.nom_fichier}${replaced} ? Les réponses utiliseront ses valeurs.`)) {
+        await activateDocument(document.id)
+        await client.invalidateQueries({ queryKey: ['documents'] })
+      }
+    },
   })
   const other = rival(document, data.documents)
   const asked = data.demandes.some((request) => request.document_id === document.id && isOpen(request))
-  const choosable = document.statut === 'a_decider' && document.ecole !== null && document.campagne !== null
+  const choosable = document.statut === 'a_decider' && !unknown(document)
 
   return (
     <Fragment>
@@ -94,11 +131,12 @@ function Row({ document, data, editable }: { document: Document; data: Documents
         <td className="number">{document.campagne ?? MISSING}</td>
         <td>{document.source === 'inconnue' ? MISSING : document.source.toUpperCase()}</td>
         <td>
-          <span className={`status status--${document.statut}`}>{STATUS[document.statut]}</span>
+          <span className={`status status--${document.statut}`}>{label(document)}</span>
           {document.statut === 'extrait' && !document.actif && <span className="note"> (non retenu)</span>}
+          {unknown(document) && <span className="note status__detail">Ses valeurs ne sont pas utilisées.</span>}
           {document.detail && <span className="note status__detail">{document.detail}</span>}
         </td>
-        <td className="number">{NUMBER.format(document.nb_valeurs)}</td>
+        <td className="number">{document.actif ? NUMBER.format(document.nb_valeurs) : MISSING}</td>
         <td className="number">
           <button
             type="button"
@@ -118,34 +156,35 @@ function Row({ document, data, editable }: { document: Document; data: Documents
       {choosable && editable && (
         <tr>
           <td colSpan={COLUMNS}>
-            {other
-              ? `${other.nom_fichier} est déjà retenu pour cette école, cette source et cette campagne. `
-              : 'Aucune fiche n’est retenue pour cette école, cette source et cette campagne. '}
-            <button
-              type="button"
-              className="secondary"
-              disabled={asked || activate.isPending}
-              onClick={() => {
-                const replaced = other ? ` à la place de ${other.nom_fichier}` : ''
-                if (window.confirm(`Retenir ${document.nom_fichier}${replaced} ? Les réponses utiliseront ses valeurs.`)) {
+            <div className="row-detail">
+              {other
+                ? `${other.nom_fichier} est déjà retenu pour cette école, cette source et cette campagne. `
+                : 'Aucune fiche n’est retenue pour cette école, cette source et cette campagne. '}
+              <button
+                type="button"
+                className="secondary"
+                disabled={asked || activate.isPending}
+                onClick={() => {
                   activate.mutate()
-                }
-              }}
-            >
-              {asked ? 'Changement en cours…' : `Retenir ${document.nom_fichier}`}
-            </button>
-            {activate.isError && (
-              <p role="alert" className="error">
-                {activate.error.message}
-              </p>
-            )}
+                }}
+              >
+                {asked ? 'Changement en cours…' : `Retenir ${document.nom_fichier}`}
+              </button>
+              {activate.isError && (
+                <p role="alert" className="error">
+                  {activate.error.message}
+                </p>
+              )}
+            </div>
           </td>
         </tr>
       )}
       {open && (
         <tr>
           <td colSpan={COLUMNS}>
-            <Issues document={document} />
+            <div className="row-detail">
+              <Issues document={document} />
+            </div>
           </td>
         </tr>
       )}
@@ -153,7 +192,17 @@ function Row({ document, data, editable }: { document: Document; data: Documents
   )
 }
 
-function Requests({ requests }: { requests: ImportRequest[] }) {
+const SLOW_MS = 10 * 60_000
+
+/** Rien n'avance alors qu'une demande attend depuis longtemps : le service d'import est sans doute arrêté. */
+function stalled(requests: ImportRequest[], now: number): boolean {
+  return (
+    !requests.some((request) => request.statut === 'en_cours') &&
+    requests.some((request) => request.statut === 'en_attente' && now - Date.parse(request.cree_le) > SLOW_MS)
+  )
+}
+
+function Requests({ requests, documents }: { requests: ImportRequest[]; documents: Document[] }) {
   if (requests.length === 0) {
     return null
   }
@@ -163,8 +212,11 @@ function Requests({ requests }: { requests: ImportRequest[] }) {
       <ul>
         {requests.map((request) => (
           <li key={request.id}>
-            {request.type === 'import' ? 'Import' : 'Changement de fiche'}
-            {request.nom_fichier && ` de ${request.nom_fichier}`} :{' '}
+            {request.type === 'import' ? 'Import de ' : 'Choix de '}
+            {request.nom_fichier ??
+              documents.find((document) => document.id === request.document_id)?.nom_fichier ??
+              'fiche inconnue'}{' '}
+            :{' '}
             {request.statut === 'echec' ? (
               <span className="error">échec. {request.detail}</span>
             ) : request.statut === 'en_cours' ? (
@@ -180,11 +232,12 @@ function Requests({ requests }: { requests: ImportRequest[] }) {
 }
 
 function summary(documents: Document[]): string {
-  const counts = (Object.keys(STATUS) as Document['statut'][])
-    .map((status) => ({ status, count: documents.filter((document) => document.statut === status).length }))
-    .filter(({ count }) => count > 0)
-    .map(({ status, count }) => `${STATUS[status].toLowerCase()} : ${String(count)}`)
-  return `${plural(documents.length, 'document', 'documents')} (${counts.join(', ')}).`
+  const counts = new Map<string, number>()
+  for (const document of documents) {
+    counts.set(label(document), (counts.get(label(document)) ?? 0) + 1)
+  }
+  const parts = [...counts].map(([name, count]) => `${name.toLowerCase()} : ${String(count)}`)
+  return `${plural(documents.length, 'document', 'documents')} (${parts.join(', ')}).`
 }
 
 /** Fiches importées, leur état, leurs anomalies, et l'import pour les éditeurs (F1, F4, F5). */
@@ -195,7 +248,13 @@ export default function DocumentsPage() {
   const documents = useQuery({
     queryKey: ['documents'],
     queryFn: listDocuments,
-    refetchInterval: (query) => (query.state.data?.demandes.some(isOpen) ? 3000 : false),
+    refetchInterval: ({ state }) => {
+      const requests = state.data?.demandes ?? []
+      if (!requests.some(isOpen)) {
+        return false
+      }
+      return stalled(requests, state.dataUpdatedAt) ? 30_000 : 3000
+    },
   })
   const sent = client.getQueryData<Upload[]>(UPLOADS_KEY)?.map((upload) => upload.request) ?? []
   return (
@@ -206,7 +265,15 @@ export default function DocumentsPage() {
       {documents.isError && <ErrorBox error={documents.error} onRetry={() => void documents.refetch()} />}
       {documents.data && (
         <>
-          <Requests requests={documents.data.demandes.filter((request) => !sent.includes(request.id))} />
+          {stalled(documents.data.demandes, documents.dataUpdatedAt) && (
+            <p role="status" className="error">
+              Les imports n’avancent plus depuis plusieurs minutes : prévenez un administrateur.
+            </p>
+          )}
+          <Requests
+            requests={documents.data.demandes.filter((request) => !sent.includes(request.id))}
+            documents={documents.data.documents}
+          />
           {documents.data.documents.length === 0 ? (
             <p>Aucune fiche importée pour l’instant.</p>
           ) : (
@@ -222,7 +289,7 @@ export default function DocumentsPage() {
                       <th scope="col">Campagne</th>
                       <th scope="col">Source</th>
                       <th scope="col">État</th>
-                      <th scope="col">Valeurs</th>
+                      <th scope="col">Valeurs utilisées</th>
                       <th scope="col">Anomalies</th>
                       <th scope="col">Durée</th>
                       <th scope="col">Importée le</th>

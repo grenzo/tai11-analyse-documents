@@ -9,6 +9,8 @@ export interface ExampleDraft {
   id?: number
   /** Réponse du journal à promouvoir : son retour sera marqué comme traité. */
   requestId?: string
+  /** Requête signalée comme fausse par un utilisateur. */
+  flagged?: boolean
 }
 
 /** Question et requête d'un exemple ; le serveur valide et exécute le SQL avant d'enregistrer (F44). */
@@ -65,7 +67,13 @@ export function ExampleForm({ initial, onClose }: { initial: ExampleDraft; onClo
           setSql(event.target.value)
         }}
       />
-      <p className="note">La requête est vérifiée puis exécutée en lecture seule avant d’être enregistrée.</p>
+      {initial.flagged && (
+        <p className="box warnings">Cette réponse a été jugée mauvaise : corrigez la requête avant d’enregistrer.</p>
+      )}
+      <p className="note">
+        Retirez toute donnée personnelle : l’exemple est conservé sans limite de durée et envoyé au modèle de langage
+        avec les questions proches. L’API vérifie que la requête s’exécute en lecture seule, pas qu’elle est juste.
+      </p>
       {save.isError && (
         <p role="alert" className="error">
           {save.error.message}

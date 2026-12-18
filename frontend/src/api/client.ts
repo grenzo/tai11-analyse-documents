@@ -86,6 +86,9 @@ export async function renewSession(): Promise<boolean> {
 }
 
 async function send(path: string, init: RequestInit = {}, replay = true): Promise<Response> {
+  const sender = current?.user.id
+  // Une réponse tardive d'un compte déjà parti ne concerne pas le suivant.
+  const sameAccount = () => current?.user.id === sender
   const headers = new Headers(init.headers)
   if (init.body != null && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
@@ -111,10 +114,10 @@ async function send(path: string, init: RequestInit = {}, replay = true): Promis
     throw new ApiError(response.status, 'http_error', 'Erreur du serveur', message)
   }
   // Refusée avant tout traitement : la rejouer une fois ne pose pas la question deux fois.
-  if (body.code === 'csrf_failed' && replay && (await renewSession())) {
+  if (body.code === 'csrf_failed' && replay && sameAccount() && (await renewSession()) && sameAccount()) {
     return send(path, init, false)
   }
-  if (body.code === 'authentication_required') {
+  if (body.code === 'authentication_required' && sameAccount()) {
     onSessionLost?.()
   }
   const wait = Number(response.headers.get('Retry-After') ?? 0)

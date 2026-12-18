@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { getStatistics, listFeedback, markHandled, type FeedbackItem, type Result, type Statistics } from '../api/client'
 import { ErrorBox } from '../components/ErrorBox'
 import { ExampleForm } from '../components/ExampleForm'
+import { useNotice } from '../components/Notice'
 import { ResultChart } from '../components/ResultChart'
 import { ResultTable } from '../components/ResultTable'
 import { SqlBlock } from '../components/SqlBlock'
@@ -62,17 +63,28 @@ function Tiles({ statistics }: { statistics: Statistics }) {
   )
 }
 
-function Feedback({ item }: { item: FeedbackItem }) {
+const STATUS: Record<string, string> = {
+  answered: 'Réponse',
+  empty: 'Résultat vide',
+  clarification: 'Demande de précision',
+  abstention: 'Abstention',
+  error: 'Erreur',
+}
+
+function Feedback({ item, flagged, say }: { item: FeedbackItem; flagged: boolean; say: (text: string) => void }) {
   const client = useQueryClient()
   const [editing, setEditing] = useState(false)
   const handle = useMutation({
     mutationFn: () => markHandled(item.request_id),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['admin'] }),
+    onSuccess: () => {
+      say('Retour traité.')
+      return client.invalidateQueries({ queryKey: ['admin'] })
+    },
   })
   return (
     <li className="box">
       <h3>{item.question}</h3>
-      <p className="note">Donné le {DATE.format(new Date(item.cree_le))}</p>
+      <p className="note">{STATUS[item.statut] ?? item.statut}, retour donné le {DATE.format(new Date(item.cree_le))}</p>
       {item.commentaire && (
         <p>
           <strong>Commentaire :</strong> {item.commentaire}
@@ -81,9 +93,10 @@ function Feedback({ item }: { item: FeedbackItem }) {
       {item.sql && <SqlBlock sql={item.sql} />}
       {editing ? (
         <ExampleForm
-          initial={{ question: item.question, sql: item.sql ?? '', requestId: item.request_id }}
-          onClose={() => {
+          initial={{ question: item.question, sql: item.sql ?? '', requestId: item.request_id, flagged }}
+          onClose={(saved) => {
             setEditing(false)
+            say(saved ? 'Exemple enregistré, retour traité.' : 'Saisie annulée.')
           }}
         />
       ) : (
@@ -124,6 +137,7 @@ function Feedback({ item }: { item: FeedbackItem }) {
 /** Indicateurs d'usage et retours à traiter (F31, F43). */
 export function AdminActivity() {
   const id = useId()
+  const [notice, say] = useNotice()
   const [days, setDays] = useState(30)
   const [note, setNote] = useState<'-1' | '1'>('-1')
   const statistics = useQuery({ queryKey: ['admin', 'stats', days], queryFn: () => getStatistics(days) })
@@ -153,6 +167,10 @@ export function AdminActivity() {
           <>
             <p className="note">Depuis le {DAY.format(new Date(statistics.data.depuis))}.</p>
             <Tiles statistics={statistics.data} />
+            <p className="note">
+              Succès : réponses et résultats vides, sur toutes les questions. Abstention : sur les questions sans erreur.
+              Les retours à traiter sont comptés depuis le début.
+            </p>
             {statistics.data.questions > 0 && (
               <div className="box">
                 <h2>Issue des questions</h2>
@@ -165,6 +183,7 @@ export function AdminActivity() {
       </section>
       <section aria-label="Retours à traiter">
         <h2>Retours à traiter</h2>
+        {notice}
         <div className="toolbar" role="group" aria-label="Type de retour">
           {(
             [
@@ -196,7 +215,7 @@ export function AdminActivity() {
             </p>
             <ul className="plain-list">
               {feedback.data.map((item) => (
-                <Feedback key={item.request_id} item={item} />
+                <Feedback key={item.request_id} item={item} flagged={note === '-1'} say={say} />
               ))}
             </ul>
           </>

@@ -441,7 +441,8 @@ td {
 
 .topbar nav {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   margin-right: auto;
 }
 
@@ -662,6 +663,7 @@ td {
 
 .dropzone {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   padding: 1.25rem;
   background: var(--surface);
@@ -672,6 +674,18 @@ td {
 .dropzone--over {
   border-color: var(--accent);
   border-style: solid;
+}
+
+.notice:empty {
+  margin: 0;
+}
+
+/* Reste lisible sans faire défiler le tableau qui la contient. */
+.row-detail {
+  position: sticky;
+  left: 0.75rem;
+  width: fit-content;
+  max-width: calc(100vw - 7rem);
 }
 
 .uploads {
@@ -747,8 +761,11 @@ td {
   list-style: none;
 }
 
-.plain-list h3 {
+.plain-list h2,
+.plain-list h3,
+.panel h2 {
   margin: 0;
+  font-size: 1.05rem;
 }
 
 textarea.code {

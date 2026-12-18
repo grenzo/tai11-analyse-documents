@@ -2,12 +2,33 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
 import { createUser, listUsers, updateUser, type Role, type User } from '../api/client'
 import { ErrorBox } from '../components/ErrorBox'
+import { useNotice } from '../components/Notice'
 import { useSession } from '../session'
 
 const ROLES: Record<Role, string> = { lecteur: 'Lecteur', editeur: 'Éditeur', admin: 'Administrateur' }
 const MIN_PASSWORD = 12
 
-function UserForm({ user, onClose }: { user: User | null; onClose: () => void }) {
+type Changes = Parameters<typeof updateUser>[1]
+
+/** Champs réellement modifiés : renvoyer les autres annulerait le changement d'un autre administrateur. */
+function changes(user: User, form: Pick<User, 'nom' | 'role' | 'actif'>, password: string): Changes {
+  return {
+    ...(form.nom.trim() !== user.nom && { nom: form.nom }),
+    ...(form.role !== user.role && { role: form.role }),
+    ...(form.actif !== user.actif && { actif: form.actif }),
+    ...(password && { password }),
+  }
+}
+
+/** Question à poser avant un changement lourd de conséquences, sinon null. */
+function warning(user: User | null, email: string, role: Role, actif: boolean): string | null {
+  if (role === 'admin' && user?.role !== 'admin') {
+    return `Donner tous les droits d’administration à ${email} ?`
+  }
+  return user?.actif && !actif ? `Fermer le compte ${email} ? Ses sessions seront coupées.` : null
+}
+
+function UserForm({ user, onClose }: { user: User | null; onClose: (saved: boolean) => void }) {
   const { session } = useSession()
   const client = useQueryClient()
   const id = useId()
@@ -24,23 +45,35 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
     gcTime: 0, // le mot de passe saisi ne reste pas en mémoire
     mutationFn: () =>
       user
-        ? updateUser(user.id, { nom, role, actif, password: password || null })
+        ? updateUser(user.id, changes(user, { nom, role, actif }, password))
         : createUser({ email, nom, role, password }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['admin', 'users'] })
-      onClose()
+      if (user && user.id === session?.user.id) {
+        void client.invalidateQueries({ queryKey: ['session'] }) // nom affiché en haut de page
+      }
+      onClose(true)
     },
   })
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!save.isPending) {
+    if (save.isPending) {
+      return
+    }
+    if (user && Object.keys(changes(user, { nom, role, actif }, password)).length === 0) {
+      onClose(false)
+      return
+    }
+    const question = warning(user, user?.email ?? email, role, actif)
+    if (question === null || window.confirm(question)) {
       save.mutate()
     }
   }
 
   return (
-    <form onSubmit={submit} className="panel" aria-label={user ? `Modifier ${user.email}` : 'Nouveau compte'}>
+    <form onSubmit={submit} className="panel" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{user ? `Modifier ${user.email}` : 'Nouveau compte'}</h2>
       {!user && (
         <>
           <label htmlFor={`${id}-email`}>Adresse électronique</label>
@@ -113,7 +146,7 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
         </label>
       )}
       {user && user.id === session?.user.id && (
-        <p className="note">C’est votre compte : changer son rôle ou son mot de passe ferme votre session.</p>
+        <p className="note">C’est votre compte : changer son rôle ou son mot de passe, ou le fermer, coupe votre session.</p>
       )}
       {save.isError && (
         <p role="alert" className="error">
@@ -122,7 +155,13 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
       )}
       <div className="toolbar">
         <button type="submit">{save.isPending ? 'Enregistrement…' : 'Enregistrer le compte'}</button>
-        <button type="button" className="secondary" onClick={onClose}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            onClose(false)
+          }}
+        >
           Annuler
         </button>
       </div>
@@ -132,10 +171,12 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
 
 /** Comptes et rôles (F41) ; un compte se ferme, il ne se supprime pas. */
 export function AdminUsers() {
+  const [notice, say] = useNotice()
   const [edited, setEdited] = useState<User | 'new' | null>(null)
   const users = useQuery({ queryKey: ['admin', 'users'], queryFn: listUsers })
-  const close = () => {
+  const close = (saved: boolean) => {
     setEdited(null)
+    say(saved ? 'Compte enregistré.' : 'Aucun changement.')
   }
   return (
     <section aria-label="Comptes">
@@ -143,6 +184,7 @@ export function AdminUsers() {
         Un lecteur pose des questions et lit les tableaux partagés ; un éditeur crée aussi des tableaux et importe des
         fiches ; un administrateur gère en plus les comptes et les exemples.
       </p>
+      {notice}
       {edited === null ? (
         <button
           type="button"

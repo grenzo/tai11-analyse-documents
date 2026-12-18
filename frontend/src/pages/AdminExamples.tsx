@@ -3,15 +3,22 @@ import { useState } from 'react'
 import { deleteExample, listExamples, updateExample, type Example } from '../api/client'
 import { ErrorBox } from '../components/ErrorBox'
 import { ExampleForm } from '../components/ExampleForm'
+import { useNotice } from '../components/Notice'
 import { SqlBlock } from '../components/SqlBlock'
 import { plural } from '../lib/format'
 
-function Item({ example }: { example: Example }) {
+function Item({ example, say }: { example: Example; say: (text: string) => void }) {
   const client = useQueryClient()
   const [editing, setEditing] = useState(false)
-  const refresh = () => client.invalidateQueries({ queryKey: ['admin', 'examples'] })
-  const toggle = useMutation({ mutationFn: () => updateExample(example.id, { actif: !example.actif }), onSuccess: refresh })
-  const remove = useMutation({ mutationFn: () => deleteExample(example.id), onSuccess: refresh })
+  const done = (text: string) => () => {
+    say(text)
+    return client.invalidateQueries({ queryKey: ['admin', 'examples'] })
+  }
+  const toggle = useMutation({
+    mutationFn: () => updateExample(example.id, { actif: !example.actif }),
+    onSuccess: done(example.actif ? 'Exemple mis de côté.' : 'Exemple réactivé.'),
+  })
+  const remove = useMutation({ mutationFn: () => deleteExample(example.id), onSuccess: done('Exemple supprimé.') })
   const error = toggle.error ?? remove.error
   const busy = toggle.isPending || remove.isPending
   if (editing) {
@@ -19,8 +26,9 @@ function Item({ example }: { example: Example }) {
       <li className="box">
         <ExampleForm
           initial={example}
-          onClose={() => {
+          onClose={(saved) => {
             setEditing(false)
+            say(saved ? 'Exemple enregistré.' : 'Saisie annulée.')
           }}
         />
       </li>
@@ -28,7 +36,7 @@ function Item({ example }: { example: Example }) {
   }
   return (
     <li className="box">
-      <h3>{example.question}</h3>
+      <h2>{example.question}</h2>
       <p className="note">
         {example.actif ? 'Utilisé par le moteur' : 'Mis de côté'}, {plural(example.nb_lignes, 'ligne', 'lignes')} à la
         dernière vérification
@@ -78,6 +86,7 @@ function Item({ example }: { example: Example }) {
 
 /** Exemples que le moteur montre au modèle de langage pour l'aider à écrire ses requêtes (F44). */
 export function AdminExamples() {
+  const [notice, say] = useNotice()
   const [adding, setAdding] = useState(false)
   const examples = useQuery({ queryKey: ['admin', 'examples'], queryFn: listExamples })
   return (
@@ -85,11 +94,13 @@ export function AdminExamples() {
       <p>
         Le moteur s’inspire des exemples proches de chaque question. Ceux livrés avec le moteur ne sont pas listés ici.
       </p>
+      {notice}
       {adding ? (
         <ExampleForm
           initial={{ question: '', sql: '' }}
-          onClose={() => {
+          onClose={(saved) => {
             setAdding(false)
+            say(saved ? 'Exemple enregistré.' : 'Saisie annulée.')
           }}
         />
       ) : (
@@ -109,7 +120,7 @@ export function AdminExamples() {
           {examples.data.length === 0 && <p className="note">Aucun exemple ajouté pour l’instant.</p>}
           <ul className="plain-list">
             {examples.data.map((example) => (
-              <Item key={example.id} example={example} />
+              <Item key={example.id} example={example} say={say} />
             ))}
           </ul>
         </>
