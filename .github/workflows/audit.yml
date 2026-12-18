@@ -1,0 +1,44 @@
+# Failles connues dans les dépendances figées (modèle de menace, T13).
+name: Audit des dépendances
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # une faille peut être publiée sans que le dépôt change
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Dépendances Python (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - name: Liste exacte de uv.lock, empreintes comprises
+        run: uv export --quiet --frozen --all-packages --no-emit-workspace --output-file "$RUNNER_TEMP/requirements.txt"
+      - name: pip-audit
+        run: uvx pip-audit@2.10.1 --requirement "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
+
+  npm:
+    name: Dépendances npm (npm audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Code livré au navigateur, toute gravité
+        run: npm audit --omit=dev
+      - name: Outils de développement compris, gravité haute ou critique
+        run: npm audit --audit-level=high
