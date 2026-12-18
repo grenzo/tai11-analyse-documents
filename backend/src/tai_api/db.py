@@ -1,7 +1,7 @@
 """Schéma `app` (SQLAlchemy Core) : comptes, sessions, journal, retours, tableaux de bord.
 
 Le schéma appartient au backend ; ses tables sont créées par les migrations
-`0005` et `0006` de la chaîne Alembic commune (`tai-ingest --migrer-seulement`), et un test
+`0005`, `0006` et `0008` de la chaîne Alembic commune (`tai-ingest --migrer-seulement`), et un test
 d'intégration vérifie que ce modèle et la base concordent. Rôle de connexion de
 l'API : `app_rw`, lecture-écriture sur `app` seulement (ADR 0007).
 """
@@ -198,6 +198,23 @@ partages = Table(
     _user_fk("utilisateur_id", primary_key=True),
     _now(),
     Index("ix_partages_utilisateur_id", "utilisateur_id"),
+)
+
+
+# Exemples few-shot ajoutés par l'administration (F31, F44). Sans lien vers la question du journal
+# dont ils viennent (F42).
+exemples_few_shot = Table(
+    "exemples_few_shot",
+    metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("question", Text, nullable=False),
+    Column("sql", Text, nullable=False),
+    Column("actif", Boolean, nullable=False, server_default=text("true")),
+    Column("nb_lignes", Integer, nullable=False),  # à la dernière vérification
+    _now(),
+    _now("modifie_le"),
+    CheckConstraint("length(question) BETWEEN 1 AND 500", name="question_courte"),
+    CheckConstraint("length(sql) BETWEEN 1 AND 2000", name="sql_court"),
 )
 
 

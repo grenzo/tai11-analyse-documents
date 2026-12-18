@@ -76,7 +76,7 @@ Les bancs publics (BIRD, Spider 2.0) contiennent une part notable d'erreurs d'an
 ### 2.5 Découpage
 
 - **Dev 60 % / test 40 %**, stratifié par catégorie et difficulté, graine `20270127`.
-- Les prompts, les exemples few-shot et les seuils de confiance **se règlent uniquement sur dev**. Les exemples few-shot de `app.few_shot_examples` ne doivent recouper aucune question de test (contrôle automatique : similarité cosinus < 0,9 et SQL différent ; `ExampleStore.overlapping`, que le banc appelle avant toute mesure et qui bloque la mesure si la liste n'est pas vide).
+- Les prompts, les exemples few-shot et les seuils de confiance **se règlent uniquement sur dev**. Le banc n'utilise que les exemples livrés avec le code, jamais ceux ajoutés dans l'interface (ADR 0010) ; ils ne doivent recouper aucune question de test (contrôle automatique : similarité cosinus < 0,9 et SQL différent ; `ExampleStore.overlapping`, que le banc appelle avant toute mesure et qui bloque la mesure si la liste n'est pas vide).
 - Le jeu de test est rendu illisible pour Claude Code (règle `deny` sur `eval/dataset/test/**`) et n'est utilisé qu'au travers de `make bench-test`, qui n'affiche que des métriques agrégées. Il est **évalué une seule fois**, après le gel du code (J8).
 
 ## 3. Systèmes comparés

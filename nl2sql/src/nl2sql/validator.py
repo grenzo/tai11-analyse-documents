@@ -56,6 +56,9 @@ MAX_SCOPES = 8  # les 19 questions de référence en utilisent 3 au plus
 MAX_GROWTH_OPERANDS = 16  # croissance d'une valeur bornée à 2^8 par imbrication
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")  # sqlglot souligne ses erreurs pour un terminal
+
+
 class SQLRejectedError(ValueError):
     """Requête refusée. `code` est stable (journal des refus) ; `detail` s'adresse au LLM."""
 
@@ -284,11 +287,12 @@ def _check(tree: exp.Expression | None, allowed: frozenset[str]) -> tuple[str, .
     return _check_tables(tree, allowed)
 
 
-def _parse(sql: str) -> exp.Expression:
+def parse_query(sql: str) -> exp.Expression:
+    """Arbre d'une requête unique, identifiants en minuscules ; ne dit rien de sa sûreté."""
     try:
         statements = [s for s in sqlglot.parse(sql, read=DIALECT) if s is not None]
     except SqlglotError as error:
-        raise SQLRejectedError("syntaxe", f"SQL invalide : {error}") from error
+        raise SQLRejectedError("syntaxe", f"SQL invalide : {_ANSI.sub('', str(error))}") from error
     if not statements:
         raise SQLRejectedError("requete_vide", "aucune instruction SQL")
     if len(statements) != 1:
@@ -334,12 +338,12 @@ def validate_sql(
 
 
 def _validate(sql: str, allowed: frozenset[str], max_rows: int) -> ValidatedSQL:
-    tree = _parse(sql)
+    tree = parse_query(sql)
     tables = _check(tree, allowed)
     tree, limit_added = _apply_limit(tree, max_rows)
     safe_sql = tree.sql(dialect=DIALECT, comments=False)
     # Seconde passe sur le texte régénéré : aucun écart entre ce qui est vérifié et ce qui est exécuté.
-    reparsed = _parse(safe_sql)
+    reparsed = parse_query(safe_sql)
     limit = _limit_value(reparsed)
     if _check(reparsed, allowed) != tables or limit is None or limit > max_rows + 1:
         raise SQLRejectedError("analyse_impossible", "la requête régénérée diffère de la requête validée")

@@ -261,7 +261,7 @@ erDiagram
 | `widgets` | question, requête SQL validée (jamais le résultat), type de graphique, confiance à l'épinglage, position et taille ; aucun lien vers le journal (il lèverait la pseudonymisation) | F33 à F36 |
 | `partages` | comptes qui lisent un tableau de bord sans pouvoir le modifier | F37 |
 
-À venir avec ses routes : `exemples_few_shot` (avec un vecteur `pgvector` de la question : F44). L'extension `vector` est déjà installée, dans le schéma `app`, que `nl2sql_reader` ne voit pas.
+`exemples_few_shot` (F31, F44, migration `0008`) : question, SQL validé et exécuté, nombre de lignes à la dernière vérification, actif ou mis de côté. Sans lien vers la question du journal dont il vient, et sans vecteur : la sélection est lexicale ([ADR 0010](adr/0010-curation-des-exemples-few-shot.md)). L'extension `vector` reste installée, dans le schéma `app`, que `nl2sql_reader` ne voit pas.
 
 ### 3.5 Schéma `depot` : la file d'attente des imports (lot B1)
 

@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
+from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from nl2sql.contract import ChartSuggestion, ChartType
@@ -20,6 +21,10 @@ Email = Annotated[
     ),
 ]
 Password = Annotated[str, Field(min_length=1, max_length=256)]
+
+
+# Identifiant de ligne dans une adresse : au-delà, PostgreSQL lèverait une erreur (500).
+RowId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 
 
 class _Model(BaseModel):
@@ -245,3 +250,35 @@ class IssueOut(_Model):
     code: str
     gravite: Literal["info", "avertissement", "erreur"]
     message: str
+
+
+# --- Exemples few-shot (F31, F44) ----------------------------------------------------------
+
+ExampleQuestion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+# Large ici (borne du validateur) : c'est la requête normalisée qui compte, 2000 caractères au plus, et son
+# refus est expliqué (`sql_refused`).
+ExampleSQL = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
+
+
+class ExampleCreate(_Model):
+    question: ExampleQuestion
+    sql: ExampleSQL
+    request_id: UUID | None = Field(
+        default=None, description="Question du journal dont l'exemple vient : son retour est marqué traité."
+    )
+
+
+class ExampleUpdate(_Model):
+    question: ExampleQuestion | None = None
+    sql: ExampleSQL | None = None
+    actif: bool | None = None
+
+
+class ExampleOut(_Model):
+    id: int
+    question: str
+    sql: str
+    actif: bool = Field(description="Faux : mis de côté, le moteur ne s'en sert pas.")
+    nb_lignes: int = Field(description="Lignes rendues par la requête à sa dernière vérification.")
+    cree_le: datetime
+    modifie_le: datetime

@@ -10,9 +10,14 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from pipeline_fakes import FakeLLM, generation
 from sqlalchemy import Engine, create_engine, text
 
+from nl2sql.contract import QuestionRequest
+from nl2sql.engine import SQLRefusedError
 from nl2sql.filters import FilterName, Filters
+from nl2sql.pipeline import PipelineEngine
+from nl2sql.prompts import Generation
 from nl2sql.replay import Replay, replay
 from nl2sql.sandbox import execute
 from nl2sql.schema import SchemaCatalog
@@ -143,6 +148,36 @@ def test_sources_du_widget_filtre(run: Run) -> None:
     assert filtered.filters_applied == [FilterName.ECOLE, FilterName.RESEAU_POLYTECH]
     assert filtered.sources
     assert all("Angers" in source.title for source in filtered.sources)
+
+
+def test_exemple_verifie_puis_montre_au_llm(filled: Engine, reader_url: str) -> None:
+    """F31, F44, de bout en bout : SQL exécuté sous `nl2sql_reader`, exemple en base, prompt du moteur."""
+    from starlette.datastructures import State  # noqa: PLC0415
+
+    from tai_api import examples  # noqa: PLC0415
+    from tai_api.freshness import EngineRefresher  # noqa: PLC0415
+
+    llm = FakeLLM({Generation: [generation()]})
+    catalog = SchemaCatalog.from_database(reader_url, samples=False)
+    engine = PipelineEngine(
+        catalog, llm, executor=lambda query: execute(query, url=reader_url), allow_request_strategy=True
+    )  # type: ignore[arg-type]
+    checked = engine.check(f"{HDR} WHERE ecole = 'ANGERS' -- à vérifier")
+    assert (checked.sql, checked.row_count) == (f"{HDR} WHERE ecole = 'ANGERS'", 2)
+    for refused in ("SELECT hdr FROM personnels_inconnus", "SELECT nexistepas FROM recherche_innovation"):
+        with pytest.raises(SQLRefusedError):
+            engine.check(refused)
+
+    app = State({"engine": engine})
+    refresher = EngineRefresher(filled)
+    try:
+        with filled.begin() as conn:
+            examples.add(conn, "Combien de HDR à Angers ?", checked.sql, checked.row_count)
+        refresher.current(app).ask(QuestionRequest(question="Combien de HDR à Nice ?", strategy="s2"))
+    finally:
+        with filled.begin() as conn:
+            conn.execute(text("DELETE FROM app.exemples_few_shot"))
+    assert checked.sql in llm.of(Generation)[0].messages[0].content
 
 
 def test_le_widget_suit_une_nouvelle_ingestion(run: Run, filled: Engine) -> None:

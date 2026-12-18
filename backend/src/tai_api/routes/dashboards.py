@@ -33,6 +33,7 @@ from tai_api.schemas import (
     DashboardOut,
     DashboardTitle,
     LayoutItem,
+    RowId,
     ShareCreate,
     ShareOut,
     SourceCode,
@@ -347,7 +348,7 @@ def add_share(dashboard_id: uuid.UUID, body: ShareCreate, session: Editor, db: D
 @router.delete(
     "/{dashboard_id}/shares/{user_id}", status_code=status.HTTP_204_NO_CONTENT, responses=problems(*ERRORS)
 )
-def remove_share(dashboard_id: uuid.UUID, user_id: int, session: Reader, db: Db) -> None:
+def remove_share(dashboard_id: uuid.UUID, user_id: RowId, session: Reader, db: Db) -> None:
     """Retire un partage de son tableau, même si on n'est plus éditeur."""
     with db.begin() as conn:
         _owned(conn, dashboard_id, session)

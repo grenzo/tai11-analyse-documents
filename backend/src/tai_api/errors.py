@@ -16,7 +16,7 @@ DESCRIPTIONS: dict[int, str] = {
     "atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision",
     413: "Fichier trop volumineux",
     415: "Type de contenu refusé : JSON attendu, ou PDF pour un import",
-    422: "Paramètre ou nom de fichier refusé",
+    422: "Entrée refusée : paramètre, nom de fichier ou requête SQL",
     429: (
         "Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions "
         "(en-tête Retry-After), ou quota du fournisseur"

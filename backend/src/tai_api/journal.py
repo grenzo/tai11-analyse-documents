@@ -130,8 +130,8 @@ class FeedbackItem:
     cree_le: datetime
 
 
-def negative_feedback(conn: Connection, limit: int = 50) -> list[FeedbackItem]:
-    """Retours négatifs à traiter, les plus récents d'abord (F43)."""
+def pending_feedback(conn: Connection, *, note: int = -1, limit: int = 50) -> list[FeedbackItem]:
+    """Retours à traiter d'une note donnée, les plus récents d'abord (F43 ; F31 pour les positifs)."""
     rows = conn.execute(
         select(
             retours.c.request_id,
@@ -142,7 +142,7 @@ def negative_feedback(conn: Connection, limit: int = 50) -> list[FeedbackItem]:
             retours.c.cree_le,
         )
         .join(journal_questions, journal_questions.c.request_id == retours.c.request_id)
-        .where(retours.c.note == -1, retours.c.traite.is_(False))
+        .where(retours.c.note == note, retours.c.traite.is_(False))
         .order_by(retours.c.cree_le.desc())
         .limit(limit)
     )
