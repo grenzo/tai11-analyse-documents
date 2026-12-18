@@ -5,7 +5,7 @@ description = "Fournisseurs LLM du TAI 11 : configuration, cache disque, limiteu
 requires-python = ">=3.12"
 # HTTP par la bibliothèque standard (ADR 0005) : aucune dépendance de plus à auditer.
 dependencies = [
-    "pydantic>=2.10",
+    "pydantic>=2.14.4",
 ]
 
 [build-system]

@@ -132,7 +132,6 @@ def test_cte_names_are_checked_scope_by_scope() -> None:
         ("SELECT 'pg_authid'::regclass FROM effectifs", "instruction_interdite"),
         ("SELECT '<a/>'::xml FROM effectifs", "type_interdit"),
         ("SELECT CAST(ecole AS CHAR(10485760)) FROM effectifs", "type_interdit"),
-        ("SELECT " + "(" * 3000 + "1" + ")" * 3000 + " FROM effectifs", "analyse_impossible"),
         (
             "WITH " + ", ".join(f"c{i} AS (SELECT 1 AS v)" for i in range(9)) + " SELECT 1 FROM effectifs",
             "requete_trop_complexe",
@@ -143,6 +142,12 @@ def test_cte_names_are_checked_scope_by_scope() -> None:
 )
 def test_rejection_codes(sql: str, code: str) -> None:
     assert rejected(sql) == code
+
+
+def test_deeply_nested_sql_is_rejected() -> None:
+    # Selon sa version, sqlglot dépasse la pile ou s'arrête à sa propre limite d'imbrication.
+    sql = "SELECT " + "(" * 3000 + "1" + ")" * 3000 + " FROM effectifs"
+    assert rejected(sql) in {"analyse_impossible", "syntaxe"}
 
 
 # --- Propriétés ----------------------------------------------------------------
