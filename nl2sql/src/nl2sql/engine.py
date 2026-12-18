@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from nl2sql.contract import QuestionRequest, QuestionResponse
+
+if TYPE_CHECKING:
+    from nl2sql.filters import Filters
+    from nl2sql.replay import Replay
 
 
 class EngineError(Exception):
@@ -31,7 +35,17 @@ class QuotaExceededError(EngineError):
     title = "Quota atteint"
 
 
+class DatabaseUnavailableError(EngineError):
+    code = "database_unavailable"
+    http_status = 503
+    title = "Base de données indisponible"
+
+
 class Engine(Protocol):
     """Répond à une question ; lève EngineError quand aucune réponse n'est possible."""
 
     def ask(self, request: QuestionRequest) -> QuestionResponse: ...
+
+    def replay(self, sql: str, question: str, filters: Filters) -> Replay:
+        """Rejoue la requête d'une réponse épinglée (F35), sans appel au LLM."""
+        ...

@@ -54,14 +54,15 @@ from nl2sql.contract import (
     ResponseStatus,
     ResponseWarning,
     Result,
-    Source,
     WarningCode,
 )
-from nl2sql.engine import EngineError, LLMUnavailableError, QuotaExceededError
+from nl2sql.engine import DatabaseUnavailableError, EngineError, LLMUnavailableError, QuotaExceededError
 from nl2sql.fewshot import ExampleStore
+from nl2sql.filters import Filters
 from nl2sql.prompts import Generation, IntentDecision, Linking
-from nl2sql.provenance import collect_sources, describe_documents
-from nl2sql.sandbox import QueryResult, SandboxError, execute, reader_url
+from nl2sql.provenance import Cited, cite
+from nl2sql.replay import DATABASE_MESSAGE, Replay, replay
+from nl2sql.sandbox import INFRASTRUCTURE_CODES, QueryResult, SandboxError, execute, reader_url
 from nl2sql.schema import GLOSSARY, SAMPLES_ENV, SchemaCatalog, render
 from nl2sql.strategy import Strategy, StrategyError, load_strategy
 from nl2sql.validator import DEFAULT_MAX_ROWS, SQLRejectedError, ValidatedSQL, validate_sql
@@ -78,12 +79,6 @@ MAX_ASSUMPTIONS = 5
 # Au-delà, le schéma des vues retenues dépasserait le budget d'un appel (NF4 : 2 500 tokens) ;
 # le prompt de linking demande d'ailleurs 1 à 4 vues.
 MAX_LINKED_VIEWS = 4
-# Erreurs d'infrastructure : le modèle n'y peut rien, inutile de lui demander une correction.
-_INFRASTRUCTURE = frozenset(
-    {"connexion_impossible", "role_incorrect", "encodage_incorrect", "requete_non_validee"}
-)
-
-DATABASE_MESSAGE = "La base de données ne répond pas ; réessayez plus tard."
 LOW_CONFIDENCE_MESSAGE = "Confiance faible : vérifiez la réponse dans les sources citées."
 QUOTA_MESSAGE = "Le quota du fournisseur de modèle est atteint ; réessayez plus tard."
 UNAVAILABLE_MESSAGE = "Le modèle de langage ne répond pas ; réessayez dans quelques instants."
@@ -96,9 +91,6 @@ FAILED_MESSAGE = (
     "Essayez de la reformuler, en précisant l'école, la campagne ou l'indicateur."
 )
 OUT_OF_SCOPE_MESSAGE = "Les fiches CTI et DEFI ne permettent pas de répondre à cette question."
-SOURCES_TRUNCATED_MESSAGE = (
-    "Seules les premières pages sources sont citées : le calcul s'appuie sur d'autres pages des fiches."
-)
 
 Executor = Callable[[ValidatedSQL], QueryResult]
 
@@ -113,12 +105,6 @@ class StrategyUnavailableError(EngineError):
     code = "strategy_unavailable"
     http_status = 400
     title = "Stratégie indisponible"
-
-
-class DatabaseUnavailableError(EngineError):
-    code = "database_unavailable"
-    http_status = 503
-    title = "Base de données indisponible"
 
 
 def _deadline(raw: str | None) -> float | None:
@@ -325,6 +311,17 @@ class PipelineEngine:
     def ask(self, request: QuestionRequest) -> QuestionResponse:
         return self.run(request).response
 
+    def replay(self, sql: str, question: str, filters: Filters) -> Replay:
+        return replay(
+            sql,
+            question,
+            filters,
+            self.catalog,
+            self.executor,
+            max_rows=self.max_rows,
+            known=self._known,
+        )
+
     def strategy_for(self, request: QuestionRequest) -> Strategy:
         """Stratégie de la requête si l'appelant y est autorisé, sinon celle du moteur (T7)."""
         if request.strategy and self.allow_request_strategy:
@@ -513,7 +510,7 @@ class PipelineEngine:
         try:
             return validated, self.executor(validated)
         except SandboxError as error:
-            if error.code in _INFRASTRUCTURE:
+            if error.code in INFRASTRUCTURE_CODES:
                 logger.error("bac à sable inutilisable : %s", error.code)
                 raise DatabaseUnavailableError(DATABASE_MESSAGE) from None
             raise _Fixable(error.code, error.detail) from None
@@ -605,21 +602,11 @@ class PipelineEngine:
         assumptions = [text.strip() for text in output.assumptions if text.strip()][:MAX_ASSUMPTIONS]
         columns = answer.columns_of(result)
         status = ResponseStatus.ANSWERED if result.row_count else ResponseStatus.EMPTY
-        sources: list[Source] = []
-        documents = []
-        clipped = False
+        cited = Cited()
         if status is ResponseStatus.ANSWERED:
-            found = collect_sources(validated.sql, self.catalog, self.executor)
-            pairs, clipped = found.pairs, found.truncated
-            infos = describe_documents((document for document, _ in pairs), self.catalog, self.executor)
-            documents = list(infos.values())
-            sources = [
-                Source(document_id=document, title=infos[document].title, page=page)
-                for document, page in pairs
-                if document in infos
-            ]
-            run.note("provenance", "ok" if sources else "sans_source")
-            if not sources:
+            cited = cite(validated.sql, self.catalog, self.executor)
+            run.note("provenance", "ok" if cited.sources else "sans_source")
+            if not cited.sources:
                 return self._response(
                     run,
                     status=ResponseStatus.ABSTENTION,
@@ -638,11 +625,17 @@ class PipelineEngine:
         )
         confidence = assess(signals, linking_measured=coverage is not None, assumptions=len(assumptions))
         warnings = answer.warnings_for(
-            run.question, result, columns, documents, self.max_rows, sql=validated.sql, known=self._known
+            run.question,
+            result,
+            columns,
+            cited.documents,
+            self.max_rows,
+            sql=validated.sql,
+            known=self._known,
         )
-        if clipped:
+        if cited.truncated:
             warnings.append(
-                ResponseWarning(code=WarningCode.SOURCES_TRUNCATED, message=SOURCES_TRUNCATED_MESSAGE)
+                ResponseWarning(code=WarningCode.SOURCES_TRUNCATED, message=answer.SOURCES_TRUNCATED_MESSAGE)
             )
         if confidence.level is ConfidenceLevel.FAIBLE:
             warnings.append(ResponseWarning(code=WarningCode.LOW_CONFIDENCE, message=LOW_CONFIDENCE_MESSAGE))
@@ -657,6 +650,6 @@ class PipelineEngine:
                 columns=columns, rows=result.rows, row_count=result.row_count, truncated=result.truncated
             ),
             chart_suggestion=answer.suggest_chart(result, columns),
-            sources=sources,
+            sources=cited.sources,
             warnings=warnings,
         )

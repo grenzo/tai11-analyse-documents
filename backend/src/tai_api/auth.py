@@ -104,4 +104,5 @@ def require(role: str) -> Callable[[Session], Session]:
 
 
 Reader = Annotated[Session, Depends(require(Role.LECTEUR))]
+Editor = Annotated[Session, Depends(require(Role.EDITEUR))]
 Admin = Annotated[Session, Depends(require(Role.ADMIN))]

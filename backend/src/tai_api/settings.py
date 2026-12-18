@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     engine_concurrency: int = Field(
         default=8, ge=1
     )  # questions simultanées par processus (< 10 connexions nl2sql_reader)
+    replay_concurrency: int = Field(default=2, ge=1)  # widgets rejoués à la fois par processus
     login_attempts: int = Field(default=10, ge=1)  # NF8 : échecs par adresse et par fenêtre
     login_attempts_per_ip: int = Field(default=50, ge=1)  # plus large : campus derrière un NAT
     login_window_minutes: int = Field(default=15, ge=1, le=1440)  # la purge garde un jour de tentatives

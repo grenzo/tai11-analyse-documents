@@ -216,6 +216,8 @@ Les erreurs qui empêchent toute réponse sont renvoyées au format RFC 9457 (`a
 
 Avec des comptes ([ADR 0007](docs/adr/0007-comptes-sessions-journal.md)), la même route peut aussi répondre `401 authentication_required` (pas de session), `403 csrf_failed` (en-tête `X-CSRF-Token` absent ou faux) et `429 rate_limited` (30 questions par heure et par utilisateur, en-tête `Retry-After`). Les routes de comptes, de retours et d'administration sont décrites dans le [README du backend](backend/README.md) et dans l'instantané OpenAPI. *(Ajouté le 04/12/2026, ADR 0007, sans changement de forme de la réponse.)*
 
+Les tableaux de bord (F33 à F37, [ADR 0008](docs/adr/0008-tableaux-de-bord.md)) ont leurs propres routes, `/api/v1/dashboards`. Un widget rafraîchi renvoie le même `result`, `chart_suggestion`, `sources` et `warnings` qu'une réponse, avec `filters_applied` et `filters_ignored` ; il peut porter trois avertissements de plus : `no_source`, `filter_ignored`, `filter_after_limit`. Le filtre du réseau Polytech s'applique, comme celui de l'école, aux requêtes qui exposent `ecole` ou `nom_ecole`. *(Ajouté le 18/12/2026, sans changement du contrat des questions.)*
+
 Écarts volontaires par rapport au contrat du cadrage, décidés à la phase 2 :
 
 - `status` explicite et objet `abstention` (motif codé + message) : l'interface n'a pas à déduire l'état de champs nuls ;

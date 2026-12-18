@@ -17,7 +17,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
-APP_TABLES = "app.retours, app.journal_questions, app.sessions, app.tentatives_connexion, app.utilisateurs"
+APP_TABLES = (
+    "app.partages, app.widgets, app.tableaux_de_bord, app.retours, app.journal_questions, app.sessions, "
+    "app.tentatives_connexion, app.utilisateurs"
+)
 
 
 def app_password() -> str:

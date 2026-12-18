@@ -30,7 +30,7 @@ flowchart LR
 | `normalize.py` | Règles déterministes : code normalisé, voie et sexe tirés des libellés, spécialité des formations |
 | `db.py`, `migrations/` | Schéma `raw`/`core` (SQLAlchemy Core) et migrations Alembic ; un test vérifie qu'ils concordent |
 | `migrations/versions/0002_vues_analytics.py` | Vues `analytics` commentées, seule surface du LLM (SPEC §8.2) |
-| `migrations/versions/0003_…`, `0005_schema_app.py` | Rôles de connexion `nl2sql_reader`, `app_rw`, `ingest_rw` ; schéma `app` du backend et extension pgvector |
+| `migrations/versions/0003_…`, `0005_schema_app.py`, `0006_tableaux_de_bord.py` | Rôles de connexion `nl2sql_reader`, `app_rw`, `ingest_rw` ; schéma `app` du backend et extension pgvector ; tableaux de bord, widgets, partages |
 | `data/ecoles.csv` | Référentiel des écoles et motifs de reconnaissance |
 | `data/indicateurs.csv` | Catalogue relu : libellé, thème, unité, type, rubriques personnelles (F8, F9) |
 | `data/correspondances.csv` | Codes renumérotés d'une campagne à l'autre (DEFI) |
