@@ -6,8 +6,8 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14",
     "pdfplumber>=0.11.10,<0.12",
-    "psycopg[binary]>=3.2",
-    "sqlalchemy>=2.1.10",
+    "psycopg[binary]>=3.3.10",
+    "sqlalchemy>=2.0.36",
 ]
 
 [project.entry-points."tai11.extractors"]
