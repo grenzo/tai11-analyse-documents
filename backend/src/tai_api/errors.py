@@ -12,14 +12,17 @@ DESCRIPTIONS: dict[int, str] = {
     403: "Rôle insuffisant, ou jeton CSRF absent ou faux",
     404: "Ressource introuvable, ou comptes désactivés (mode démonstration)",
     409: "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre "
-    "atteinte, widget dont la requête ne s'exécute plus",
-    415: "Corps de la requête attendu en application/json",
+    "atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision",
+    413: "Fichier trop volumineux",
+    415: "Type de contenu refusé : JSON attendu, ou PDF pour un import",
+    422: "Paramètre ou nom de fichier refusé",
     429: (
         "Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions "
         "(en-tête Retry-After), ou quota du fournisseur"
     ),
     500: "Erreur interne du moteur",
-    503: "Modèle de langage ou base de données indisponible, ou serveur occupé (busy)",
+    503: "Modèle de langage ou base de données indisponible, serveur occupé ou file d'attente pleine (busy), "
+    "ou import non configuré",
 }
 
 

@@ -295,6 +295,59 @@ def extract_timed(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
     return plugin_name, extraction, time.monotonic() - start
 
 
+class ImportRefusedError(ValueError):
+    """Fichier refusé ; le message s'adresse à l'utilisateur."""
+
+
+class ActivationError(ValueError):
+    """Document impossible à activer ; le message s'adresse à l'utilisateur."""
+
+
+def activate_document(engine: Engine, document_id: int, *, facts: FactLoader) -> int:
+    """Retient un document « à départager » : il devient actif, son concurrent redevient à départager (F4).
+
+    Tout se fait dans une transaction : à aucun moment les deux documents, ni aucun des deux, ne
+    sont comptés. Renvoie le nombre de faits chargés.
+    """
+    with engine.begin() as conn:
+        target = conn.execute(
+            select(documents).where(documents.c.id == document_id).with_for_update()
+        ).first()
+        if target is None:
+            raise ActivationError("document introuvable")
+        if target.statut != "a_decider":
+            raise ActivationError("ce document n'attend pas de décision")
+        if target.ecole is None or target.campagne is None:
+            raise ActivationError("école ou campagne non reconnue : ce document ne peut pas être activé")
+        competitor = conn.execute(
+            select(documents.c.id)
+            .where(
+                documents.c.actif,
+                documents.c.ecole == target.ecole,
+                documents.c.source == target.source,
+                documents.c.campagne == target.campagne,
+            )
+            .with_for_update()
+        ).scalar_one_or_none()
+        if competitor is not None:
+            conn.execute(
+                update(documents)
+                .where(documents.c.id == competitor)
+                .values(
+                    actif=False,
+                    statut="a_decider",
+                    statut_detail=f"remplacé par {target.nom_fichier} (document {document_id})",
+                )
+            )
+            facts(conn, competitor)  # document inactif : retire ses faits
+        conn.execute(
+            update(documents)
+            .where(documents.c.id == document_id)
+            .values(actif=True, statut="extrait", statut_detail="")
+        )
+        return facts(conn, document_id)
+
+
 def _complete(
     engine: Engine,
     path: Path,
@@ -316,7 +369,7 @@ def _complete(
         )
     except Exception as exc:
         log.exception("Échec de l'import de %s", path.name)
-        message = f"{type(exc).__name__} : {exc}"
+        message = str(exc) if isinstance(exc, ImportRefusedError) else f"{type(exc).__name__} : {exc}"
         with engine.begin() as conn:
             conn.execute(
                 update(documents)
@@ -350,6 +403,7 @@ def ingest_file(
     plugins: Sequence[ExtractorPlugin],
     facts: FactLoader | None = None,
     storage_dir: Path | None = None,
+    extractor: Callable[[Path, Sequence[ExtractorPlugin]], Extracted] = extract_timed,
 ) -> IngestResult:
     """Importe un PDF. Ne lève pas d'exception : un échec devient un résultat « erreur »."""
     digest = sha256_file(path)
@@ -361,7 +415,7 @@ def ingest_file(
         path,
         digest,
         document_id,
-        run=lambda: extract_timed(path, plugins),
+        run=lambda: extractor(path, plugins),
         plugins=plugins,
         facts=facts,
         storage_dir=storage_dir,

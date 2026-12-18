@@ -49,3 +49,7 @@ class Engine(Protocol):
     def replay(self, sql: str, question: str, filters: Filters) -> Replay:
         """Rejoue la requête d'une réponse épinglée (F35), sans appel au LLM."""
         ...
+
+    def refreshed(self) -> Engine:
+        """Le même moteur, dont le catalogue (écoles, campagnes) est relu après un import."""
+        ...

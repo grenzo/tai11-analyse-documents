@@ -188,3 +188,60 @@ class ShareOut(_Model):
     utilisateur_id: int
     email: str
     nom: str
+
+
+# --- Documents (F1 à F6) -----------------------------------------------------------------
+
+
+class DocumentOut(_Model):
+    id: int
+    nom_fichier: str
+    source: str = Field(description="`cti`, `defi`, ou `inconnue` avant l'extraction.")
+    ecole: str | None
+    campagne: int | None
+    statut: Literal["en_attente", "extrait", "a_decider", "doublon", "erreur"] = Field(
+        description="`a_decider` : deux fiches pour la même école, source et campagne, ou fiche non reconnue."
+    )
+    detail: str
+    actif: bool = Field(description="Vrai si ses valeurs servent aux réponses.")
+    doublon_de: int | None
+    nb_pages: int
+    nb_valeurs: int
+    nb_anomalies: int = Field(description="Avertissements et erreurs, hors informations.")
+    duree_s: float | None
+    importe_le: datetime
+
+
+class ImportRequestOut(_Model):
+    """Demande traitée par le worker d'import."""
+
+    id: int
+    type: Literal["import", "activation"]
+    nom_fichier: str | None
+    document_id: int | None
+    statut: Literal["en_attente", "en_cours", "terminee", "echec"]
+    resultat: str | None = Field(
+        description="Issue d'une demande terminée : `extrait`, `a_decider`, `doublon`, `deja_importe`."
+    )
+    detail: str
+    cree_le: datetime
+
+
+class DocumentsOut(_Model):
+    documents: list[DocumentOut]
+    demandes: list[ImportRequestOut]
+
+
+class ImportOut(_Model):
+    """Une demande d'import, ou le document existant si ce fichier était déjà importé."""
+
+    demande: ImportRequestOut | None
+    deja_importe: DocumentOut | None
+
+
+class IssueOut(_Model):
+    page: int | None
+    section_code: str
+    code: str
+    gravite: Literal["info", "avertissement", "erreur"]
+    message: str

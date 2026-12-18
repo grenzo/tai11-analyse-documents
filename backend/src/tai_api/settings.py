@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from pathlib import Path
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -48,7 +49,12 @@ class Settings(BaseSettings):
     retention_days: int = Field(default=365, ge=1)  # NF9 : 12 mois
     allow_anonymous_pipeline: bool = False
 
-    @field_validator("database_url", "pseudonym_secret", mode="before")
+    # --- Documents (ADR 0009) : dossiers partagés avec le worker d'import ----------------
+    deposit_dir: Path | None = None  # PDF déposés, en attente du worker ; absent : import désactivé
+    storage_dir: Path | None = None  # PDF importés, `<sha256>.pdf` ; l'API ne fait que les lire
+    max_upload_mb: int = Field(default=20, ge=1, le=100)  # T9
+
+    @field_validator("database_url", "pseudonym_secret", "deposit_dir", "storage_dir", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         # `TAI_DATABASE_URL=` (vide, comme dans un modèle de .env) vaut « non définie ».

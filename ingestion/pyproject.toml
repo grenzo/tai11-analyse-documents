@@ -16,6 +16,7 @@ defi = "ingestion.plugins.defi:DEFIPlugin"
 
 [project.scripts]
 tai-ingest = "ingestion.cli:main"
+tai-ingest-worker = "ingestion.worker:main"
 
 [build-system]
 requires = ["hatchling>=1.26"]

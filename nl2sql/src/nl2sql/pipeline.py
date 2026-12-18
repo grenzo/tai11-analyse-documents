@@ -262,8 +262,10 @@ class PipelineEngine:
         allow_request_strategy: bool = False,
         deadline_s: float | None = None,
         monotonic: Callable[[], float] = time.monotonic,
+        load_catalog: Callable[[], SchemaCatalog] | None = None,
     ) -> None:
         self.catalog = catalog
+        self._load_catalog = load_catalog
         self.llm = llm
         self.examples = examples or ExampleStore.load()
         self.executor: Executor = executor or execute
@@ -295,18 +297,41 @@ class PipelineEngine:
         except StrategyError as error:
             raise ModelConfigurationError(str(error)) from None
         deadline = _deadline(env.get(DEADLINE_ENV))
-        catalog = SchemaCatalog.from_database(url, samples=samples)
+
+        def load_catalog() -> SchemaCatalog:
+            return SchemaCatalog.from_database(url, samples=samples)
+
         return cls(
-            catalog,
+            load_catalog(),
             LLMClient.from_env(env),
             executor=lambda query: execute(query, url=url),
             strategy=strategy,
             model=env.get(MODEL_ENV) or None,
             allow_request_strategy=env.get(REQUEST_STRATEGY_ENV, "").strip().lower() in {"1", "true", "oui"},
             deadline_s=deadline,
+            load_catalog=load_catalog,
         )
 
     # --- Interface Engine ----------------------------------------------------------------
+
+    def refreshed(self) -> PipelineEngine:
+        """Nouveau moteur au catalogue relu ; celui-ci finit ses questions avec l'ancien."""
+        if self._load_catalog is None:
+            return self
+        return PipelineEngine(
+            self._load_catalog(),
+            self.llm,
+            examples=self.examples,
+            executor=self.executor,
+            strategy=self.default_strategy,
+            model=self.model,
+            exclude_examples=self.exclude_examples,
+            max_rows=self.max_rows,
+            allow_request_strategy=self.allow_request_strategy,
+            deadline_s=self.deadline_s,
+            monotonic=self._monotonic,
+            load_catalog=self._load_catalog,
+        )
 
     def ask(self, request: QuestionRequest) -> QuestionResponse:
         return self.run(request).response
