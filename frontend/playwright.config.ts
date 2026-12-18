@@ -8,6 +8,7 @@ const origin = `http://127.0.0.1:${WEB_PORT}`
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: Boolean(process.env.CI),
+  workers: 1, // base et comptes partagés ; l'audit de la page vide passe avant l'import
   retries: 0, // un parcours instable est un défaut, pas un aléa à masquer
   reporter: process.env.CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   timeout: 60_000,

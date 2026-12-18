@@ -28,7 +28,7 @@ export async function pin(page: Page, board: string): Promise<void> {
   await page.getByLabel('Tableau de bord').selectOption('Nouveau tableau…')
   await page.getByLabel('Nom du nouveau tableau').fill(board)
   await page.getByRole('button', { name: 'Épingler la réponse' }).click()
-  await page.getByRole('link', { name: board }).click()
+  await page.locator('.pin').getByRole('link', { name: board }).click()
   await expect(page.getByRole('heading', { level: 1, name: board })).toBeVisible()
 }
 

@@ -24,6 +24,11 @@ test('importer un PDF', async ({ page }) => {
   await expect(sent.getByText('déjà importé', { exact: true })).toBeVisible()
 
   await row.getByRole('button', { name: /anomalies? : / }).click()
+  await page.getByText(/informations? d’extraction/).click()
+  const cited = page.getByRole('list', { name: /^Informations de/ }).getByRole('link').first()
+  await expect(cited).toHaveText(/^page \d+$/)
+  const number = (await cited.innerText()).replace('page ', '')
+  await expect(cited).toHaveAttribute('href', new RegExp(`/documents/\\d+/pdf#page=${number}$`))
   await audit(page)
 })
 
@@ -40,9 +45,11 @@ test('voir la confiance et les sources', async ({ page }) => {
   await open(page, 'lecteur')
   await ask(page, 'Combien d’enseignants-chercheurs à Marseille ?')
   const answer = page.getByRole('article')
-  await expect(answer.getByText(/confiance/i).first()).toBeVisible()
+  await answer.getByRole('button', { name: 'Confiance élevée' }).focus()
+  await expect(answer.getByRole('tooltip')).toContainText('5 requêtes candidates sur 5')
+  // Réponse enregistrée : la fiche 26 n'est pas dans la base d'essai, seul le lien se vérifie.
   const source = answer.getByRole('region', { name: 'Sources' }).getByRole('link').first()
-  await expect(source).toHaveAttribute('href', /\/api\/v1\/documents\/\d+\/pdf#page=\d+$/)
+  await expect(source).toHaveAttribute('href', '/api/v1/documents/26/pdf#page=5')
   await answer.getByText('Voir la requête SQL').click()
   await expect(answer.getByText(/FROM analytics\.personnels/)).toBeVisible()
 })
@@ -60,19 +67,47 @@ test('épingler, puis recharger le tableau de bord', async ({ page }) => {
   await expect(widget).toContainText('124')
 })
 
-test('un titre piégé reste du texte (T10)', async ({ page }) => {
+const TRAP = '<img src=x onerror=alert(1)><script>alert(2)</script>'
+
+test('un libellé piégé reste du texte (T10)', async ({ page }) => {
   let executed = false
   page.on('dialog', (dialog) => {
     executed = true
     void dialog.dismiss()
   })
-  const trap = '<img src=x onerror=alert(1)><script>alert(2)</script>'
+  // Le moteur simulé répond des textes sains : on piège ceux qui viendraient du modèle ou d'un PDF.
+  await page.route('**/api/v1/questions', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as {
+      result: { rows: unknown[][] }
+      sources: { title: string }[]
+    }
+    body.result.rows = body.result.rows.map(([, ...values], index) => [`${TRAP}${String(index)}`, ...values])
+    body.sources = body.sources.map((source) => ({ ...source, title: TRAP }))
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        interpretation: TRAP,
+        assumptions: [TRAP],
+        warnings: [{ code: 'missing_data', message: TRAP }],
+      },
+    })
+  })
   await open(page, 'editeur')
-  await ask(page, trap)
-  await expect(page.getByRole('article')).toBeVisible()
-  await pin(page, trap)
-  await expect(page.getByRole('article')).toContainText(trap)
+  await ask(page, 'Évolution des effectifs')
+  const answer = page.getByRole('article')
+  await expect(answer.locator('.chart svg text').first()).toBeVisible()
+  await expect(answer.locator('.understood')).toContainText(TRAP)
+  for (const name of ['Avertissements', 'Hypothèses', 'Sources']) {
+    await expect(answer.getByLabel(name)).toContainText(TRAP)
+  }
+  await expect(answer.getByRole('cell', { name: TRAP }).first()).toBeVisible()
+  await answer.locator('.chart').hover() // infobulle du graphique
+
+  await pin(page, TRAP)
   await page.reload()
-  await expect(page.getByRole('article')).toContainText(trap)
+  await expect(page.getByRole('heading', { level: 1, name: TRAP })).toBeVisible()
+  await expect(page.locator('img[src="x"]')).toHaveCount(0)
   expect(executed).toBe(false)
 })

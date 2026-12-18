@@ -1,12 +1,15 @@
 """Pile d'essai des parcours Playwright : base neuve, comptes, worker d'import et API (moteur simulé).
 
 Lancé par `frontend/playwright.config.ts` (`make e2e`). La base `tai11_e2e` est recréée à chaque
-fois sur le serveur de `DATABASE_URL` ; aucune autre base n'est touchée.
+fois sur le serveur de `DATABASE_URL` ; aucune autre base n'est modifiée. Les rôles, eux, sont
+communs au serveur : `app_rw` et `ingest_rw` y prennent les mots de passe de `APP_RW_PASSWORD` et
+`INGEST_RW_PASSWORD`. Seul un serveur local est donc accepté.
 """
 
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -19,6 +22,7 @@ from tai_api import accounts
 from tai_api.db import make_engine
 
 DATABASE = "tai11_e2e"
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "db"}  # « db » : service de compose.dev.yaml
 PORT = os.environ.get("E2E_API_PORT", "8010")
 
 
@@ -35,6 +39,11 @@ def main() -> int:
         print(f"Variables à définir : {', '.join(missing)}.", file=sys.stderr)
         return 2
     owner = make_url(os.environ["DATABASE_URL"]).set(drivername="postgresql")
+    if owner.host not in LOCAL_HOSTS:
+        print("DATABASE_URL doit désigner un serveur de développement local.", file=sys.stderr)
+        return 2
+    # Sans cela, l'arrêt demandé par Playwright laisserait le worker et le dossier temporaire.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     recreate(owner.render_as_string(hide_password=False))
 
     def url(role: str | None = None, password: str | None = None) -> str:
@@ -47,7 +56,7 @@ def main() -> int:
     python = sys.executable
     subprocess.run(  # noqa: S603 — commande fixe
         [python, "-m", "ingestion.cli", "--migrer-seulement"],
-        env=os.environ | {"DATABASE_URL": url()},
+        env={k: v for k, v in os.environ.items() if k != "NL2SQL_READER_PASSWORD"} | {"DATABASE_URL": url()},
         check=True,
     )
     with make_engine(app_url).begin() as conn:

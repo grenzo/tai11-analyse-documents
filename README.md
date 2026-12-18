@@ -214,13 +214,13 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `uv run nl2sql ask "…" --strategy s4` | Pose une question au vrai moteur depuis le terminal (`--json`, `--trace`, `--model`) ; voir aussi `nl2sql strategies` et `nl2sql schema` |
 | `make up` / `make down` | Démarre / arrête PostgreSQL |
 | `make openapi` | Régénère l'instantané du contrat après un changement voulu |
-| `make e2e` | Parcours Playwright et audit axe, sur une base jetable `tai11_e2e` (moteur simulé, vrai import) |
+| `make e2e` | Parcours Playwright et audit axe, sur une base jetable `tai11_e2e` (moteur simulé, vrai import) ; `make up` d'abord. Image de développement antérieure à cette commande : `docker compose -f compose.dev.yaml build dev` |
 | `make bench`, `bench-test`, `deploy`, `zip` | Réservées aux phases suivantes (elles l'indiquent) |
 | `bash scripts/check-fast.sh` | Vérification rapide sur l'hôte (quelques secondes), aussi lancée automatiquement par Claude Code |
 
 ## 8. Qualité et sécurité
 
-- **Vérifications** : ruff (lint et format), mypy strict, pytest avec couverture ; ESLint (règles typées et accessibilité), TypeScript strict, Vitest ; à trois niveaux : `check-fast.sh` sur le poste, `make check` dans le conteneur, CI GitHub Actions (plus construction de l'image et recherche de secrets sur tout l'historique).
+- **Vérifications** : ruff (lint et format), mypy strict, pytest avec couverture ; ESLint (règles typées et accessibilité), TypeScript strict, Vitest ; parcours Playwright et audit axe ; à trois niveaux : `check-fast.sh` sur le poste, `make check` dans le conteneur, CI GitHub Actions (plus construction de l'image et recherche de secrets sur tout l'historique).
 - **pre-commit** (`uv run pre-commit install`) : mêmes règles au moment du commit, plus gitleaks et contrôle des gros fichiers.
 - **Secrets** : uniquement dans `.env` (jamais commité ; modèle documenté dans [`.env.example`](.env.example)).
 - **Défense en profondeur** du moteur, **budget de tokens**, **données personnelles** : voir le [modèle de menace](docs/threat-model.md) et l'[ADR 0002](docs/adr/0002-fournisseurs-llm-gratuits.md).
