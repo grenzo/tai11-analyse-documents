@@ -380,7 +380,8 @@ export interface paths {
         };
         /**
          * List Documents
-         * @description Documents importés, et demandes en attente, en cours ou en échec depuis moins d'un jour (F5).
+         * @description Documents importés, les plus récents d'abord, et demandes en attente, en cours ou en échec depuis
+         *     moins d'un jour (F5).
          */
         get: operations["list_documents_api_v1_documents_get"];
         put?: never;
@@ -739,7 +740,7 @@ export interface components {
              * @description `a_decider` : deux fiches pour la même école, source et campagne, ou fiche non reconnue.
              * @enum {string}
              */
-            statut: "en_attente" | "extrait" | "a_decider" | "doublon" | "erreur";
+            statut: "en_attente" | "en_cours" | "extrait" | "a_decider" | "doublon" | "erreur";
         };
         /** DocumentsOut */
         DocumentsOut: {
@@ -2682,7 +2683,9 @@ export interface operations {
     };
     list_documents_api_v1_documents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2726,6 +2729,15 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                     "application/problem+json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2777,6 +2789,16 @@ export interface operations {
             };
             /** @description Ressource introuvable, ou comptes désactivés (mode démonstration) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Envoi de fichier trop lent */
+            408: {
                 headers: {
                     [name: string]: unknown;
                 };

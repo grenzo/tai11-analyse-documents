@@ -32,6 +32,8 @@ def upgrade() -> None:
         sa.Column("sha256", sa.String(64), nullable=True),
         sa.Column("nom_fichier", sa.Text(), nullable=True),
         sa.Column("document_id", sa.Integer(), nullable=True),
+        # Compte qui a fait la demande (app.utilisateurs) ; sans clé étrangère : les schémas restent séparés.
+        sa.Column("compte_id", sa.BigInteger(), nullable=True),
         sa.Column("statut", sa.Text(), server_default="en_attente", nullable=False),
         sa.Column("resultat", sa.Text(), nullable=True),
         sa.Column("detail", sa.Text(), server_default="", nullable=False),
@@ -80,7 +82,7 @@ def upgrade() -> None:
     op.execute("GRANT USAGE ON SCHEMA depot TO app_rw, ingest_rw")
     op.execute("GRANT SELECT ON depot.demandes, depot.documents, depot.anomalies TO app_rw")
     # Colonne par colonne : l'API décrit la demande, le worker son déroulement.
-    op.execute("GRANT INSERT (type, sha256, nom_fichier, document_id) ON depot.demandes TO app_rw")
+    op.execute("GRANT INSERT (type, sha256, nom_fichier, document_id, compte_id) ON depot.demandes TO app_rw")
     op.execute("GRANT SELECT ON depot.demandes TO ingest_rw")
     op.execute(
         "GRANT UPDATE (statut, resultat, detail, tentatives, document_id, fini_le) ON depot.demandes TO ingest_rw"

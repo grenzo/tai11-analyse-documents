@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,7 +12,7 @@ from typing import Any
 import pytest
 from api_fixtures import Api
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, create_engine, text
 
 from nl2sql.engine import Engine as QuestionEngine
 from nl2sql.fake import FakeEngine
@@ -36,7 +37,8 @@ DIGEST = hashlib.sha256(PDF).hexdigest()
         ("..pdf", None),
         ("fiche.exe", None),
         ("fiche", None),
-        ("a" * 400 + ".pdf", "a" * documents.MAX_NAME_LENGTH + ".pdf"),
+        ("a" * 400 + ".pdf", "a" * (documents.MAX_NAME_BYTES - 4) + ".pdf"),
+        ("é" * 400 + ".pdf", "é" * (documents.MAX_NAME_BYTES // 2 - 2) + ".pdf"),
     ],
 )
 def test_file_names_are_cleaned(raw: str, expected: str | None) -> None:
@@ -45,12 +47,12 @@ def test_file_names_are_cleaned(raw: str, expected: str | None) -> None:
 
 def test_accepted_names_are_accepted_by_the_worker() -> None:
     """L'API et le worker appliquent la même règle, chacun de son côté."""
-    from ingestion.worker import SAFE_NAME  # noqa: PLC0415
+    from ingestion.worker import valid_name  # noqa: PLC0415
 
-    for raw in ("Fiche École (v2).PDF", "a" * 400 + ".pdf", "l'été – 2026.pdf", "_x.pdf", "é.pdf"):
+    for raw in ("Fiche École (v2).PDF", "é" * 400 + ".pdf", "l'été – 2026.pdf", "_x.pdf", "é.pdf"):
         name = documents.safe_name(raw)
         assert name is not None
-        assert SAFE_NAME.match(name), name
+        assert valid_name(name), name
 
 
 def test_documents_need_accounts() -> None:
@@ -155,8 +157,57 @@ def test_a_deposited_pdf_waits_for_the_worker(site: Site, editor: TestClient) ->
 
 
 @pytest.mark.integration
+def test_every_document_status_is_readable(site: Site, editor: TestClient) -> None:
+    """Dont « en cours » : l'interface lit l'état pendant l'extraction."""
+    from ingestion.db import DOCUMENT_STATUSES  # noqa: PLC0415
+
+    statuses = [status for status in DOCUMENT_STATUSES if status != "doublon"]  # suppose un original
+    for status in statuses:
+        document = site.document(f"{status}.pdf", status, PDF + status.encode())
+        assert editor.get(f"{ROOT}/{document}").json()["statut"] == status
+    assert [item["statut"] for item in editor.get(ROOT).json()["documents"]] == statuses[::-1]
+    assert len(editor.get(f"{ROOT}?limit=2").json()["documents"]) == 2
+
+
+@pytest.mark.integration
+def test_from_the_upload_to_the_worker(site: Site, editor: TestClient) -> None:
+    """L'API et le worker, ensemble : dépôt, extraction en cours, échec lisible, nouvel essai."""
+    from ingestion import worker  # noqa: PLC0415
+    from ingestion.model import ImportRefusedError  # noqa: PLC0415
+
+    seen: list[str] = []
+
+    def extractor(path: Path, plugins: object) -> Any:
+        del plugins
+        (document,) = editor.get(ROOT).json()["documents"]
+        seen.append(f"{path.name} {document['nom_fichier']} {document['statut']}")
+        raise ImportRefusedError("fiche illisible")
+
+    engine = create_engine(site.owner.url, connect_args={"options": "-c role=ingest_rw"})
+    settings = worker.Settings(deposit_dir=site.deposit, storage_dir=site.storage)
+    try:
+        for name in ("a.pdf", "b.pdf"):  # renvoyé sous un autre nom : un nouvel essai, pas un doublon
+            request = send(editor, nom=name).json()["demande"]
+            assert worker.drain(engine, settings, extractor=extractor) == 1
+            done = editor.get(f"{ROOT}/requests/{request['id']}").json()
+            assert (done["statut"], done["detail"]) == ("echec", "fiche illisible")
+    finally:
+        engine.dispose()
+    assert seen == ["a.pdf a.pdf en_cours", "b.pdf b.pdf en_cours"]
+    (document,) = editor.get(ROOT).json()["documents"]
+    assert (document["statut"], document["nom_fichier"]) == ("erreur", "b.pdf")
+    assert list(site.deposit.iterdir()) == []
+
+
+@pytest.mark.integration
 def test_an_imported_file_is_not_queued_again(site: Site, editor: TestClient) -> None:
     document = site.document()
+    # Son PDF n'a pas été conservé : le worker doit le ranger (F28).
+    assert send(editor).json()["demande"] is not None
+    with site.owner.begin() as conn:
+        conn.execute(text("DELETE FROM depot.demandes"))
+    (site.deposit / f"{DIGEST}.pdf").unlink()
+    (site.storage / f"{DIGEST}.pdf").write_bytes(PDF)
     body = send(editor).json()
     assert body["demande"] is None
     assert body["deja_importe"]["id"] == document
@@ -194,6 +245,37 @@ def test_the_queue_is_bounded(site: Site, editor: TestClient, monkeypatch: pytes
     full = send(editor, PDF + b"2")
     assert (full.status_code, full.json()["code"]) == (503, "busy")
     assert len(list(site.deposit.iterdir())) == 1
+
+
+@pytest.mark.integration
+def test_receptions_are_bounded(site: Site, editor: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """T4 : ni trop d'envois à la fois, ni envoi sans fin ; chaque place est rendue."""
+    from tai_api.routes import documents as route  # noqa: PLC0415
+
+    monkeypatch.setattr(route, "receptions", threading.BoundedSemaphore(1))
+    with monkeypatch.context() as slow:
+        slow.setattr(route, "RECEPTION_S", 0.0)
+        late = send(editor)
+    assert (late.status_code, late.json()["code"]) == (408, "upload_timeout")
+    assert list(site.deposit.iterdir()) == []
+    route.receptions.acquire()
+    busy = send(editor)
+    assert (busy.status_code, busy.json()["code"]) == (503, "busy")
+    route.receptions.release()
+    assert send(editor).status_code == 202
+
+
+@pytest.mark.integration
+def test_requests_keep_their_author(site: Site, editor: TestClient) -> None:
+    pending = site.document("autre.pdf", "a_decider", PDF + b"2")
+    assert send(editor).status_code == 202
+    assert editor.post(f"{ROOT}/{pending}/activation").status_code == 202
+    me = editor.get("/api/v1/auth/me").json()
+    with site.owner.connect() as conn:
+        authors = conn.execute(
+            text("SELECT u.email FROM depot.demandes d JOIN app.utilisateurs u ON u.id = d.compte_id")
+        ).scalars()
+        assert list(authors) == [me["user"]["email"]] * 2
 
 
 @pytest.mark.integration

@@ -11,6 +11,7 @@ DESCRIPTIONS: dict[int, str] = {
     401: "Connexion requise, ou identifiants refusés",
     403: "Rôle insuffisant, ou jeton CSRF absent ou faux",
     404: "Ressource introuvable, ou comptes désactivés (mode démonstration)",
+    408: "Envoi de fichier trop lent",
     409: "Conflit avec l'état actuel : adresse déjà prise, dernier administrateur, limite de nombre "
     "atteinte, widget dont la requête ne s'exécute plus, document qui n'attend pas de décision",
     413: "Fichier trop volumineux",

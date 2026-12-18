@@ -269,7 +269,7 @@ Seul point de rencontre de l'API et du worker d'import, dont les droits sont dis
 
 | Objet | Contenu | Exigences |
 |---|---|---|
-| `demandes` | import (empreinte, nom du fichier) ou activation (document) ; statut `en_attente`, `en_cours`, `terminee`, `echec` ; issue, message, nombre de tentatives | F1, F2, F4 |
+| `demandes` | import (empreinte, nom du fichier) ou activation (document) ; statut `en_attente`, `en_cours`, `terminee`, `echec` ; issue, message, nombre de tentatives, compte demandeur | F1, F2, F4 |
 | `documents` (vue) | état de chaque document de `raw.documents`, avec son nombre de valeurs et d'anomalies | F5 |
 | `anomalies` (vue) | `raw.extraction_issues` | F5 |
 
@@ -287,7 +287,7 @@ Pour les migrations suivantes :
 | Rôle | Droits | Usage |
 |---|---|---|
 | propriétaire (`DATABASE_URL`) | propriétaire des schémas ; superutilisateur en développement (création de l'extension `vector`) | migrations Alembic, commande `tai-ingest` |
-| `app_rw` | `USAGE` sur `app` ; `SELECT`, `INSERT`, `UPDATE`, `DELETE` sur ses tables et ses séquences (tables futures comprises), `SELECT` seul sur `app.roles` ; rien sur `raw`, `core`, `analytics` ; `NOINHERIT`, 20 connexions au plus ; `search_path = app`, `statement_timeout = 10s`, `idle_in_transaction_session_timeout = 60s`, `lock_timeout = 10s` | API (`TAI_DATABASE_URL`) |
+| `app_rw` | `USAGE` sur `app` ; `SELECT`, `INSERT`, `UPDATE`, `DELETE` sur ses tables et ses séquences (tables futures comprises), `SELECT` seul sur `app.roles` ; sur `depot`, lecture et ajout de demandes (colonnes descriptives seulement) ; rien sur `raw`, `core`, `analytics` ; `NOINHERIT`, 20 connexions au plus ; `search_path = app`, `statement_timeout = 10s`, `idle_in_transaction_session_timeout = 60s`, `lock_timeout = 10s` | API (`TAI_DATABASE_URL`) |
 | `ingest_rw` | `USAGE` sur `raw` et `core` ; `SELECT`, `INSERT`, `UPDATE`, `DELETE` sur leurs tables et séquences (tables futures comprises) ; lecture et suivi (colonnes d'issue) de `depot.demandes` ; rien sur `app` ni `analytics` ; `NOINHERIT`, 5 connexions au plus ; `search_path = core, raw`, `statement_timeout = 5min`, `idle_in_transaction_session_timeout = 60s`, `lock_timeout = 10s` | worker d'import `tai-ingest-worker` (UC1) |
 | `nl2sql_reader` | `USAGE` + `SELECT` sur `analytics` seulement, vues futures comprises (droits par défaut) ; aucun attribut privilégié, `NOINHERIT`, 10 connexions au plus ; `default_transaction_read_only = on`, `statement_timeout = 5s`, `idle_in_transaction_session_timeout = 10s`, `lock_timeout = 1s`, `work_mem = 16MB`, `temp_file_limit = 64MB`, `search_path = analytics` | exécution des requêtes générées (F17) ; créé par la migration `0003` |
 
@@ -302,5 +302,6 @@ stateDiagram-v2
   en_cours --> extrait : cellules chargées, document actif
   en_cours --> a_decider : (école, source, campagne) déjà couvert par un document actif
   a_decider --> extrait : un éditeur l'active (l'autre devient inactif)
-  erreur --> en_attente : nouvelle tentative
+  extrait --> a_decider : écarté au profit d'un autre
+  erreur --> en_cours : nouvel import, même sous un autre nom
 ```

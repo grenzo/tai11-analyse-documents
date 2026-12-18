@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Iterator, Sequence
+from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.exc import DBAPIError
 
-from ingestion import worker
+from ingestion import isolated, worker
 from ingestion.db import documents
-from ingestion.pipeline import Extracted, ImportRefusedError, extract_timed
+from ingestion.model import ImportRefusedError
+from ingestion.pipeline import Extracted, extract_timed
 from ingestion.plugins import ExtractorPlugin, discover_plugins
 from ingestion.worker import Settings
 
@@ -26,24 +30,66 @@ def test_un_pdf_illisible_devient_un_refus_lisible(tmp_path: Path) -> None:
     path = tmp_path / "abime.pdf"
     path.write_bytes(BROKEN)
     with pytest.raises(ImportRefusedError) as caught:
-        worker.extract_isolated(path, discover_plugins(), timeout_s=60)
-    assert str(caught.value)
+        isolated.extract_isolated(path, timeout_s=60)
+    assert str(caught.value) == isolated.UNREADABLE_MESSAGE
 
 
 def test_une_extraction_trop_longue_est_tuee(corpus: Path) -> None:
     with pytest.raises(ImportRefusedError, match="interrompue après"):
-        worker.extract_isolated(corpus / "ENSIM-cti-2025.pdf", discover_plugins(), timeout_s=0.01)
+        isolated.extract_isolated(corpus / "ENSIM-cti-2025.pdf", timeout_s=0.01)
 
 
 def test_trop_de_pages(corpus: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    sent: list[Any] = []
+    monkeypatch.setattr(isolated, "MAX_PAGES", 3)
+    assert isolated.answer(corpus / "ENSIM-cti-2025.pdf") == {"refus": "31 pages : le maximum est de 3"}
 
-    class Pipe:
-        send = staticmethod(sent.append)
 
-    monkeypatch.setattr(worker, "MAX_PAGES", 3)
-    worker._child(corpus / "ENSIM-cti-2025.pdf", discover_plugins(), Pipe())  # type: ignore[arg-type]
-    assert sent == ["31 pages : le maximum est de 3"]
+def test_l_extraction_isolee_rend_la_meme_chose(corpus: Path, extraction: Extracted) -> None:
+    plugin, isolated_extraction, _ = isolated.extract_isolated(corpus / "ENSIM-cti-2025.pdf", timeout_s=120)
+    assert plugin == extraction[0]
+    assert isolated_extraction == extraction[1]
+
+
+def test_le_processus_isole_ne_recoit_aucun_secret(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(worker.URL_ENV, "postgresql://secret")
+    monkeypatch.setenv("GROQ_API_KEY", "secret")
+    passed: dict[str, str] = {}
+
+    def run(command: list[str], *, env: dict[str, str], **_: object) -> SimpleNamespace:
+        passed.update(env)
+        Path(command[-1]).write_text('{"refus": "vu"}', encoding="utf-8")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(isolated.subprocess, "run", run)
+    with pytest.raises(ImportRefusedError, match="vu"):
+        isolated.extract_isolated(tmp_path / "a.pdf", timeout_s=1)
+    assert set(passed) <= set(isolated.KEPT_VARIABLES)
+
+
+def test_une_reponse_non_conforme_est_refusee(extraction: Extracted, monkeypatch: pytest.MonkeyPatch) -> None:
+    """T9 : le processus qui a lu le PDF n'est pas cru sur parole."""
+
+    def reply(text: str) -> Extracted:
+        def run(command: list[str], **_: object) -> SimpleNamespace:
+            Path(command[-1]).write_text(text, encoding="utf-8")
+            return SimpleNamespace(returncode=0)
+
+        monkeypatch.setattr(isolated.subprocess, "run", run)
+        return isolated.extract_isolated(Path("a.pdf"), timeout_s=1)
+
+    valid = json.dumps({"extraction": asdict(extraction[1]), "plugin": "cti", "duree_s": 1.0})
+    assert reply(valid)[1] == extraction[1]
+    with_null = json.loads(valid)
+    with_null["extraction"]["cells"][0]["ligne"] = "a\0b"
+    assert reply(json.dumps(with_null))[1].cells[0].ligne == "ab"
+    wrong_type, extra_cells = json.loads(valid), json.loads(valid)
+    wrong_type["extraction"]["cells"][0]["page"] = "1"
+    extra_cells["extraction"]["cells"] *= 1 + isolated.MAX_CELLS // len(extraction[1].cells)
+    for text_ in ("", "[]", "{}", '{"extraction": 3}', "[" * 100_000, json.dumps(wrong_type)):
+        with pytest.raises(ImportRefusedError, match="s'est arrêtée"):
+            reply(text_)
+    with pytest.raises(ImportRefusedError, match="valeurs"):
+        reply(json.dumps(extra_cells))
 
 
 def test_reglages_requis(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -75,11 +121,11 @@ def settings(tmp_path: Path) -> Settings:
 
 
 @pytest.fixture
-def ingest_rw(empty_db: Engine, test_database_url: str) -> Iterator[Engine]:
+def ingest_rw(empty_db: Engine, test_database_url: str, settings: Settings) -> Iterator[Engine]:
     """Connexion sous le rôle `ingest_rw`, sans toucher à son mot de passe."""
     del empty_db  # migrations d'abord
     engine = create_engine(test_database_url, connect_args={"options": "-c role=ingest_rw"})
-    worker.prepare(engine)
+    worker.prepare(engine, settings)
     yield engine
     engine.dispose()
 
@@ -140,6 +186,75 @@ def test_demande_traitee_sous_le_role_ingest_rw(
 
 
 @pytest.mark.integration
+def test_trois_documents_importes_malgre_un_echec(
+    empty_db: Engine, ingest_rw: Engine, settings: Settings, extraction: Extracted
+) -> None:
+    """F1, F2 : un échec au milieu n'empêche pas les autres documents d'être extraits."""
+    plugin, read, duration = extraction
+
+    def extractor(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
+        del plugins
+        if path.stem == "PANNE":
+            raise RuntimeError("INSERT INTO raw.cellules /srv/secret")
+        return plugin, replace(read, meta=replace(read.meta, ecole=path.stem)), duration
+
+    for index, school in enumerate(("ENSIM", "PANNE", "NICE", "MARSEILLE")):
+        ask(empty_db, settings, f"{school}.pdf", BROKEN + bytes([index]))
+    assert worker.drain(ingest_rw, settings, extractor=extractor) == 4
+    with empty_db.connect() as conn:
+        rows = conn.execute(
+            text("SELECT nom_fichier, statut, statut_detail FROM depot.documents ORDER BY id")
+        )
+        assert [tuple(row) for row in rows] == [
+            ("ENSIM.pdf", "extrait", ""),
+            ("PANNE.pdf", "erreur", "extraction impossible (RuntimeError)"),  # sans détail interne (T5)
+            ("NICE.pdf", "extrait", ""),
+            ("MARSEILLE.pdf", "extrait", ""),
+        ]
+
+
+@pytest.mark.integration
+def test_un_document_en_erreur_est_repris_sous_un_autre_nom(
+    empty_db: Engine, ingest_rw: Engine, settings: Settings, extraction: Extracted
+) -> None:
+    ask(empty_db, settings, "a.pdf")
+    worker.drain(ingest_rw, settings)
+    ask(empty_db, settings, "b.pdf")
+    worker.drain(ingest_rw, settings, extractor=lambda _path, _plugins: extraction)
+    assert outcomes(empty_db) == [("echec", None), ("terminee", "extrait")]
+    with empty_db.connect() as conn:
+        (document,) = conn.execute(text("SELECT * FROM depot.documents")).all()
+    assert (document.nom_fichier, document.statut, document.nb_valeurs > 300) == ("b.pdf", "extrait", True)
+
+
+@pytest.mark.integration
+def test_une_erreur_de_fichier_n_arrete_pas_le_worker(
+    empty_db: Engine,
+    ingest_rw: Engine,
+    settings: Settings,
+    extraction: Extracted,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def full(*_: object) -> None:
+        raise OSError("plus de place dans /srv")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(worker.shutil, "copyfile", full)
+        ask(empty_db, settings, "a.pdf")
+        ask(empty_db, settings, "é" * 150 + ".pdf")  # plus de 255 octets : refusé avant d'être un chemin
+        assert worker.drain(ingest_rw, settings) == 2
+    with empty_db.connect() as conn:
+        details = conn.execute(text("SELECT detail FROM depot.demandes ORDER BY id")).scalars().all()
+    assert details == [worker.UNEXPECTED_MESSAGE, "nom de fichier ou empreinte non valide"]
+    # PDF impossible à conserver : les valeurs sont en base, l'import est terminé.
+    settings.storage_dir.rmdir()
+    settings.storage_dir.write_text("pas un dossier")
+    ask(empty_db, settings, "a.pdf")
+    worker.drain(ingest_rw, settings, extractor=lambda _path, _plugins: extraction)
+    assert outcomes(empty_db)[-1] == ("terminee", "extrait")
+
+
+@pytest.mark.integration
 def test_un_echec_est_note_et_n_arrete_pas_la_file(
     empty_db: Engine, ingest_rw: Engine, settings: Settings
 ) -> None:
@@ -179,14 +294,38 @@ def test_le_depot_est_garde_tant_qu_une_demande_l_attend(
 def test_une_demande_interrompue_est_reprise_puis_abandonnee(
     empty_db: Engine, ingest_rw: Engine, settings: Settings
 ) -> None:
-    ask(empty_db, settings, "a.pdf")
+    digest = ask(empty_db, settings, "a.pdf")
+    with empty_db.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO raw.documents (sha256, nom_fichier, source, statut) "
+                "VALUES (:sha, 'a.pdf', 'cti', 'en_cours')"
+            ),
+            {"sha": digest},
+        )
     for attempt in range(1, worker.MAX_ATTEMPTS + 1):
+        assert (settings.deposit_dir / f"{digest}.pdf").exists()
         claimed = worker.claim(ingest_rw)  # le worker meurt ici
         assert claimed is not None
         assert worker.claim(ingest_rw) is None
-        worker.prepare(ingest_rw)
+        worker.prepare(ingest_rw, settings)
         expected = "en_attente" if attempt < worker.MAX_ATTEMPTS else "echec"
         assert outcomes(empty_db) == [(expected, None)]
+    with empty_db.connect() as conn:
+        document = conn.execute(text("SELECT statut, statut_detail FROM raw.documents")).one()
+    assert tuple(document) == ("erreur", worker.ABANDONED_MESSAGE)
+    assert list(settings.deposit_dir.iterdir()) == []
+
+
+@pytest.mark.integration
+def test_les_fichiers_oublies_sont_supprimes(empty_db: Engine, ingest_rw: Engine, settings: Settings) -> None:
+    wanted = ask(empty_db, settings, "a.pdf")
+    for name in ("reception-x.part", f"{'0' * 64}.pdf", "notes.txt"):
+        (settings.deposit_dir / name).write_bytes(b"x")
+    worker.sweep(ingest_rw, settings)  # trop récents : une réception est peut-être en cours
+    assert len(list(settings.deposit_dir.iterdir())) == 4
+    worker.sweep(ingest_rw, settings, min_age_s=-60)
+    assert {path.name for path in settings.deposit_dir.iterdir()} == {f"{wanted}.pdf", "notes.txt"}
 
 
 @pytest.mark.integration
@@ -214,7 +353,17 @@ def test_activation_d_un_document_a_departager(
             )
         worker.drain(ingest_rw, settings)
 
+    def competing() -> list[str]:
+        query = (
+            "SELECT d.nom_fichier FROM raw.extraction_issues i JOIN raw.documents d ON d.id = i.document_id "
+            "WHERE i.code = 'document_concurrent'"
+        )
+        with empty_db.connect() as conn:
+            return list(conn.execute(text(query)).scalars())
+
+    assert competing() == ["second.pdf"]
     activate("second.pdf")
+    assert competing() == ["premier.pdf"]  # l'anomalie suit le document écarté
     assert state() == {"premier.pdf": ("a_decider", False, False), "second.pdf": ("extrait", True, True)}
     activate("second.pdf")  # déjà actif : refusé, rien ne change
     assert outcomes(empty_db)[-1] == ("echec", None)
@@ -223,18 +372,22 @@ def test_activation_d_un_document_a_departager(
 
 
 @pytest.mark.integration
-def test_role_trop_puissant_refuse(empty_db: Engine) -> None:
+def test_role_trop_puissant_refuse(empty_db: Engine, tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="ingest_rw"):
-        worker.prepare(empty_db)
+        worker.prepare(empty_db, Settings(tmp_path, tmp_path))
 
 
 @pytest.mark.integration
-def test_un_seul_worker_par_base(ingest_rw: Engine) -> None:
+def test_un_seul_worker_par_base(empty_db: Engine, ingest_rw: Engine) -> None:
     with (
         worker.single_worker(ingest_rw),
         pytest.raises(RuntimeError, match="un autre worker"),
         worker.single_worker(ingest_rw),
     ):
         pass
-    with worker.single_worker(ingest_rw):
-        pass
+    with worker.single_worker(ingest_rw) as check:
+        check()
+        with empty_db.begin() as conn:  # la connexion qui porte le verrou est coupée
+            conn.execute(text("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory'"))
+        with pytest.raises((DBAPIError, RuntimeError)):
+            check()

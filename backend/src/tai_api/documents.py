@@ -19,7 +19,7 @@ from typing import IO, Any
 from sqlalchemy import Connection, text
 
 MAX_PENDING = 100  # demandes en attente : borne l'espace disque pris par les dépôts (100 x 20 Mo)
-MAX_NAME_LENGTH = 150
+MAX_NAME_BYTES = 200  # un nom de fichier Linux a 255 octets au plus, et « é » en prend deux
 HEADER = b"%PDF-"
 HEADER_WINDOW = 1024  # la norme admet des octets avant l'en-tête, dans le premier kilo-octet
 FINAL_STATUSES = ("extrait", "a_decider", "doublon")
@@ -92,7 +92,8 @@ def safe_name(raw: str) -> str | None:
     stem, dot, extension = name.rpartition(".")
     if not dot or extension.lower() != "pdf":
         return None
-    stem = " ".join(_UNSAFE.sub("_", stem).split()).lstrip(" .,()'’&+-")[:MAX_NAME_LENGTH].rstrip()
+    stem = " ".join(_UNSAFE.sub("_", stem).split()).lstrip(" .,()'’&+-")
+    stem = stem.encode()[: MAX_NAME_BYTES - len(".pdf")].decode(errors="ignore").rstrip()
     return f"{stem}.pdf" if stem else None
 
 
@@ -161,36 +162,42 @@ def _lock_queue(conn: Connection) -> None:
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('depot.demandes', 0))"))
 
 
-def _insert(conn: Connection, columns: str, values: str, parameters: dict[str, Any]) -> Request:
+def check_queue(conn: Connection) -> None:
+    """Lève `QueueFullError` si la file est pleine."""
     waiting = conn.execute(text(f"SELECT count(*) FROM depot.demandes WHERE {_WAITING}")).scalar_one()  # noqa: S608 — constantes
     if waiting >= MAX_PENDING:
         raise QueueFullError
+
+
+def _insert(conn: Connection, columns: str, values: str, parameters: dict[str, Any]) -> Request:
+    check_queue(conn)
     query = f"INSERT INTO depot.demandes ({columns}) VALUES ({values}) RETURNING {_REQUEST}"  # noqa: S608 — constantes
     return Request(*conn.execute(text(query), parameters).one())
 
 
-def request_import(conn: Connection, digest: str, name: str) -> Request:
+def request_import(conn: Connection, digest: str, name: str, *, account: int) -> Request:
     """Demande l'import d'un fichier déposé ; une demande identique déjà en attente est reprise."""
     _lock_queue(conn)
-    parameters = {"sha": digest, "nom": name}
+    parameters: dict[str, Any] = {"sha": digest, "nom": name}
     query = f"SELECT {_REQUEST} FROM depot.demandes WHERE sha256 = :sha AND nom_fichier = :nom AND {_WAITING}"  # noqa: S608 — constantes
     same = conn.execute(text(query), parameters).first()
     if same is not None:
         return Request(*same)
-    return _insert(conn, "type, sha256, nom_fichier", "'import', :sha, :nom", parameters)
+    parameters["compte"] = account
+    return _insert(conn, "type, sha256, nom_fichier, compte_id", "'import', :sha, :nom, :compte", parameters)
 
 
-def request_activation(conn: Connection, document_id: int) -> Request:
+def request_activation(conn: Connection, document_id: int, *, account: int) -> Request:
     _lock_queue(conn)
-    parameters = {"id": document_id}
+    parameters = {"id": document_id, "compte": account}
     query = (
         f"SELECT {_REQUEST} FROM depot.demandes "  # noqa: S608 — constantes
         f"WHERE type = 'activation' AND document_id = :id AND {_WAITING}"
     )
-    same = conn.execute(text(query), parameters).first()
+    same = conn.execute(text(query), {"id": document_id}).first()
     if same is not None:
         return Request(*same)
-    return _insert(conn, "type, document_id", "'activation', :id", parameters)
+    return _insert(conn, "type, document_id, compte_id", "'activation', :id, :compte", parameters)
 
 
 def open_requests(conn: Connection) -> list[Request]:
@@ -216,9 +223,9 @@ _DOCUMENT = (
 )
 
 
-def list_documents(conn: Connection) -> list[Document]:
-    query = f"SELECT {_DOCUMENT} FROM depot.documents ORDER BY importe_le DESC, id DESC"  # noqa: S608 — constantes
-    return [Document(*row) for row in conn.execute(text(query))]
+def list_documents(conn: Connection, limit: int) -> list[Document]:
+    query = f"SELECT {_DOCUMENT} FROM depot.documents ORDER BY importe_le DESC, id DESC LIMIT :limit"  # noqa: S608 — constantes
+    return [Document(*row) for row in conn.execute(text(query), {"limit": limit})]
 
 
 def find_document(conn: Connection, document_id: int) -> Document | None:
@@ -228,10 +235,15 @@ def find_document(conn: Connection, document_id: int) -> Document | None:
 
 
 def already_imported(conn: Connection, digest: str, name: str) -> Document | None:
-    """Document déjà traité pour ce fichier : le réimporter ne changerait rien (F2)."""
+    """Document déjà traité pour ce fichier : le réimporter ne changerait rien (F2).
+
+    Sauf la copie d'un document en erreur, qui en relance l'extraction.
+    """
     query = (
-        f"SELECT {_DOCUMENT} FROM depot.documents "  # noqa: S608 — constantes
-        "WHERE sha256 = :sha AND nom_fichier = :nom AND statut = ANY(:final)"
+        f"SELECT {_DOCUMENT} FROM depot.documents AS d "  # noqa: S608 — constantes
+        "WHERE sha256 = :sha AND nom_fichier = :nom AND statut = ANY(:final) AND NOT EXISTS "
+        "(SELECT 1 FROM depot.documents AS original WHERE original.id = d.doublon_de "
+        "AND original.statut = 'erreur')"
     )
     row = conn.execute(text(query), {"sha": digest, "nom": name, "final": list(FINAL_STATUSES)}).first()
     return Document(*row) if row else None

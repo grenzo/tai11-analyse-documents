@@ -7,9 +7,9 @@
 - L'API dépose le PDF dans `TAI_DEPOSIT_DIR/<sha256>.pdf` puis ajoute une ligne à
   `depot.demandes` ; le worker vérifie l'empreinte, extrait, enregistre, et range le PDF dans
   `TAI_STORAGE_DIR/<sha256>.pdf`, d'où l'API le sert (F28).
-- L'extraction d'un PDF non fiable se fait dans un **processus à part**, tué au bout de
-  `TAI_IMPORT_TIMEOUT_S` (300 s) et limité à `MAX_PAGES` pages. La mémoire et le réseau sont
-  bornés par le conteneur, en production.
+- L'extraction d'un PDF non fiable se fait dans un processus jetable (`isolated.py`), tué au bout de
+  `TAI_IMPORT_TIMEOUT_S` (300 s).
+- Un échec, quel qu'il soit, est noté sur la demande ; seule une panne de la base arrête le worker.
 - Une demande interrompue (worker arrêté) est reprise au démarrage, `MAX_ATTEMPTS` fois au plus :
   un PDF qui fait tomber le worker ne le bloque pas pour toujours.
 """
@@ -17,8 +17,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
-import multiprocessing
 import os
 import re
 import shutil
@@ -26,28 +26,26 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Generator, Sequence
-from contextlib import contextmanager
 from dataclasses import dataclass
-from multiprocessing.connection import Connection as Pipe
 from pathlib import Path
 
 from sqlalchemy import Connection, Engine, text
 
 from ingestion.db import make_engine
 from ingestion.facts import load_document_facts, sync_catalogue
+from ingestion.isolated import extract_isolated
+from ingestion.model import ImportRefusedError
 from ingestion.pipeline import (
     ActivationError,
     Extracted,
-    ImportRefusedError,
     IngestResult,
     Outcome,
     activate_document,
-    extract_timed,
     ingest_file,
     sha256_file,
     sync_reference_data,
 )
-from ingestion.plugins import ExtractorPlugin, discover_plugins, read_first_page
+from ingestion.plugins import ExtractorPlugin, discover_plugins
 
 log = logging.getLogger(__name__)
 
@@ -56,12 +54,15 @@ DEPOSIT_ENV = "TAI_DEPOSIT_DIR"
 STORAGE_ENV = "TAI_STORAGE_DIR"
 TIMEOUT_ENV = "TAI_IMPORT_TIMEOUT_S"
 DEFAULT_TIMEOUT_S = 300.0
-MAX_PAGES = 200
 MAX_ATTEMPTS = 2
 POLL_S = 2.0
+SWEEP_S = 3600.0  # ménage du dossier de dépôt ; âge minimal d'un fichier oublié
 LOCK_KEY = 0x7A11_D390  # un seul worker à la fois sur une base
 # Même règle que l'API (`tai_api.documents`), revérifiée ici : le nom devient un chemin.
-SAFE_NAME = re.compile(r"^[\w][\w .,()'’&+-]{0,150}\.pdf$", re.IGNORECASE)
+SAFE_NAME = re.compile(r"^[\w][\w .,()'’&+-]*\.pdf$", re.IGNORECASE)
+MAX_NAME_BYTES = 200  # un nom de fichier Linux a 255 octets au plus, et « é » en prend deux
+ABANDONED_MESSAGE = "import interrompu plusieurs fois"
+UNEXPECTED_MESSAGE = "erreur inattendue : voir le journal du worker"
 
 Extractor = Callable[[Path, Sequence[ExtractorPlugin]], Extracted]
 
@@ -94,43 +95,8 @@ class Settings:
         )
 
 
-# --- Extraction isolée -------------------------------------------------------------------
-
-
-def _child(path: Path, plugins: Sequence[ExtractorPlugin], pipe: Pipe) -> None:
-    try:
-        pages = read_first_page(path).nb_pages
-        if pages > MAX_PAGES:
-            raise ImportRefusedError(f"{pages} pages : le maximum est de {MAX_PAGES}")
-        pipe.send(extract_timed(path, plugins))
-    except BaseException as exc:
-        # Le texte seul : une exception de pdfminer ne se transmet pas toujours d'un processus à l'autre.
-        pipe.send(f"{exc}" if isinstance(exc, ImportRefusedError) else f"{type(exc).__name__} : {exc}")
-
-
-def extract_isolated(path: Path, plugins: Sequence[ExtractorPlugin], *, timeout_s: float) -> Extracted:
-    """Extrait dans un processus à part, tué au bout du délai."""
-    context = multiprocessing.get_context("spawn")
-    receiver, sender = context.Pipe(duplex=False)
-    process = context.Process(target=_child, args=(path, plugins, sender), daemon=True)
-    process.start()
-    sender.close()  # le receveur voit la fin du canal si le processus meurt sans répondre
-    try:
-        if not receiver.poll(timeout_s):
-            raise ImportRefusedError(f"extraction interrompue après {timeout_s:.0f} s")
-        answer = receiver.recv()
-    except EOFError:
-        raise ImportRefusedError("l'extraction s'est arrêtée (mémoire insuffisante ou PDF abîmé)") from None
-    finally:
-        receiver.close()
-        process.join(timeout=5)
-        if process.is_alive():
-            process.kill()
-            process.join()
-    if isinstance(answer, str):
-        raise ImportRefusedError(answer)
-    extracted: Extracted = answer
-    return extracted
+def valid_name(name: str) -> bool:
+    return SAFE_NAME.match(name) is not None and len(name.encode()) <= MAX_NAME_BYTES
 
 
 # --- File d'attente ----------------------------------------------------------------------
@@ -151,18 +117,78 @@ def check_role(conn: Connection) -> None:
         raise RuntimeError(msg)
 
 
-def recover(conn: Connection) -> None:
+def _lock_queue(conn: Connection) -> None:
+    """Même verrou que l'API : aucun fichier n'est déposé ni supprimé pendant qu'on regarde la file."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('depot.demandes', 0))"))
+
+
+def _unlink(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as error:
+        # Dossier non inscriptible par le worker : à régler, sans perdre l'import pour autant.
+        log.error("fichier déposé non supprimé (%s) : %s", type(error).__name__, path.name)
+
+
+def _discard(engine: Engine, request: Request, settings: Settings) -> None:
+    """Supprime le fichier déposé, sauf si une autre demande attend le même contenu."""
+    if request.type != "import" or not re.fullmatch(r"[0-9a-f]{64}", request.sha256 or ""):
+        return
+    with engine.begin() as conn:
+        _lock_queue(conn)
+        waiting = conn.execute(
+            text(
+                "SELECT count(*) FROM depot.demandes "
+                "WHERE sha256 = :sha AND statut IN ('en_attente', 'en_cours')"
+            ),
+            {"sha": request.sha256},
+        ).scalar_one()
+        if not waiting:
+            _unlink(settings.deposit_dir / f"{request.sha256}.pdf")
+
+
+def recover(engine: Engine, settings: Settings) -> None:
     """Demandes laissées « en cours » par un worker arrêté : remises en attente, ou abandonnées."""
-    conn.execute(
-        text(
-            "UPDATE depot.demandes SET "
-            "statut = CASE WHEN tentatives >= :max THEN 'echec' ELSE 'en_attente' END, "
-            "detail = CASE WHEN tentatives >= :max THEN 'import interrompu plusieurs fois' ELSE detail END, "
-            "fini_le = CASE WHEN tentatives >= :max THEN now() END "
-            "WHERE statut = 'en_cours'"
-        ),
-        {"max": MAX_ATTEMPTS},
-    )
+    with engine.begin() as conn:
+        abandoned = conn.execute(
+            text(
+                "UPDATE depot.demandes SET statut = 'echec', detail = :detail, fini_le = now() "
+                "WHERE statut = 'en_cours' AND tentatives >= :max "
+                "RETURNING id, type, sha256, nom_fichier, document_id"
+            ),
+            {"max": MAX_ATTEMPTS, "detail": ABANDONED_MESSAGE},
+        ).all()
+        conn.execute(text("UPDATE depot.demandes SET statut = 'en_attente' WHERE statut = 'en_cours'"))
+        for row in abandoned:
+            conn.execute(
+                text(
+                    "UPDATE raw.documents SET statut = 'erreur', statut_detail = :detail "
+                    "WHERE sha256 = :sha AND statut = 'en_cours'"
+                ),
+                {"sha": row.sha256, "detail": ABANDONED_MESSAGE},
+            )
+    for row in abandoned:
+        _discard(engine, Request(*row), settings)
+
+
+def sweep(engine: Engine, settings: Settings, *, min_age_s: float = SWEEP_S) -> None:
+    """Supprime les fichiers oubliés : réception interrompue, dépôt sans demande ouverte."""
+    if not settings.deposit_dir.is_dir():
+        return
+    with engine.begin() as conn:
+        _lock_queue(conn)
+        wanted = set(
+            conn.execute(
+                text("SELECT sha256 FROM depot.demandes WHERE statut IN ('en_attente', 'en_cours')")
+            ).scalars()
+        )
+        limit = time.time() - min_age_s
+        for path in settings.deposit_dir.iterdir():
+            forgotten = path.suffix == ".part" or (path.suffix == ".pdf" and path.stem not in wanted)
+            with contextlib.suppress(FileNotFoundError):
+                if forgotten and path.stat().st_mtime <= limit:
+                    log.info("fichier oublié supprimé : %s", path.name)
+                    _unlink(path)
 
 
 def claim(engine: Engine) -> Request | None:
@@ -180,7 +206,7 @@ def claim(engine: Engine) -> Request | None:
 
 
 def finish(
-    engine: Engine, request: Request, *, outcome: str | None, detail: str, document_id: int | None
+    engine: Engine, request: Request, *, outcome: str | None, detail: str, document_id: int | None = None
 ) -> None:
     with engine.begin() as conn:
         conn.execute(
@@ -203,7 +229,7 @@ def finish(
 
 def _import(engine: Engine, request: Request, settings: Settings, extractor: Extractor) -> IngestResult:
     name, digest = request.nom_fichier or "", request.sha256 or ""
-    if not SAFE_NAME.match(name) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+    if not valid_name(name) or not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise ImportRefusedError("nom de fichier ou empreinte non valide")
     deposited = settings.deposit_dir / f"{digest}.pdf"
     if not deposited.is_file():
@@ -224,48 +250,38 @@ def _import(engine: Engine, request: Request, settings: Settings, extractor: Ext
         )
 
 
-def _discard(engine: Engine, request: Request, settings: Settings) -> None:
-    """Supprime le fichier déposé, sauf si une autre demande attend le même contenu."""
-    if request.type != "import" or not request.sha256:
-        return
-    with engine.begin() as conn:
-        waiting = conn.execute(
-            text(
-                "SELECT count(*) FROM depot.demandes "
-                "WHERE sha256 = :sha AND statut IN ('en_attente', 'en_cours')"
-            ),
-            {"sha": request.sha256},
-        ).scalar_one()
-    if not waiting:
-        (settings.deposit_dir / f"{request.sha256}.pdf").unlink(missing_ok=True)
-
-
 def process(
     engine: Engine, request: Request, settings: Settings, *, extractor: Extractor | None = None
 ) -> None:
-    """Traite une demande prise et note son issue ; seule une panne de la base remonte."""
+    """Traite une demande prise et note son issue."""
 
-    def isolated(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
-        return extract_isolated(path, plugins, timeout_s=settings.timeout_s)
+    def isolated(path: Path, _: Sequence[ExtractorPlugin]) -> Extracted:
+        return extract_isolated(path, timeout_s=settings.timeout_s)
 
     try:
         if request.type == "activation":
             if request.document_id is None:
                 raise ImportRefusedError("document non précisé")
             activate_document(engine, request.document_id, facts=load_document_facts)
-            finish(engine, request, outcome="extrait", detail="", document_id=request.document_id)
+            result = IngestResult(Path(), Outcome.EXTRACTED, request.document_id)
         else:
             result = _import(engine, request, settings, extractor or isolated)
-            failed = result.outcome is Outcome.ERROR
-            finish(
-                engine,
-                request,
-                outcome=None if failed else result.outcome.value,
-                detail=result.message,
-                document_id=result.document_id,
-            )
     except (ImportRefusedError, ActivationError) as refusal:
-        finish(engine, request, outcome=None, detail=str(refusal), document_id=None)
+        finish(engine, request, outcome=None, detail=str(refusal))
+    except Exception:
+        # Disque plein, droits, requête refusée… Si c'est la base qui ne répond plus, `finish` échoue
+        # à son tour et arrête le worker : la demande sera reprise au redémarrage.
+        log.exception("demande %s en échec", request.id)
+        finish(engine, request, outcome=None, detail=UNEXPECTED_MESSAGE)
+    else:
+        failed = result.outcome is Outcome.ERROR
+        finish(
+            engine,
+            request,
+            outcome=None if failed else result.outcome.value,
+            detail=result.message,
+            document_id=result.document_id,
+        )
     _discard(engine, request, settings)
 
 
@@ -279,25 +295,42 @@ def drain(engine: Engine, settings: Settings, *, extractor: Extractor | None = N
     return done
 
 
-@contextmanager
-def single_worker(engine: Engine) -> Generator[None]:
-    """Un seul worker par base : sinon, un redémarrage remettrait en attente le travail d'un autre."""
+@contextlib.contextmanager
+def single_worker(engine: Engine) -> Generator[Callable[[], None]]:
+    """Un seul worker par base : sinon, un démarrage remettrait en attente le travail d'un autre.
+
+    Rend une fonction qui vérifie que le verrou est toujours tenu (connexion coupée, base redémarrée).
+    """
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         if not conn.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": LOCK_KEY}).scalar_one():
             msg = "un autre worker d'import tourne déjà sur cette base"
             raise RuntimeError(msg)
+
+        def check() -> None:
+            held = conn.execute(
+                text(
+                    "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted "
+                    "AND pid = pg_backend_pid()"
+                )
+            ).scalar_one()
+            if not held:
+                msg = "verrou du worker perdu : arrêt"
+                raise RuntimeError(msg)
+
         try:
-            yield
+            yield check
         finally:
-            conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": LOCK_KEY})
+            with contextlib.suppress(Exception):
+                conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": LOCK_KEY})
 
 
-def prepare(engine: Engine) -> None:
+def prepare(engine: Engine, settings: Settings) -> None:
     with engine.begin() as conn:
         check_role(conn)
         sync_reference_data(conn)
         sync_catalogue(conn)
-        recover(conn)
+    recover(engine, settings)
+    sweep(engine, settings)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -316,13 +349,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     settings.storage_dir.mkdir(parents=True, exist_ok=True)
     engine = make_engine(url)
-    with single_worker(engine):
-        prepare(engine)
+    with single_worker(engine) as check_lock:
+        prepare(engine, settings)
+        swept = time.monotonic()
         log.info("worker d'import prêt")
         while True:
+            check_lock()
             drain(engine, settings)
             if args.une_fois:
                 return 0
+            if time.monotonic() - swept > SWEEP_S:
+                sweep(engine, settings)
+                swept = time.monotonic()
             time.sleep(POLL_S)
 
 

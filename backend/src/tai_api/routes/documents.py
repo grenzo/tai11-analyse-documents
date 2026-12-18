@@ -6,6 +6,8 @@ Tout compte lit l'état des documents et ouvre les PDF cités ; seul l'éditeur 
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
@@ -26,6 +28,11 @@ router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
 ERRORS = (401, 403, 404)
 Db = Annotated[Engine, Depends(get_db)]
 Config = Annotated[Settings, Depends(get_settings)]
+# Réceptions à la fois dans ce processus, et durée de chacune : bornent l'espace disque et les fichiers
+# ouverts par des envois lents ou abandonnés (T4). L'interface envoie ses fichiers l'un après l'autre.
+MAX_RECEPTIONS = 4
+RECEPTION_S = 120.0
+receptions = threading.BoundedSemaphore(MAX_RECEPTIONS)
 
 
 def _document_out(document: Document) -> DocumentOut:
@@ -91,11 +98,12 @@ def _deposit_dir(settings: Settings) -> Path:
 
 
 @router.get("", responses=problems(*ERRORS))
-def list_documents(_: Reader, db: Db) -> DocumentsOut:
-    """Documents importés, et demandes en attente, en cours ou en échec depuis moins d'un jour (F5)."""
+def list_documents(_: Reader, db: Db, limit: Annotated[int, Query(ge=1, le=1000)] = 200) -> DocumentsOut:
+    """Documents importés, les plus récents d'abord, et demandes en attente, en cours ou en échec depuis
+    moins d'un jour (F5)."""
     with db.begin() as conn:
         return DocumentsOut(
-            documents=[_document_out(document) for document in documents.list_documents(conn)],
+            documents=[_document_out(document) for document in documents.list_documents(conn, limit)],
             demandes=[_request_out(request) for request in documents.open_requests(conn)],
         )
 
@@ -103,7 +111,7 @@ def list_documents(_: Reader, db: Db) -> DocumentsOut:
 @router.post(
     "",
     status_code=status.HTTP_202_ACCEPTED,
-    responses=problems(*ERRORS, 413, 415, 422, 503),
+    responses=problems(*ERRORS, 408, 413, 415, 422, 503),
     openapi_extra={
         "requestBody": {
             "required": True,
@@ -113,7 +121,7 @@ def list_documents(_: Reader, db: Db) -> DocumentsOut:
 )
 async def import_document(
     request: Request,
-    _: Editor,
+    session: Editor,
     db: Db,
     settings: Config,
     nom: Annotated[str, Query(min_length=1, max_length=300, description="Nom du fichier, en .pdf.")],
@@ -135,26 +143,52 @@ async def import_document(
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > maximum:
         raise _too_large(settings)
+    if not receptions.acquire(blocking=False):
+        raise ApiError(
+            503,
+            "busy",
+            "Service occupé",
+            "Trop d'envois de fichiers en cours : réessayez dans un instant.",
+            headers={"Retry-After": "5"},
+        )
     try:
+        await run_in_threadpool(_check_queue, db)  # avant de recevoir 20 Mo pour rien
         with documents.Deposit(folder, maximum) as deposit:
-            async for chunk in request.stream():
-                await run_in_threadpool(deposit.write, chunk)
+            async with asyncio.timeout(RECEPTION_S):
+                async for chunk in request.stream():
+                    await run_in_threadpool(deposit.write, chunk)
             digest = await run_in_threadpool(deposit.finish)
-            return await run_in_threadpool(_queue, db, deposit, digest, name)
+            return await run_in_threadpool(
+                _queue, db, deposit, digest, name, account=session.user.id, storage=settings.storage_dir
+            )
+    except TimeoutError:
+        raise ApiError(
+            408, "upload_timeout", "Envoi trop lent", f"L'envoi a dépassé {RECEPTION_S:.0f} s."
+        ) from None
     except documents.TooLargeError:
         raise _too_large(settings) from None
     except documents.NotAPdfError:
         raise ApiError(415, "not_a_pdf", "Format refusé", "Ce fichier n'est pas un PDF.") from None
     except documents.QueueFullError:
         raise _queue_full() from None
+    finally:
+        receptions.release()
 
 
-def _queue(db: Engine, deposit: documents.Deposit, digest: str, name: str) -> ImportOut:
+def _check_queue(db: Engine) -> None:
+    with db.begin() as conn:
+        documents.check_queue(conn)
+
+
+def _queue(
+    db: Engine, deposit: documents.Deposit, digest: str, name: str, *, account: int, storage: Path | None
+) -> ImportOut:
     with db.begin() as conn:
         known = documents.already_imported(conn, digest, name)
-        if known is not None:
+        # Importé avant que les PDF soient conservés : le worker rangera celui-ci, sans rien réextraire.
+        if known is not None and (storage is None or documents.stored_pdf(storage, digest)):
             return ImportOut(demande=None, deja_importe=_document_out(known))
-        queued = documents.request_import(conn, digest, name)
+        queued = documents.request_import(conn, digest, name, account=account)
         # Avant la validation : le worker ne voit la demande qu'une fois le fichier en place.
         deposit.keep(digest)
     return ImportOut(demande=_request_out(queued), deja_importe=None)
@@ -204,7 +238,7 @@ def document_issues(
 @router.post(
     "/{document_id}/activation", status_code=status.HTTP_202_ACCEPTED, responses=problems(*ERRORS, 409, 503)
 )
-def activate_document(document_id: int, _: Editor, db: Db) -> ImportRequestOut:
+def activate_document(document_id: int, session: Editor, db: Db) -> ImportRequestOut:
     """Retient ce document quand deux fiches couvrent la même école, source et campagne (F4).
 
     L'autre document redevient « à départager » ; ses valeurs ne comptent plus.
@@ -221,7 +255,7 @@ def activate_document(document_id: int, _: Editor, db: Db) -> ImportRequestOut:
                 "Ce document n'attend pas de décision, ou son école et sa campagne n'ont pas été reconnues.",
             )
         try:
-            return _request_out(documents.request_activation(conn, document_id))
+            return _request_out(documents.request_activation(conn, document_id, account=session.user.id))
         except documents.QueueFullError:
             raise _queue_full() from None
 

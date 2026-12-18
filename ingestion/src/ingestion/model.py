@@ -6,6 +6,10 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 
+class ImportRefusedError(ValueError):
+    """Fichier refusé ; le message s'adresse à l'utilisateur."""
+
+
 class Severity(StrEnum):
     INFO = "info"
     WARNING = "avertissement"

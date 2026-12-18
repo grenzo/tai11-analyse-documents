@@ -439,6 +439,7 @@
             "description": "`a_decider` : deux fiches pour la même école, source et campagne, ou fiche non reconnue.",
             "enum": [
               "en_attente",
+              "en_cours",
               "extrait",
               "a_decider",
               "doublon",
@@ -3677,8 +3678,22 @@
     },
     "/api/v1/documents": {
       "get": {
-        "description": "Documents importés, et demandes en attente, en cours ou en échec depuis moins d'un jour (F5).",
+        "description": "Documents importés, les plus récents d'abord, et demandes en attente, en cours ou en échec depuis\nmoins d'un jour (F5).",
         "operationId": "list_documents_api_v1_documents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3722,6 +3737,16 @@
               "application/problem+json": {}
             },
             "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Documents",
@@ -3801,6 +3826,17 @@
               "application/problem+json": {}
             },
             "description": "Ressource introuvable, ou comptes désactivés (mode démonstration)"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Envoi de fichier trop lent"
           },
           "413": {
             "content": {

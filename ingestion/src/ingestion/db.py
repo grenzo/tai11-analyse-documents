@@ -280,7 +280,8 @@ def database_url(url: str | None = None) -> str:
 
 
 def make_engine(url: str | None = None) -> Engine:
-    return create_engine(database_url(url), pool_pre_ping=True)
+    # hide_parameters : une erreur SQL ne recopie pas les valeurs lues dans les PDF.
+    return create_engine(database_url(url), pool_pre_ping=True, hide_parameters=True)
 
 
 READER_ROLE = "nl2sql_reader"

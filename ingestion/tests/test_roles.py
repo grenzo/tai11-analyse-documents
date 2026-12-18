@@ -101,7 +101,8 @@ def test_table_rights_of_the_connection_roles(empty_db: Engine, role: str) -> No
 
 def test_deposit_queue_rights(empty_db: Engine) -> None:
     """L'API demande et lit ; le worker note l'issue. Aucun des deux ne fait le travail de l'autre."""
-    columns = ("type", "sha256", "nom_fichier", "document_id", "statut", "resultat", "detail", "tentatives")
+    described = {"type", "sha256", "nom_fichier", "document_id", "compte_id"}
+    columns = described | {"statut", "resultat", "detail", "tentatives", "cree_le", "fini_le"}
     with empty_db.connect() as conn:
 
         def has(role: str, table: str, privilege: str) -> bool:
@@ -121,10 +122,10 @@ def test_deposit_queue_rights(empty_db: Engine) -> None:
                 ).scalar()
             }
 
-        assert granted("app_rw", "INSERT") == {"type", "sha256", "nom_fichier", "document_id"}
+        assert granted("app_rw", "INSERT") == described
         assert granted("app_rw", "UPDATE") == set()
         assert granted("ingest_rw", "INSERT") == set()
-        assert granted("ingest_rw", "UPDATE") == {"statut", "resultat", "detail", "tentatives", "document_id"}
+        assert granted("ingest_rw", "UPDATE") == columns - described - {"cree_le"} | {"document_id"}
         for role in ("app_rw", "ingest_rw", "nl2sql_reader"):
             assert not has(role, "depot.demandes", "DELETE")
             assert has(role, "depot.demandes", "SELECT") == (role != "nl2sql_reader")

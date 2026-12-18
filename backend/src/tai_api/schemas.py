@@ -199,7 +199,7 @@ class DocumentOut(_Model):
     source: str = Field(description="`cti`, `defi`, ou `inconnue` avant l'extraction.")
     ecole: str | None
     campagne: int | None
-    statut: Literal["en_attente", "extrait", "a_decider", "doublon", "erreur"] = Field(
+    statut: Literal["en_attente", "en_cours", "extrait", "a_decider", "doublon", "erreur"] = Field(
         description="`a_decider` : deux fiches pour la même école, source et campagne, ou fiche non reconnue."
     )
     detail: str
