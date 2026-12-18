@@ -1,24 +1,33 @@
 import { lazy, Suspense } from 'react'
 import { SessionGate } from './components/SessionGate'
-import { DASHBOARDS_HREF, QUESTION_HREF, useRoute, type Route } from './lib/route'
+import { adminHref, DASHBOARDS_HREF, DOCUMENTS_HREF, QUESTION_HREF, useRoute, type Route } from './lib/route'
 import { QuestionPage } from './pages/QuestionPage'
 import { useSession } from './session'
 
 const DashboardsPage = lazy(() => import('./pages/DashboardsPage'))
+const DocumentsPage = lazy(() => import('./pages/DocumentsPage'))
+const AdminPage = lazy(() => import('./pages/AdminPage'))
 
 function TopBar({ page }: { page: Route['page'] }) {
   const { session, logout, logoutError } = useSession()
+  const links: [Route['page'], string, string][] = [
+    ['question', QUESTION_HREF, 'Question'],
+    ['dashboards', DASHBOARDS_HREF, 'Tableaux de bord'],
+    ['documents', DOCUMENTS_HREF, 'Documents'],
+  ]
+  if (session?.user.role === 'admin') {
+    links.push(['admin', adminHref('activite'), 'Administration'])
+  }
   return (
     <header className="topbar">
       <span className="topbar__name">Fiches CTI et DEFI</span>
       {session && (
         <nav aria-label="Pages">
-          <a href={QUESTION_HREF} aria-current={page === 'question' ? 'page' : undefined}>
-            Question
-          </a>
-          <a href={DASHBOARDS_HREF} aria-current={page === 'dashboards' ? 'page' : undefined}>
-            Tableaux de bord
-          </a>
+          {links.map(([name, href, text]) => (
+            <a key={name} href={href} aria-current={page === name ? 'page' : undefined}>
+              {text}
+            </a>
+          ))}
         </nav>
       )}
       {session ? (
@@ -43,23 +52,25 @@ function TopBar({ page }: { page: Route['page'] }) {
 function Pages() {
   const { session } = useSession()
   const asked = useRoute()
-  const route: Route = session ? asked : { page: 'question' } // pas de tableaux sans comptes
+  // Sans compte, seulement les questions ; l'administration est vérifiée par l'API à chaque appel.
+  const open = session !== null && (asked.page !== 'admin' || session.user.role === 'admin')
+  const route: Route = open ? asked : { page: 'question' }
   return (
     <>
       <a className="skip" href="#contenu">
         Aller au contenu
       </a>
       <TopBar page={route.page} />
-      <main id="contenu" className={route.page === 'dashboards' ? 'page page--wide' : 'page'}>
+      <main id="contenu" className={route.page === 'dashboards' || route.page === 'documents' ? 'page page--wide' : 'page'}>
         {/* Gardée en arrière-plan : la réponse affichée survit à un aller-retour. */}
         <div hidden={route.page !== 'question'}>
           <QuestionPage />
         </div>
-        {route.page === 'dashboards' && (
-          <Suspense fallback={<p role="status">Chargement…</p>}>
-            <DashboardsPage id={route.id} />
-          </Suspense>
-        )}
+        <Suspense fallback={<p role="status">Chargement…</p>}>
+          {route.page === 'dashboards' && <DashboardsPage id={route.id} />}
+          {route.page === 'documents' && <DocumentsPage />}
+          {route.page === 'admin' && <AdminPage tab={route.tab} />}
+        </Suspense>
       </main>
     </>
   )

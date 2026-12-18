@@ -441,7 +441,8 @@ td {
 
 .topbar nav {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   margin-right: auto;
 }
 
@@ -658,6 +659,118 @@ td {
 .react-grid-item.react-grid-placeholder {
   background: var(--accent);
   border-radius: 10px;
+}
+
+.dropzone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 2px dashed var(--field);
+  border-radius: 10px;
+}
+
+.dropzone--over {
+  border-color: var(--accent);
+  border-style: solid;
+}
+
+.notice:empty {
+  margin: 0;
+}
+
+/* Reste lisible sans faire défiler le tableau qui la contient. */
+.row-detail {
+  position: sticky;
+  left: 0.75rem;
+  width: fit-content;
+  max-width: calc(100vw - 7rem);
+}
+
+.uploads {
+  padding-left: 1.25rem;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.status--extrait {
+  color: var(--high);
+}
+
+.status--a_decider,
+.status--en_attente,
+.status--en_cours {
+  color: var(--medium);
+}
+
+.status--erreur {
+  color: var(--low);
+}
+
+.status__detail {
+  display: block;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs a {
+  padding: 0.4rem 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.tabs a[aria-current] {
+  font-weight: 600;
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.tiles .box {
+  margin: 0;
+}
+
+.tiles dt {
+  color: var(--muted);
+}
+
+.tiles dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.plain-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.plain-list h2,
+.plain-list h3,
+.panel h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+textarea.code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
