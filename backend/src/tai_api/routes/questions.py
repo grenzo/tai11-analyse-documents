@@ -27,13 +27,19 @@ WINDOW = timedelta(hours=1)
 
 
 def get_engine(request: Request) -> QuestionEngine:
-    """Dépendance FastAPI : le moteur de l'application, au catalogue relu après un import."""
-    engine: QuestionEngine = request.app.state.engine
+    """Dépendance FastAPI : le moteur de l'application, à jour des imports et des exemples.
+
+    À déclarer après le contrôle d'accès : la mise à jour coûte, un anonyme ne doit pas la lancer.
+    """
     refresher: EngineRefresher = request.app.state.refresher
-    current = refresher.current(engine)
-    if current is not engine:
-        request.app.state.engine = current
-    return current
+    return refresher.current(request.app.state)
+
+
+def asker(request: Request, session: Annotated[Session | None, Depends(optional_session)]) -> Session | None:
+    """Session de la personne qui pose la question ; None seulement en mode démonstration."""
+    if request.app.state.db is not None and session is None:
+        raise unauthenticated()
+    return session
 
 
 def pseudonym_of(settings: Settings, session: Session) -> str:
@@ -48,8 +54,8 @@ def pseudonym_of(settings: Settings, session: Session) -> str:
 def ask(
     body: QuestionRequest,
     request: Request,
+    session: Annotated[Session | None, Depends(asker)],
     engine: Annotated[QuestionEngine, Depends(get_engine)],
-    session: Annotated[Session | None, Depends(optional_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionResponse:
     """Pose une question en français et renvoie la réponse complète (F19, F23 à F30).
@@ -59,8 +65,6 @@ def ask(
     Dans tous les modes, au plus `TAI_ENGINE_CONCURRENCY` questions en cours par processus.
     """
     db: Engine | None = request.app.state.db
-    if db is not None and session is None:
-        raise unauthenticated()
     slots: threading.BoundedSemaphore = request.app.state.engine_slots
     if not slots.acquire(blocking=False):
         raise ApiError(

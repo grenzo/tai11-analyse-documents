@@ -220,7 +220,7 @@ Les tableaux de bord (F33 à F37, [ADR 0008](docs/adr/0008-tableaux-de-bord.md))
 
 Les documents (F1 à F6, [ADR 0009](docs/adr/0009-import-par-l-interface.md)) ont les leurs, `/api/v1/documents` : un PDF par requête, en corps `application/pdf` ; réponse `202` immédiate, puis suivi par `GET /api/v1/documents`. `GET /api/v1/documents/{id}/pdf` sert le PDF d'une source citée (F28). *(Ajouté le 18/12/2026.)*
 
-Les exemples few-shot (F31, F44, [ADR 0010](docs/adr/0010-curation-des-exemples-few-shot.md)) se gèrent par `/api/v1/admin/examples` (administrateur) : promouvoir une réponse, c'est y créer un exemple avec son `request_id`. Le SQL est validé puis exécuté avant d'être enregistré ; sinon `422 sql_refused`. *(Ajouté le 18/12/2026.)*
+Les exemples few-shot (F31, F44, [ADR 0010](docs/adr/0010-curation-des-exemples-few-shot.md)) se gèrent par `/api/v1/admin/examples` (administrateur) : promouvoir une réponse, c'est y créer un exemple avec son `request_id`. Le SQL est validé puis exécuté avant d'être enregistré ; sinon `422 sql_refused` (ou `503 database_unavailable` si la base ne répond pas). *(Ajouté le 18/12/2026.)*
 
 Écarts volontaires par rapport au contrat du cadrage, décidés à la phase 2 :
 

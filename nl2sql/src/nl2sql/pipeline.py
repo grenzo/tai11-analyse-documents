@@ -56,6 +56,7 @@ from nl2sql.contract import (
     Result,
     WarningCode,
 )
+from nl2sql.curation import example_sql, outdated
 from nl2sql.engine import (
     CheckedSQL,
     DatabaseUnavailableError,
@@ -72,7 +73,7 @@ from nl2sql.replay import DATABASE_MESSAGE, Replay, replay
 from nl2sql.sandbox import INFRASTRUCTURE_CODES, QueryResult, SandboxError, execute, reader_url
 from nl2sql.schema import GLOSSARY, SAMPLES_ENV, SchemaCatalog, render
 from nl2sql.strategy import Strategy, StrategyError, load_strategy
-from nl2sql.validator import DEFAULT_MAX_ROWS, SQLRejectedError, ValidatedSQL, validate_sql, without_comments
+from nl2sql.validator import DEFAULT_MAX_ROWS, SQLRejectedError, ValidatedSQL, validate_sql
 from tai_llm import LLMClient, Message
 
 logger = logging.getLogger(__name__)
@@ -324,6 +325,7 @@ class PipelineEngine:
     def check(self, sql: str) -> CheckedSQL:
         try:
             validated = validate_sql(sql, self.catalog.names, max_rows=self.max_rows)
+            text = example_sql(sql, max_rows=self.max_rows)
             result = self.executor(validated)
         except SQLRejectedError as error:
             raise SQLRefusedError(f"{error.code} : {error.detail}") from None
@@ -332,7 +334,7 @@ class PipelineEngine:
                 logger.error("vérification d'un exemple impossible : %s", error.code)
                 raise DatabaseUnavailableError(DATABASE_MESSAGE) from None
             raise SQLRefusedError(f"{error.code} : {error.detail}") from None
-        return CheckedSQL(without_comments(sql), result.row_count)
+        return CheckedSQL(text, result.row_count)
 
     def refreshed(self, added: Sequence[Example], *, reload_catalog: bool) -> PipelineEngine:
         """Nouveau moteur ; celui-ci finit ses questions avec l'ancien catalogue et les anciens exemples."""
@@ -357,14 +359,13 @@ class PipelineEngine:
 
     @staticmethod
     def _usable(added: Sequence[Example], catalog: SchemaCatalog) -> Iterator[Example]:
-        """Exemples encore valides : une vue peut avoir changé depuis leur vérification."""
+        """Exemples encore valides : vues et colonnes ont pu changer depuis leur vérification."""
+        columns = frozenset(column.name for view in catalog.views for column in view.columns)
         for example in added:
-            try:
-                validate_sql(example.sql, catalog.names)
-            except SQLRejectedError as error:
-                logger.warning("exemple %s écarté : %s", example.id, error.code)
-            else:
+            if (reason := outdated(example.sql, catalog.names, columns)) is None:
                 yield example
+            else:
+                logger.warning("exemple %s écarté : %s", example.id, reason)
 
     def replay(self, sql: str, question: str, filters: Filters) -> Replay:
         return replay(

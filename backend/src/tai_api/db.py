@@ -1,7 +1,7 @@
 """Schéma `app` (SQLAlchemy Core) : comptes, sessions, journal, retours, tableaux de bord.
 
 Le schéma appartient au backend ; ses tables sont créées par les migrations
-`0005` et `0006` de la chaîne Alembic commune (`tai-ingest --migrer-seulement`), et un test
+`0005`, `0006` et `0008` de la chaîne Alembic commune (`tai-ingest --migrer-seulement`), et un test
 d'intégration vérifie que ce modèle et la base concordent. Rôle de connexion de
 l'API : `app_rw`, lecture-écriture sur `app` seulement (ADR 0007).
 """

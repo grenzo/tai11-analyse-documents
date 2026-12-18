@@ -21,7 +21,7 @@ from tai_api import documents
 from tai_api.auth import Editor, Reader, get_db, get_settings
 from tai_api.documents import Document
 from tai_api.errors import ApiError, not_found, problems
-from tai_api.schemas import DocumentOut, DocumentsOut, ImportOut, ImportRequestOut, IssueOut
+from tai_api.schemas import DocumentOut, DocumentsOut, ImportOut, ImportRequestOut, IssueOut, RowId
 from tai_api.settings import Settings
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
@@ -195,7 +195,7 @@ def _queue(
 
 
 @router.get("/requests/{request_id}", responses=problems(*ERRORS))
-def get_request(request_id: int, _: Reader, db: Db) -> ImportRequestOut:
+def get_request(request_id: RowId, _: Reader, db: Db) -> ImportRequestOut:
     """Déroulement d'une demande d'import ou d'activation."""
     with db.begin() as conn:
         found = documents.find_request(conn, request_id)
@@ -205,7 +205,7 @@ def get_request(request_id: int, _: Reader, db: Db) -> ImportRequestOut:
 
 
 @router.get("/{document_id}", responses=problems(*ERRORS))
-def get_document(document_id: int, _: Reader, db: Db) -> DocumentOut:
+def get_document(document_id: RowId, _: Reader, db: Db) -> DocumentOut:
     """État d'un document (F5)."""
     with db.begin() as conn:
         document = documents.find_document(conn, document_id)
@@ -216,7 +216,7 @@ def get_document(document_id: int, _: Reader, db: Db) -> DocumentOut:
 
 @router.get("/{document_id}/issues", responses=problems(*ERRORS))
 def document_issues(
-    document_id: int, _: Reader, db: Db, limit: Annotated[int, Query(ge=1, le=1000)] = 200
+    document_id: RowId, _: Reader, db: Db, limit: Annotated[int, Query(ge=1, le=1000)] = 200
 ) -> list[IssueOut]:
     """Anomalies signalées à l'extraction ou au chargement, les plus graves d'abord (F5)."""
     with db.begin() as conn:
@@ -238,7 +238,7 @@ def document_issues(
 @router.post(
     "/{document_id}/activation", status_code=status.HTTP_202_ACCEPTED, responses=problems(*ERRORS, 409, 503)
 )
-def activate_document(document_id: int, session: Editor, db: Db) -> ImportRequestOut:
+def activate_document(document_id: RowId, session: Editor, db: Db) -> ImportRequestOut:
     """Retient ce document quand deux fiches couvrent la même école, source et campagne (F4).
 
     L'autre document redevient « à départager » ; ses valeurs ne comptent plus.
@@ -268,7 +268,7 @@ def activate_document(document_id: int, session: Editor, db: Db) -> ImportReques
         **problems(*ERRORS),
     },
 )
-def document_pdf(document_id: int, _: Reader, db: Db, settings: Config) -> FileResponse:
+def document_pdf(document_id: RowId, _: Reader, db: Db, settings: Config) -> FileResponse:
     """PDF d'origine, à ouvrir à la page citée avec `#page=12` (F6, F28)."""
     with db.begin() as conn:
         found = documents.digest_of(conn, document_id)

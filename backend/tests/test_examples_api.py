@@ -8,6 +8,7 @@ from collections.abc import Sequence
 import pytest
 from api_fixtures import Api
 from fastapi.testclient import TestClient
+from starlette.datastructures import State
 
 from nl2sql.contract import QuestionRequest
 from nl2sql.engine import CheckedSQL, SQLRefusedError
@@ -93,11 +94,12 @@ def test_an_example_is_checked_edited_set_aside_and_removed(
     assert len(engine.checked) == 3  # réactivé : le schéma a pu changer
     assert admin.delete(path).status_code == 204
     assert admin.delete(path).status_code == 404
+    assert admin.delete(f"{ROOT}/{10**20}").status_code == 422  # hors de la base : pas une erreur 500
     assert admin.patch(path, json={"actif": False}).status_code == 404
 
 
 def test_a_refused_query_is_not_stored(admin: TestClient) -> None:
-    longer = f"SELECT {', '.join(['brevets::int'] * 90)} FROM recherche_innovation"  # noqa: S608 — normalisé en CAST(…)
+    longer = f"SELECT {', '.join(['brevets::int'] * 100)} FROM recherche_innovation"  # noqa: S608 — normalisé en CAST(…)
     for sql in ("SELECT x FROM inconnue", "DELETE FROM personnels", "SELECT 1; SELECT 2", longer):
         refused = admin.post(ROOT, json={**BODY, "sql": sql})
         assert (refused.status_code, refused.json()["code"]) == (422, "sql_refused"), sql
@@ -142,7 +144,7 @@ def test_the_engine_receives_active_examples(api: Api, admin: TestClient) -> Non
 
     def added() -> list[str]:
         now[0] += INTERVAL_S
-        current = refresher.current(CheckingEngine([Example("ancien", "q", "s")]))
+        current = refresher.current(State({"engine": CheckingEngine([Example("ancien", "q", "s")])}))
         assert isinstance(current, CheckingEngine)
         assert current.ask(QuestionRequest(question="Effectifs ?"))
         return [example.question for example in current.added]
@@ -155,3 +157,51 @@ def test_the_engine_receives_active_examples(api: Api, admin: TestClient) -> Non
     assert added() == []
     admin.delete(f"{ROOT}/{example}")
     assert added() == []
+
+
+def test_a_concurrent_change_is_not_overwritten(
+    api: Api, admin: TestClient, engine: CheckingEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pendant qu'un administrateur réactive l'exemple, un autre en corrige la requête."""
+    path = f"{ROOT}/{admin.post(ROOT, json=BODY).json()['id']}"
+    admin.patch(path, json={"actif": False})
+    check = engine.check
+
+    def slow(sql: str) -> CheckedSQL:
+        monkeypatch.setattr(engine, "check", check)
+        assert admin.patch(path, json={"sql": SQL.replace("2026", "2025")}).status_code == 200
+        return check(sql)
+
+    monkeypatch.setattr(engine, "check", slow)
+    late = api.login(api.user(Role.ADMIN, "second@exemple.fr")).patch(path, json={"actif": True})
+    assert (late.status_code, late.json()["code"]) == (409, "example_changed")
+    (example,) = admin.get(ROOT).json()
+    assert (example["sql"], example["actif"]) == (SQL.replace("2026", "2025"), False)
+
+
+def test_an_anonymous_question_does_not_refresh_the_engine(
+    api: Api, engine: CheckingEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del engine
+
+    def forbidden(_: object) -> None:
+        raise AssertionError("mise à jour lancée par un anonyme")
+
+    monkeypatch.setattr(api.client.app.state.refresher, "current", forbidden)  # type: ignore[attr-defined]
+    anonymous = TestClient(api.client.app).post("/api/v1/questions", json={"question": "Effectifs ?"})
+    assert anonymous.status_code == 401
+
+
+def test_a_slow_request_cannot_bring_back_an_old_engine(api: Api) -> None:
+    """Le moteur est lu sous le verrou : la mise à jour part toujours du plus récent."""
+    now = [0.0]
+    refresher = EngineRefresher(api.db, monotonic=lambda: now[0])
+    app = State({"engine": CheckingEngine()})
+    first = refresher.current(app)
+    assert app.engine is first
+    with api.db.begin() as conn:
+        examples.add(conn, QUESTION, SQL, 1)
+    now[0] += INTERVAL_S
+    second = refresher.current(app)
+    assert second is not first
+    assert app.engine is second

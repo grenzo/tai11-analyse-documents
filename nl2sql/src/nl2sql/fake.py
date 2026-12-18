@@ -21,11 +21,12 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from nl2sql.contract import QuestionRequest, QuestionResponse
+from nl2sql.curation import example_sql
 from nl2sql.engine import CheckedSQL, LLMUnavailableError, QuotaExceededError, SQLRefusedError
 from nl2sql.fewshot import Example
 from nl2sql.filters import Filters
 from nl2sql.replay import Replay
-from nl2sql.validator import DIALECT, SQLRejectedError, validate_sql, without_comments
+from nl2sql.validator import DEFAULT_MAX_ROWS, DIALECT, SQLRejectedError, validate_sql
 
 
 class Scenario(StrEnum):
@@ -98,9 +99,12 @@ class FakeEngine:
         try:
             views = [table.name for table in sqlglot.parse_one(sql, read=DIALECT).find_all(exp.Table)]
             validate_sql(sql, views)
+            text = example_sql(sql, max_rows=DEFAULT_MAX_ROWS)
+        except RecursionError:
+            raise SQLRefusedError("requête trop imbriquée") from None
         except (SqlglotError, SQLRejectedError) as error:
             raise SQLRefusedError(str(error)) from None
-        return CheckedSQL(without_comments(sql), 0)
+        return CheckedSQL(text, 0)
 
     def refreshed(self, added: Sequence[Example], *, reload_catalog: bool) -> FakeEngine:
         del added, reload_catalog

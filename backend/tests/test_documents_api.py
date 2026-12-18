@@ -13,6 +13,7 @@ import pytest
 from api_fixtures import Api
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
+from starlette.datastructures import State
 
 from nl2sql.engine import Engine as QuestionEngine
 from nl2sql.fake import FakeEngine
@@ -356,7 +357,7 @@ def test_the_engine_catalog_follows_imports(site: Site) -> None:
     refresher = EngineRefresher(site.api.db, monotonic=lambda: now[0])
 
     def generation(engine: QuestionEngine) -> int:
-        current = refresher.current(engine)
+        current = refresher.current(State({"engine": engine}))
         assert isinstance(current, CountingEngine)
         return current.generation
 

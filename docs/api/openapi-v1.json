@@ -516,7 +516,7 @@
             "title": "Request Id"
           },
           "sql": {
-            "maxLength": 1500,
+            "maxLength": 20000,
             "minLength": 1,
             "title": "Sql",
             "type": "string"
@@ -607,7 +607,7 @@
           "sql": {
             "anyOf": [
               {
-                "maxLength": 1500,
+                "maxLength": 20000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -2102,6 +2102,8 @@
             "name": "example_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Example Id",
               "type": "integer"
             }
@@ -2169,6 +2171,8 @@
             "name": "example_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Example Id",
               "type": "integer"
             }
@@ -2680,6 +2684,8 @@
             "name": "user_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "User Id",
               "type": "integer"
             }
@@ -3622,6 +3628,8 @@
             "name": "user_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "User Id",
               "type": "integer"
             }
@@ -4374,6 +4382,8 @@
             "name": "request_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Request Id",
               "type": "integer"
             }
@@ -4450,6 +4460,8 @@
             "name": "document_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Document Id",
               "type": "integer"
             }
@@ -4526,6 +4538,8 @@
             "name": "document_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Document Id",
               "type": "integer"
             }
@@ -4624,6 +4638,8 @@
             "name": "document_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Document Id",
               "type": "integer"
             }
@@ -4716,6 +4732,8 @@
             "name": "document_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Document Id",
               "type": "integer"
             }

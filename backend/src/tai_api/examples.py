@@ -22,6 +22,10 @@ class DuplicateQuestionError(ValueError):
     """Un autre exemple porte déjà cette question (sans tenir compte des accents ni de la casse)."""
 
 
+class ChangedMeanwhileError(RuntimeError):
+    """L'exemple a été modifié par quelqu'un d'autre depuis sa lecture."""
+
+
 class LimitReachedError(RuntimeError):
     pass
 
@@ -78,18 +82,26 @@ def add(conn: Connection, question: str, sql: str, rows: int) -> StoredExample:
     return StoredExample(*conn.execute(insert(table).values(values).returning(*_COLUMNS)).one())
 
 
-def change(conn: Connection, example_id: int, values: dict[str, object]) -> StoredExample | None:
-    """Modifie question, SQL (avec son nombre de lignes) ou état ; None si l'exemple n'existe plus."""
+def change(conn: Connection, seen: StoredExample, values: dict[str, object]) -> StoredExample | None:
+    """Modifie question, SQL (avec son nombre de lignes) ou état ; None si l'exemple n'existe plus.
+
+    `seen` est l'exemple lu avant de vérifier son SQL, ce qui peut prendre quelques secondes.
+    """
     _lock(conn)
+    current = find(conn, seen.id)
+    if current is None:
+        return None
+    if current.modifie_le != seen.modifie_le:
+        raise ChangedMeanwhileError
     if "question" in values:
-        _check_free(list_all(conn), str(values["question"]), ignore=example_id)
+        _check_free(list_all(conn), str(values["question"]), ignore=seen.id)
     row = conn.execute(
         update(table)
-        .where(table.c.id == example_id)
+        .where(table.c.id == seen.id)
         .values(**values, modifie_le=func.clock_timestamp())
         .returning(*_COLUMNS)
-    ).first()
-    return StoredExample(*row) if row else None
+    ).one()
+    return StoredExample(*row)
 
 
 def remove(conn: Connection, example_id: int) -> bool:

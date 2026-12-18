@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
+from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from nl2sql.contract import ChartSuggestion, ChartType
@@ -20,6 +21,10 @@ Email = Annotated[
     ),
 ]
 Password = Annotated[str, Field(min_length=1, max_length=256)]
+
+
+# Identifiant de ligne dans une adresse : au-delà, PostgreSQL lèverait une erreur (500).
+RowId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 
 
 class _Model(BaseModel):
@@ -250,9 +255,9 @@ class IssueOut(_Model):
 # --- Exemples few-shot (F31, F44) ----------------------------------------------------------
 
 ExampleQuestion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
-# 2000 caractères : trois exemples tiennent dans le budget d'un appel au LLM (NF4). Entrée plus courte,
-# car le texte normalisé peut être un peu plus long que le texte saisi.
-ExampleSQL = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1500)]
+# Large ici (borne du validateur) : c'est la requête normalisée qui compte, 2000 caractères au plus, et son
+# refus est expliqué (`sql_refused`).
+ExampleSQL = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
 
 
 class ExampleCreate(_Model):

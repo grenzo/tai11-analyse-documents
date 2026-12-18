@@ -12,7 +12,7 @@ from tai_api import accounts, journal, security
 from tai_api.accounts import Role, User
 from tai_api.auth import Admin, get_db
 from tai_api.errors import ApiError, not_found, problems
-from tai_api.schemas import FeedbackOut, StatisticsOut, UserCreate, UserOut, UserUpdate
+from tai_api.schemas import FeedbackOut, RowId, StatisticsOut, UserCreate, UserOut, UserUpdate
 
 router = APIRouter(prefix="/api/v1/admin", tags=["administration"])
 ADMIN_ERRORS = (401, 403, 404)
@@ -54,7 +54,9 @@ def create_user(body: UserCreate, _: Admin, db: Annotated[Engine, Depends(get_db
 
 
 @router.patch("/users/{user_id}", responses=problems(*ADMIN_ERRORS, 409, 503))
-def update_user(user_id: int, body: UserUpdate, _: Admin, db: Annotated[Engine, Depends(get_db)]) -> UserOut:
+def update_user(
+    user_id: RowId, body: UserUpdate, _: Admin, db: Annotated[Engine, Depends(get_db)]
+) -> UserOut:
     """Change le rôle, le nom, l'état ou le mot de passe ; les sessions du compte sont fermées
     si ses droits changent. Le dernier administrateur actif ne peut être ni rétrogradé ni fermé."""
     try:

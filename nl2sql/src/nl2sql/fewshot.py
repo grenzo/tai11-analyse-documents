@@ -78,8 +78,9 @@ def _parse(lines: Iterable[str], origin: str) -> list[Example]:
 class ExampleStore:
     """Exemples indexés en TF-IDF ; `select` rend les k plus proches (cosinus), à égalité par identifiant."""
 
-    def __init__(self, examples: Sequence[Example]) -> None:
+    def __init__(self, examples: Sequence[Example], *, shipped: Sequence[Example] | None = None) -> None:
         self.examples = tuple(examples)
+        self.shipped = self.examples if shipped is None else tuple(shipped)
         self._vectors = [Counter(_terms(example.question)) for example in self.examples]
         frequency = Counter(term for vector in self._vectors for term in vector)
         total = len(self.examples)
@@ -96,11 +97,11 @@ class ExampleStore:
 
     def with_added(self, added: Iterable[Example]) -> ExampleStore:
         """Les exemples livrés et ceux de l'administration, à la place des ajouts précédents. Pour une
-        même question, l'exemple ajouté remplace l'exemple livré."""
+        même question, l'exemple ajouté remplace l'exemple livré, qui revient quand on le retire."""
         added = list(added)
         replaced = {normalize(example.question) for example in added}
-        shipped = [e for e in self.examples if not e.added and normalize(e.question) not in replaced]
-        return ExampleStore([*shipped, *added])
+        kept = [example for example in self.shipped if normalize(example.question) not in replaced]
+        return ExampleStore([*kept, *added], shipped=self.shipped)
 
     def _weights(self, vector: Counter[str]) -> dict[str, float]:
         return {term: count * self._idf.get(term, 1.0) for term, count in vector.items()}
@@ -118,13 +119,15 @@ class ExampleStore:
         return scores
 
     def select(self, question: str, k: int, *, exclude: Iterable[str] = ()) -> list[Example]:
+        """Un exemple livré de même question est écarté (il donnerait la réponse au banc) ; un exemple
+        ajouté ne l'est pas : il corrige justement cette question (UC7)."""
         if k <= 0:
             return []
-        banned = {normalize(text) for text in exclude} | {normalize(question)}
+        banned, asked = {normalize(text) for text in exclude}, normalize(question)
         scored = [
             (-score, example.id, example)
             for example, score in zip(self.examples, self.similarities(question), strict=True)
-            if normalize(example.question) not in banned
+            if (text := normalize(example.question)) not in banned and (example.added or text != asked)
         ]
         scored.sort(key=lambda item: (item[0], item[1]))
         return [example for _, _, example in scored[:k]]

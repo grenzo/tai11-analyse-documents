@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Version des données d'abord, moteur ensuite : un import survenu entre les deux sera revu.
     app.state.refresher = EngineRefresher(app.state.db)
     app.state.engine = build_engine(config)
+    app.state.refresher.current(app.state)  # exemples de l'administration, avant la première question
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
