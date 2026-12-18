@@ -1,12 +1,11 @@
-import { lazy, Suspense, useId, useMemo, useState } from 'react'
-import type { ChartSuggestion, Result } from '../api/client'
+import { lazy, Suspense, useId, useMemo } from 'react'
+import type { Result } from '../api/client'
 import {
   availableTypes,
   CHART_LABELS,
   chartHeight,
   chartOption,
   describe,
-  initialSpec,
   measures,
   prepare,
   withColumn,
@@ -35,19 +34,27 @@ function Kpi({ result, spec }: { result: Result; spec: ChartSpec }) {
   )
 }
 
-function Plot({ result, spec }: { result: Result; spec: ChartSpec }) {
+/** Place disponible dans un widget ; sans elle, le graphique prend sa hauteur habituelle. */
+interface Size {
+  height: number
+  narrow: boolean
+}
+
+function Plot({ result, spec, size }: { result: Result; spec: ChartSpec; size: Size | undefined }) {
   const theme = useTheme()
-  const narrow = useNarrow()
+  const smallScreen = useNarrow()
+  const narrow = size?.narrow ?? smallScreen
+  const available = size?.height
   const drawing = useMemo(() => {
     const prepared = prepare(result, spec)
     return 'problem' in prepared
       ? prepared
       : {
           option: chartOption(prepared.plot, spec.type, theme, narrow),
-          height: chartHeight(prepared.plot, spec.type, narrow),
+          height: chartHeight(prepared.plot, spec.type, narrow, available),
           description: describe(prepared.plot, spec.type),
         }
-  }, [result, spec, theme, narrow])
+  }, [result, spec, theme, narrow, available])
   if ('problem' in drawing) {
     return <p className="note">{drawing.problem}</p>
   }
@@ -90,9 +97,18 @@ function Choice({
   )
 }
 
-/** Graphique suggéré par le moteur, que l'utilisateur peut changer (F24). */
-export function ResultChart({ result, suggestion }: { result: Result; suggestion: ChartSuggestion | null }) {
-  const [spec, setSpec] = useState(() => initialSpec(result, suggestion))
+/** Graphique d'un résultat (F24) ; sans `onChange`, il est affiché sans ses réglages. */
+export function ResultChart({
+  result,
+  spec,
+  onChange,
+  size,
+}: {
+  result: Result
+  spec: ChartSpec
+  onChange?: ((spec: ChartSpec) => void) | undefined
+  size?: Size | undefined
+}) {
   const types = availableTypes(result)
   if (types.length === 1) {
     return null
@@ -101,6 +117,7 @@ export function ResultChart({ result, suggestion }: { result: Result; suggestion
   const drawn = spec.type !== 'kpi' && spec.type !== 'table'
   return (
     <div className="result-chart">
+      {onChange && (
       <div className="toolbar" role="group" aria-label="Réglages du graphique">
         <Choice
           name="Affichage"
@@ -109,7 +126,7 @@ export function ResultChart({ result, suggestion }: { result: Result; suggestion
           onChange={(value) => {
             const type = types.find((known) => known === value)
             if (type) {
-              setSpec(withType(result, spec, type))
+              onChange(withType(result, spec, type))
             }
           }}
         />
@@ -119,7 +136,7 @@ export function ResultChart({ result, suggestion }: { result: Result; suggestion
             value={spec.y ?? ''}
             options={named(measures(result).map((column) => column.name))}
             onChange={(y) => {
-              setSpec(withColumn(spec, 'y', y))
+              onChange(withColumn(spec, 'y', y))
             }}
           />
         )}
@@ -130,7 +147,7 @@ export function ResultChart({ result, suggestion }: { result: Result; suggestion
               value={spec.x ?? ''}
               options={named(result.columns.map((column) => column.name).filter((column) => column !== spec.y))}
               onChange={(x) => {
-                setSpec(withColumn(spec, 'x', x))
+                onChange(withColumn(spec, 'x', x))
               }}
             />
             <Choice
@@ -143,14 +160,15 @@ export function ResultChart({ result, suggestion }: { result: Result; suggestion
                 ),
               ]}
               onChange={(series) => {
-                setSpec(withColumn(spec, 'series', series || null))
+                onChange(withColumn(spec, 'series', series || null))
               }}
             />
           </>
         )}
       </div>
+      )}
       {spec.type === 'kpi' && <Kpi result={result} spec={spec} />}
-      {drawn && <Plot result={result} spec={spec} />}
+      {drawn && <Plot result={result} spec={spec} size={size} />}
     </div>
   )
 }

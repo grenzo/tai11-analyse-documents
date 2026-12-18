@@ -1,0 +1,264 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useId, useState, type SubmitEvent } from 'react'
+import { deleteWidget, updateWidget, widgetData, type DashboardDetail, type Widget } from '../api/client'
+import { effectiveSpec, initialSpec, type ChartSpec } from '../lib/chart'
+import { replayDelay, replaySlot, retryReplay } from '../lib/dashboards'
+import { download, fileName, toCsv } from '../lib/download'
+import type { Move } from '../lib/layout'
+import type { WidgetSize } from './DashboardGrid'
+import { ResultChart } from './ResultChart'
+import { ResultTable } from './ResultTable'
+import { Sources } from './Sources'
+import { SqlBlock } from './SqlBlock'
+import { Warnings } from './Warnings'
+
+const HEADER = 130 // titre, pied et marges d'un widget
+const TIME = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const MOVES: [Move, string, string][] = [
+  ['left', '←', 'Déplacer à gauche'],
+  ['right', '→', 'Déplacer à droite'],
+  ['up', '↑', 'Monter'],
+  ['down', '↓', 'Descendre'],
+  ['narrower', '− large', 'Moins large'],
+  ['wider', '+ large', 'Plus large'],
+  ['shorter', '− haut', 'Moins haut'],
+  ['taller', '+ haut', 'Plus haut'],
+]
+
+interface Draft {
+  titre: string
+  spec: ChartSpec | null
+}
+
+/** Réponse épinglée, rejouée sur les données actuelles (F35) avec les filtres du tableau (F36). */
+export function WidgetCard({
+  dashboardId,
+  widget,
+  query,
+  editable,
+  size,
+  onMove,
+}: {
+  dashboardId: string
+  widget: Widget
+  query: string
+  editable: boolean
+  size: WidgetSize
+  onMove: (move: Move) => void
+}) {
+  const client = useQueryClient()
+  const id = useId()
+  const [menu, setMenu] = useState(false)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const data = useQuery({
+    queryKey: ['widget', dashboardId, widget.id, query],
+    queryFn: () => replaySlot(() => widgetData(dashboardId, widget.id, query)),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: retryReplay,
+    retryDelay: replayDelay,
+  })
+
+  function change(update: (widgets: Widget[]) => Widget[]) {
+    client.setQueryData<DashboardDetail>(['dashboard', dashboardId], (board) =>
+      board ? { ...board, widgets: update(board.widgets) } : board,
+    )
+  }
+  const save = useMutation({
+    mutationFn: (body: Draft) =>
+      updateWidget(dashboardId, widget.id, { titre: body.titre.trim() || null, graphique: body.spec }),
+    onSuccess: ({ titre, graphique }) => {
+      change((widgets) => widgets.map((other) => (other.id === widget.id ? { ...other, titre, graphique } : other)))
+      setDraft(null)
+    },
+  })
+  const remove = useMutation({
+    mutationFn: () => deleteWidget(dashboardId, widget.id),
+    onSuccess: () => {
+      change((widgets) => widgets.filter((other) => other.id !== widget.id))
+      void client.invalidateQueries({ queryKey: ['dashboards'] })
+    },
+  })
+
+  const result = data.data?.result
+  const pinned = result ? initialSpec(result, widget.graphique) : null
+  const spec = draft?.spec ?? pinned
+  const shown = result && spec ? effectiveSpec(result, spec) : null
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (draft && !save.isPending) {
+      save.mutate(draft)
+    }
+  }
+
+  function action(name: string, run: () => void, disabled = false) {
+    return (
+      <button
+        type="button"
+        className="secondary"
+        disabled={disabled}
+        onClick={() => {
+          setMenu(false)
+          run()
+        }}
+      >
+        {name}
+      </button>
+    )
+  }
+
+  return (
+    <article className="widget" aria-labelledby={`${id}-title`} aria-busy={data.isFetching}>
+      <header className="widget__header">
+        <h2 id={`${id}-title`} className={editable ? 'widget__handle' : undefined}>
+          {widget.titre}
+        </h2>
+        <div
+          className="menu"
+          data-export="non"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setMenu(false)
+            }
+          }}
+        >
+          <button
+            type="button"
+            className="secondary"
+            aria-expanded={menu}
+            aria-label={`Actions : ${widget.titre}`}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setMenu(false)
+              }
+            }}
+            onClick={() => {
+              setMenu(!menu)
+            }}
+          >
+            ⋯
+          </button>
+          {menu && (
+            <div className="menu__list">
+              {action('Actualiser', () => void data.refetch())}
+              {action(
+                'Exporter en CSV',
+                () => {
+                  if (result) {
+                    download(`${fileName(widget.titre)}.csv`, new Blob([toCsv(result)], { type: 'text/csv' }))
+                  }
+                },
+                !result,
+              )}
+              {editable &&
+                action('Modifier', () => {
+                  setDraft({ titre: widget.titre, spec: null })
+                })}
+              {editable &&
+                action('Retirer', () => {
+                  if (window.confirm(`Retirer « ${widget.titre} » de ce tableau ?`)) {
+                    remove.mutate()
+                  }
+                })}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="widget__body">
+        {draft && (
+          <form onSubmit={submit} className="panel" data-export="non">
+            <label htmlFor={`${id}-name`}>Titre</label>
+            <input
+              id={`${id}-name`}
+              required
+              maxLength={200}
+              value={draft.titre}
+              onChange={(event) => {
+                setDraft({ ...draft, titre: event.target.value })
+              }}
+            />
+            <div className="toolbar" role="group" aria-label="Position et taille">
+              {MOVES.map(([move, sign, name]) => (
+                <button
+                  key={move}
+                  type="button"
+                  className="secondary"
+                  aria-label={name}
+                  title={name}
+                  onClick={() => {
+                    onMove(move)
+                  }}
+                >
+                  {sign}
+                </button>
+              ))}
+            </div>
+            <div className="toolbar">
+              <button type="submit">Enregistrer</button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setDraft(null)
+                }}
+              >
+                Annuler
+              </button>
+            </div>
+          </form>
+        )}
+        {(save.error ?? remove.error) && (
+          <p role="alert" className="error">
+            {(save.error ?? remove.error)?.message}
+          </p>
+        )}
+        {data.isPending && <p className="note">Calcul en cours…</p>}
+        {data.isError && (
+          <div role="alert" className="error">
+            <p>{data.error.message}</p>
+            <button type="button" className="secondary" onClick={() => void data.refetch()}>
+              Réessayer
+            </button>
+          </div>
+        )}
+        {data.isSuccess && shown && (
+          <>
+            <Warnings warnings={data.data.warnings} />
+            {data.data.result.rows.length === 0 && <p>Aucune donnée.</p>}
+            <ResultChart
+              result={data.data.result}
+              spec={shown}
+              onChange={
+                draft
+                  ? (next) => {
+                      setDraft({ ...draft, spec: next })
+                    }
+                  : undefined
+              }
+              size={{ height: Math.max(150, size.height - HEADER), narrow: size.narrow }}
+            />
+            {shown.type === 'table' && data.data.result.rows.length > 0 && (
+              <ResultTable result={data.data.result} caption={widget.titre} />
+            )}
+            <details className="widget__more" data-export="non">
+              <summary>Données, sources et requête</summary>
+              <p>
+                <strong>Question :</strong> {widget.question}
+              </p>
+              {widget.niveau_confiance && (
+                <p className="note">Confiance {widget.niveau_confiance} au moment de l’épinglage.</p>
+              )}
+              {shown.type !== 'table' && <ResultTable result={data.data.result} caption={widget.titre} />}
+              {data.data.sources.length > 0 && <Sources sources={data.data.sources} />}
+              <SqlBlock sql={widget.sql} />
+            </details>
+            <p className="note">Calculé à {TIME.format(data.dataUpdatedAt)}</p>
+          </>
+        )}
+      </div>
+    </article>
+  )
+}
