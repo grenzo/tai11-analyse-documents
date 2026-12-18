@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Protocol
 from nl2sql.contract import QuestionRequest, QuestionResponse
 
 if TYPE_CHECKING:
-    from nl2sql.replay import Filters, Replay
+    from nl2sql.filters import Filters
+    from nl2sql.replay import Replay
 
 
 class EngineError(Exception):

@@ -111,7 +111,14 @@ def _dashboards() -> Select[Any]:
 
 
 def _shared_with(user_id: int) -> Select[Any]:
-    return select(partages.c.tableau_id).where(partages.c.utilisateur_id == user_id)
+    """Tableaux partagés avec ce compte, tant que le compte du propriétaire est ouvert."""
+    owner = tableaux_de_bord.join(utilisateurs, utilisateurs.c.id == tableaux_de_bord.c.proprietaire_id)
+    return (
+        select(partages.c.tableau_id)
+        .join(owner, tableaux_de_bord.c.id == partages.c.tableau_id)
+        .where(partages.c.utilisateur_id == user_id, utilisateurs.c.actif)
+        .correlate(None)
+    )
 
 
 def list_for(conn: Connection, user_id: int) -> list[Dashboard]:
@@ -129,8 +136,11 @@ def list_for(conn: Connection, user_id: int) -> list[Dashboard]:
     return [_dashboard(row) for row in rows]
 
 
-def find(conn: Connection, dashboard_id: uuid.UUID) -> Dashboard | None:
-    row = conn.execute(_dashboards().where(tableaux_de_bord.c.id == dashboard_id)).first()
+def find(conn: Connection, dashboard_id: uuid.UUID, *, lock: bool = False) -> Dashboard | None:
+    query = _dashboards().where(tableaux_de_bord.c.id == dashboard_id)
+    if lock:
+        query = query.with_for_update(of=tableaux_de_bord)
+    row = conn.execute(query).first()
     return _dashboard(row) if row else None
 
 
@@ -336,7 +346,8 @@ def share(conn: Connection, dashboard_id: uuid.UUID, email: str) -> Share | None
     if target is None:
         return None
     _lock(conn, f"partages:{dashboard_id}")
-    if not is_shared_with(conn, dashboard_id, target.id):
+    already = partages.c.tableau_id == dashboard_id, partages.c.utilisateur_id == target.id
+    if conn.execute(select(partages.c.tableau_id).where(*already)).first() is None:
         shares = _count(conn, partages, partages.c.tableau_id == dashboard_id)
         if shares >= MAX_SHARES:
             raise LimitReachedError

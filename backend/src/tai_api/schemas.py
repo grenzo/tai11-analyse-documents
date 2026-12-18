@@ -6,9 +6,9 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
-from nl2sql.contract import ChartSuggestion
+from nl2sql.contract import ChartSuggestion, ChartType
 
 RoleCode = Literal["admin", "editeur", "lecteur"]
 SourceCode = Literal["cti", "defi"]
@@ -24,6 +24,14 @@ Password = Annotated[str, Field(min_length=1, max_length=256)]
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("*")
+    @classmethod
+    def _no_nul(cls, value: object) -> object:
+        # PostgreSQL refuse ce caractère dans un texte : 422 plutôt que 500.
+        if isinstance(value, str) and "\0" in value:
+            raise ValueError("caractère nul interdit")
+        return value
 
 
 class LoginRequest(_Model):
@@ -99,6 +107,22 @@ DashboardName = Annotated[str, StringConstraints(strip_whitespace=True, min_leng
 WidgetTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
+# Nom de colonne : 63 octets au plus dans PostgreSQL. Borne aussi ce qu'un widget stocke (T4).
+ColumnName = Annotated[str, Field(max_length=63)]
+
+
+class WidgetChart(_Model):
+    """Graphique d'un widget : même forme que `chart_suggestion`, aux longueurs bornées."""
+
+    type: ChartType
+    x: ColumnName | None = None
+    y: ColumnName | None = None
+    series: ColumnName | None = None
+
+    def suggestion(self) -> ChartSuggestion:
+        return ChartSuggestion(type=self.type, x=self.x, y=self.y, series=self.series)
+
+
 class DashboardTitle(_Model):
     titre: DashboardName
 
@@ -132,12 +156,12 @@ class DashboardDetail(DashboardOut):
 class WidgetPin(_Model):
     request_id: UUID = Field(description="`meta.request_id` de la réponse à épingler.")
     titre: WidgetTitle | None = Field(default=None, description="Par défaut, la question.")
-    graphique: ChartSuggestion | None = Field(default=None, description="Par défaut, un tableau.")
+    graphique: WidgetChart | None = Field(default=None, description="Par défaut, un tableau.")
 
 
 class WidgetUpdate(_Model):
     titre: WidgetTitle | None = None
-    graphique: ChartSuggestion | None = None
+    graphique: WidgetChart | None = None
 
 
 class LayoutItem(_Model):

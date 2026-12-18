@@ -15,7 +15,7 @@ DESCRIPTIONS: dict[int, str] = {
     "atteinte, widget dont la requête ne s'exécute plus",
     415: "Corps de la requête attendu en application/json",
     429: (
-        "Limite de questions (par heure ou simultanées) ou de tentatives de connexion "
+        "Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions "
         "(en-tête Retry-After), ou quota du fournisseur"
     ),
     500: "Erreur interne du moteur",

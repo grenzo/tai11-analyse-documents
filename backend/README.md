@@ -40,8 +40,9 @@ uv run uvicorn tai_api.app:create_app --factory --reload
 | `GET /api/v1/dashboards` | 401 | ✓ | ✓ | ✓ | Ses tableaux de bord et ceux partagés avec soi |
 | `POST /api/v1/dashboards` | 401 | 403 | ✓ | ✓ | Crée un tableau de bord |
 | `GET /api/v1/dashboards/{id}`, `GET …/widgets/{wid}/data` | 401 | siens ou partagés | siens ou partagés | siens ou partagés | Widgets et disposition ; données rejouées (F35), filtrées par `?ecole=&campagne=&source=&reseau_polytech=` (F36) |
-| `PATCH`, `DELETE /api/v1/dashboards/{id}`, `PUT …/layout`, `POST …/widgets`, `PATCH`, `DELETE …/widgets/{wid}` | 401 | 403 | les siens | les siens | Renommer, supprimer, disposer (F34), épingler une de ses réponses par son `request_id` (F33) |
-| `GET`, `POST …/shares`, `DELETE …/shares/{compte}` | 401 | 403 | les siens | les siens | Partage en lecture, par adresse (F37) |
+| `PATCH /api/v1/dashboards/{id}`, `PUT …/layout`, `POST …/widgets`, `PATCH`, `DELETE …/widgets/{wid}` | 401 | 403 | les siens | les siens | Renommer, disposer (F34), épingler une de ses réponses par son `request_id` (F33) |
+| `POST …/shares` | 401 | 403 | les siens | les siens | Partage en lecture, par adresse (F37) |
+| `DELETE /api/v1/dashboards/{id}`, `GET …/shares`, `DELETE …/shares/{compte}` | 401 | les siens | les siens | les siens | Supprimer, voir et retirer les partages : ouvert à un ancien éditeur |
 | `GET`, `POST /api/v1/admin/users`, `PATCH /api/v1/admin/users/{id}` | 401 | 403 | 403 | ✓ | Comptes et rôles (F41) |
 | `GET /api/v1/admin/stats?days=30` | 401 | 403 | 403 | ✓ | Succès, abstention, coût, latences p50/p95 (F43) ; taux de succès = réponses (non vides ou vides) sur toutes les questions, erreurs comprises ; taux d'abstention = abstentions sur les questions qui n'ont pas échoué |
 | `GET /api/v1/admin/feedback`, `POST …/feedback/{request_id}/handled` | 401 | 403 | 403 | ✓ | Retours négatifs à traiter |
@@ -55,7 +56,7 @@ En mode démonstration, seules les deux premières lignes et `POST /api/v1/quest
 | 404 | `not_found`, `accounts_disabled` | ressource inconnue ou d'un autre ; mode démonstration |
 | 409 | `email_taken`, `last_admin`, `limit_reached`, `own_dashboard`, `replay_failed` | adresse déjà prise ; dernier administrateur actif ; 50 tableaux par compte, 30 widgets ou 100 partages par tableau ; partage avec soi-même ; widget dont la requête ne s'exécute plus |
 | 415 | `unsupported_media_type` | connexion sans `Content-Type: application/json` |
-| 429 | `rate_limited`, `question_in_progress`, `too_many_attempts`, `quota_exceeded` | 30 questions par heure ; 2 questions à la fois ; 10 échecs de connexion en 15 min (ces trois-là avec l'en-tête `Retry-After`) ; quota du fournisseur |
+| 429 | `too_many_refreshes` (plus de 4 widgets rafraîchis à la fois par compte), `rate_limited`, `question_in_progress`, `too_many_attempts`, `quota_exceeded` | 30 questions par heure ; 2 questions à la fois ; 10 échecs de connexion en 15 min (tous ceux-là avec l'en-tête `Retry-After`) ; quota du fournisseur |
 | 503 | `busy`, `llm_unavailable`, `database_unavailable` | trop de questions, de connexions ou de widgets rafraîchis en même temps ; panne du LLM ou de la base |
 
 ## Configuration

@@ -151,12 +151,14 @@ de connexion ; `tai-ingest` lui donne ensuite son mot de passe, lu dans
 Risques résiduels (modèle de menace, R4 et R5) : mémoire du serveur face aux
 agrégats sur produits cartésiens, et usage direct des identifiants du rôle.
 
-### 4. Rejeu des widgets ([`replay.py`](src/nl2sql/replay.py), F35, F36)
+### 4. Rejeu et filtres des widgets ([`replay.py`](src/nl2sql/replay.py), [`filters.py`](src/nl2sql/filters.py), F35, F36)
 
 `Engine.replay(sql, question, filters)` rafraîchit un widget de tableau de bord : la requête enregistrée repasse par les
 couches ci-dessus, sans appel au LLM, et ses sources sont recalculées. Les filtres globaux (école, campagne, source, réseau
-Polytech) ne s'appliquent qu'aux requêtes qui exposent la colonne : dans le `WHERE` externe, donc avant le tri et la limite, quand
-c'est exact ; autour de la requête sinon ; jamais en silence (`filters_ignored`, avertissements). Voir l'[ADR 0008](../docs/adr/0008-tableaux-de-bord.md) et [`test_replay.py`](tests/test_replay.py).
+Polytech) ne s'appliquent qu'aux requêtes qui exposent la dimension, d'après l'**origine** de la colonne et non son nom : dans le
+`WHERE` externe, donc avant le tri et la limite, quand c'est exact ; autour de la requête sinon ; jamais en silence
+(`filters_ignored`, avertissements). Voir l'[ADR 0008](../docs/adr/0008-tableaux-de-bord.md), [`test_replay.py`](tests/test_replay.py) et
+[`test_replay_db.py`](tests/test_replay_db.py), qui compare chaque requête filtrée à une requête de référence sur de vraies fiches.
 
 ## Utilisation
 

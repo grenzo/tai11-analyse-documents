@@ -229,7 +229,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Dashboard
-         * @description Supprime son tableau de bord, ses widgets et ses partages.
+         * @description Supprime son tableau de bord, ses widgets et ses partages, même si on n'est plus éditeur.
          */
         delete: operations["delete_dashboard_api_v1_dashboards__dashboard_id__delete"];
         options?: never;
@@ -297,7 +297,7 @@ export interface paths {
         post?: never;
         /**
          * Remove Share
-         * @description Retire un partage.
+         * @description Retire un partage de son tableau, même si on n'est plus éditeur.
          */
         delete: operations["remove_share_api_v1_dashboards__dashboard_id__shares__user_id__delete"];
         options?: never;
@@ -431,17 +431,7 @@ export interface components {
          */
         AbstentionReason: "out_of_scope" | "no_data" | "unsafe_request" | "low_confidence";
         /** ChartSuggestion */
-        "ChartSuggestion-Input": {
-            /** Series */
-            series?: string | null;
-            type: components["schemas"]["ChartType"];
-            /** X */
-            x?: string | null;
-            /** Y */
-            y?: string | null;
-        };
-        /** ChartSuggestion */
-        "ChartSuggestion-Output": {
+        ChartSuggestion: {
             /** Series */
             series: string | null;
             type: components["schemas"]["ChartType"];
@@ -716,7 +706,7 @@ export interface components {
             abstention: components["schemas"]["Abstention"] | null;
             /** Assumptions */
             assumptions: string[];
-            chart_suggestion: components["schemas"]["ChartSuggestion-Output"] | null;
+            chart_suggestion: components["schemas"]["ChartSuggestion"] | null;
             clarification: components["schemas"]["Clarification"] | null;
             confidence: components["schemas"]["Confidence"] | null;
             /**
@@ -741,7 +731,7 @@ export interface components {
          * @description Données à jour d'un widget : résultat, graphique possible, sources et avertissements.
          */
         Replay: {
-            chart_suggestion: components["schemas"]["ChartSuggestion-Output"] | null;
+            chart_suggestion: components["schemas"]["ChartSuggestion"] | null;
             /** Filters Applied */
             filters_applied: components["schemas"]["FilterName"][];
             /**
@@ -920,9 +910,22 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * WidgetChart
+         * @description Graphique d'un widget : même forme que `chart_suggestion`, aux longueurs bornées.
+         */
+        WidgetChart: {
+            /** Series */
+            series?: string | null;
+            type: components["schemas"]["ChartType"];
+            /** X */
+            x?: string | null;
+            /** Y */
+            y?: string | null;
+        };
         /** WidgetOut */
         WidgetOut: {
-            graphique: components["schemas"]["ChartSuggestion-Output"];
+            graphique: components["schemas"]["ChartSuggestion"];
             /** Hauteur */
             hauteur: number;
             /**
@@ -951,7 +954,7 @@ export interface components {
         /** WidgetPin */
         WidgetPin: {
             /** @description Par défaut, un tableau. */
-            graphique?: components["schemas"]["ChartSuggestion-Input"] | null;
+            graphique?: components["schemas"]["WidgetChart"] | null;
             /**
              * Request Id
              * Format: uuid
@@ -966,7 +969,7 @@ export interface components {
         };
         /** WidgetUpdate */
         WidgetUpdate: {
-            graphique?: components["schemas"]["ChartSuggestion-Input"] | null;
+            graphique?: components["schemas"]["WidgetChart"] | null;
             /** Titre */
             titre?: string | null;
         };
@@ -1461,7 +1464,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Limite de questions (par heure ou simultanées) ou de tentatives de connexion (en-tête Retry-After), ou quota du fournisseur */
+            /** @description Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions (en-tête Retry-After), ou quota du fournisseur */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -2414,6 +2417,16 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions (en-tête Retry-After), ou quota du fournisseur */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
             /** @description Modèle de langage ou base de données indisponible, ou serveur occupé (busy) */
             503: {
                 headers: {
@@ -2487,7 +2500,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Limite de questions (par heure ou simultanées) ou de tentatives de connexion (en-tête Retry-After), ou quota du fournisseur */
+            /** @description Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions (en-tête Retry-After), ou quota du fournisseur */
             429: {
                 headers: {
                     [name: string]: unknown;

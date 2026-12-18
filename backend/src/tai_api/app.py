@@ -50,8 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # connexions de nl2sql_reader (10 au plus) ; au-delà, 503 `busy` plutôt qu'une file.
     app.state.engine_slots = threading.BoundedSemaphore(config.engine_concurrency)
     # Les widgets rejoués ont leurs propres places : un tableau de bord ne bloque pas les questions.
-    app.state.replay_slots = threading.BoundedSemaphore(config.replay_concurrency)
-    app.state.replay_pending = threading.BoundedSemaphore(dashboards.MAX_PENDING)
+    app.state.replay_slots = dashboards.ReplaySlots(config.replay_concurrency)
     url = config.database_url
     app.state.db = make_engine(url.get_secret_value()) if url else None
     if app.state.db is not None:

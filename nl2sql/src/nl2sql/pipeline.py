@@ -58,9 +58,10 @@ from nl2sql.contract import (
 )
 from nl2sql.engine import DatabaseUnavailableError, EngineError, LLMUnavailableError, QuotaExceededError
 from nl2sql.fewshot import ExampleStore
+from nl2sql.filters import Filters
 from nl2sql.prompts import Generation, IntentDecision, Linking
 from nl2sql.provenance import Cited, cite
-from nl2sql.replay import DATABASE_MESSAGE, Filters, Replay, replay
+from nl2sql.replay import DATABASE_MESSAGE, Replay, replay
 from nl2sql.sandbox import INFRASTRUCTURE_CODES, QueryResult, SandboxError, execute, reader_url
 from nl2sql.schema import GLOSSARY, SAMPLES_ENV, SchemaCatalog, render
 from nl2sql.strategy import Strategy, StrategyError, load_strategy
@@ -311,7 +312,15 @@ class PipelineEngine:
         return self.run(request).response
 
     def replay(self, sql: str, question: str, filters: Filters) -> Replay:
-        return replay(sql, question, filters, self.catalog, self.executor, max_rows=self.max_rows)
+        return replay(
+            sql,
+            question,
+            filters,
+            self.catalog,
+            self.executor,
+            max_rows=self.max_rows,
+            known=self._known,
+        )
 
     def strategy_for(self, request: QuestionRequest) -> Strategy:
         """Stratégie de la requête si l'appelant y est autorisé, sinon celle du moteur (T7)."""

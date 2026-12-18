@@ -71,7 +71,9 @@ def _aggregated(select: exp.Select) -> bool:
     )
 
 
-def _piece(select: exp.Select, alias: str, has_page: bool, with_: exp.With | None) -> exp.Select:
+def _piece(
+    select: exp.Select, alias: str, has_page: bool, with_: exp.With | None, within: exp.Select | None
+) -> exp.Select:
     document = exp.column("document_id", table=alias).as_(_DOC)
     page = (exp.column("page", table=alias) if has_page else exp.Literal.number(1)).as_(_PAGE)
     if _aggregated(select):
@@ -90,6 +92,8 @@ def _piece(select: exp.Select, alias: str, has_page: bool, with_: exp.With | Non
         .from_(inner.subquery("provenance"))
         .order_by(exp.column(_DOC), exp.column(_PAGE))
     )
+    if within is not None:
+        outer = outer.where(exp.In(this=exp.column(_DOC), query=within.copy().subquery()))
     if with_ is not None:
         outer.set("with_", with_.copy())
     return outer
@@ -103,8 +107,13 @@ def _depth(node: exp.Expression) -> int:
     return depth
 
 
-def provenance_queries(sql: str, catalog: SchemaCatalog) -> list[tuple[int, str]]:
-    """Requêtes de provenance dérivées de `sql` (déjà validée), avec leur profondeur dans l'arbre."""
+def provenance_queries(
+    sql: str, catalog: SchemaCatalog, *, within: exp.Select | None = None
+) -> list[tuple[int, str]]:
+    """Requêtes de provenance dérivées de `sql` (déjà validée), avec leur profondeur dans l'arbre.
+
+    `within` : requête des seuls documents à citer (widget filtré, F36).
+    """
     try:
         tree = sqlglot.parse_one(sql, read=DIALECT)
     except SqlglotError:
@@ -123,7 +132,7 @@ def provenance_queries(sql: str, catalog: SchemaCatalog) -> list[tuple[int, str]
             view = catalog.view(source.name)
             if view is None or view.column("document_id") is None:
                 continue
-            piece = _piece(select, source.alias_or_name, view.column("page") is not None, with_)
+            piece = _piece(select, source.alias_or_name, view.column("page") is not None, with_, within)
             entry = (_depth(select), piece.sql(dialect=DIALECT))
             if entry not in queries:
                 queries.append(entry)
@@ -148,10 +157,12 @@ def find_sources(sql: str, catalog: SchemaCatalog, executor: Executor) -> list[t
     return collect_sources(sql, catalog, executor).pairs
 
 
-def collect_sources(sql: str, catalog: SchemaCatalog, executor: Executor) -> Sources:
+def collect_sources(
+    sql: str, catalog: SchemaCatalog, executor: Executor, *, within: exp.Select | None = None
+) -> Sources:
     found: dict[int, set[tuple[int, int]]] = {}
     clipped: set[int] = set()
-    for depth, query in provenance_queries(sql, catalog):
+    for depth, query in provenance_queries(sql, catalog, within=within):
         if found and min(found) < depth:
             break  # un niveau plus externe a déjà donné ses sources
         try:
@@ -201,9 +212,9 @@ class Cited:
     truncated: bool = False
 
 
-def cite(sql: str, catalog: SchemaCatalog, executor: Executor) -> Cited:
+def cite(sql: str, catalog: SchemaCatalog, executor: Executor, *, within: exp.Select | None = None) -> Cited:
     """Pages des fiches d'où viennent les lignes de `sql` (F28), avec le titre de chaque document."""
-    found = collect_sources(sql, catalog, executor)
+    found = collect_sources(sql, catalog, executor, within=within)
     infos = describe_documents((document for document, _ in found.pairs), catalog, executor)
     sources = [
         Source(document_id=document, title=infos[document].title, page=page)

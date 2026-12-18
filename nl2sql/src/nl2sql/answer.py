@@ -157,15 +157,15 @@ def _present(result: QueryResult, column: str, wanted: Set[str]) -> set[str] | N
     return None
 
 
-def _missing(result: QueryResult, sql: str | None, known: Mapping[str, Set[str]]) -> list[str]:
-    """Écoles ou campagnes demandées par le SQL qui n'ont aucune ligne dans le résultat (F29).
+def _missing(
+    result: QueryResult, requested: Mapping[str, Set[str]], known: Mapping[str, Set[str]]
+) -> list[str]:
+    """Écoles ou campagnes demandées qui n'ont aucune ligne dans le résultat (F29).
 
     `known` restreint aux codes du catalogue quand il en a : un littéral inventé n'est pas cité.
     """
-    if sql is None:
-        return []
     missing = []
-    for column, wanted in requested_values(sql).items():
+    for column, wanted in requested.items():
         if len(wanted) < 2:
             continue  # une seule valeur demandée et des lignes : elle est présente
         present = _present(result, column, wanted)
@@ -192,7 +192,13 @@ def warnings_for(
     *,
     sql: str | None = None,
     known: Mapping[str, Set[str]] | None = None,
+    filtered: Mapping[str, Set[str]] | None = None,
 ) -> list[ResponseWarning]:
+    """Avertissements d'un résultat (F29).
+
+    `filtered` : des filtres de tableau de bord s'appliquent (F36) ; écoles et campagnes attendues,
+    à la place de celles du SQL. Une ligne absente peut alors l'être à cause du filtre.
+    """
     warnings = []
     if result.truncated:
         warnings.append(
@@ -201,6 +207,9 @@ def warnings_for(
     if result.row_count == 0:
         message = (
             "Aucune ligne ne correspond : la donnée manque peut-être pour cette école ou cette campagne."
+            if filtered is None
+            else "Aucune ligne de ce widget ne correspond aux filtres : sa question porte peut-être sur "
+            "une autre école ou une autre campagne."
         )
         warnings.append(ResponseWarning(code=WarningCode.EMPTY_RESULT, message=message))
         return warnings
@@ -216,8 +225,14 @@ def warnings_for(
     if any(row[i] is None for row in result.rows for i in measures):
         message = "Certaines valeurs sont absentes des fiches (cases vides ou non renseignées)."
         warnings.append(ResponseWarning(code=WarningCode.MISSING_DATA, message=message))
-    if missing := _missing(result, sql, known or {}):
-        message = f"Aucune donnée dans les fiches pour : {' ; '.join(missing)}."
+    requested = filtered if filtered is not None else requested_values(sql) if sql else {}
+    if missing := _missing(result, requested, known or {}):
+        listing = " ; ".join(missing)
+        message = (
+            f"Aucune donnée dans les fiches pour : {listing}."
+            if filtered is None
+            else f"Aucune ligne dans ce widget pour : {listing} (donnée absente, ou écartée par la question)."
+        )
         warnings.append(ResponseWarning(code=WarningCode.MISSING_DATA, message=message))
     campaigns = _campaigns(result, documents)
     asked = normalize(question)

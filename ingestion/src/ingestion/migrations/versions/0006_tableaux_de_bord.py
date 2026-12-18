@@ -74,6 +74,7 @@ def upgrade() -> None:
             "AND hauteur BETWEEN 1 AND 24",
             name=op.f("ck_widgets_dans_la_grille"),
         ),
+        sa.CheckConstraint("octet_length(graphique::text) <= 2000", name=op.f("ck_widgets_graphique_court")),
         sa.ForeignKeyConstraint(
             ["tableau_id"],
             ["app.tableaux_de_bord.id"],

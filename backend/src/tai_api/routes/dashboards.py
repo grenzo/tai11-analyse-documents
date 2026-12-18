@@ -2,13 +2,15 @@
 
 Droits (T8) : l'éditeur crée des tableaux et ne modifie que les siens ; un compte avec qui un
 tableau est partagé le lit et le rafraîchit, sans rien y changer. Tout autre compte reçoit
-`403`, administrateur compris.
+`403`, administrateur compris. Un propriétaire redevenu lecteur garde le droit de retirer ses
+partages et de supprimer ses tableaux ; ceux d'un compte fermé ne sont plus partagés.
 """
 
 from __future__ import annotations
 
 import threading
 import uuid
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated
@@ -18,7 +20,8 @@ from sqlalchemy import Connection, Engine
 
 from nl2sql.contract import ChartSuggestion, ChartType
 from nl2sql.engine import Engine as QuestionEngine
-from nl2sql.replay import Campaign, Filters, Replay, SchoolCode
+from nl2sql.filters import Campaign, Filters, SchoolCode
+from nl2sql.replay import Replay
 from tai_api import dashboards
 from tai_api.accounts import Session
 from tai_api.auth import Editor, Reader, get_db, get_settings
@@ -45,7 +48,54 @@ Db = Annotated[Engine, Depends(get_db)]
 # Rejeux admis ensemble dans ce processus, en cours ou en attente : au-delà, 503 `busy`, pour que
 # les tableaux de bord n'occupent pas tous les fils de l'API.
 MAX_PENDING = 16
+MAX_PENDING_PER_USER = 4  # un seul compte ne peut pas prendre toutes les places
 WAIT_S = 10.0
+
+
+class ReplaySlots:
+    """Places de rejeu d'un processus : `running` à la fois, le reste attend ; bornes par compte et total."""
+
+    def __init__(self, running: int) -> None:
+        self._running = threading.BoundedSemaphore(running)
+        self._lock = threading.Lock()
+        self._pending: Counter[int] = Counter()
+
+    @contextmanager
+    def take(self, user_id: int) -> Iterator[None]:
+        with self._lock:
+            if self._pending[user_id] >= MAX_PENDING_PER_USER:
+                raise ApiError(
+                    429,
+                    "too_many_refreshes",
+                    "Trop de widgets à la fois",
+                    f"Au plus {MAX_PENDING_PER_USER} widgets rafraîchis à la fois par compte.",
+                    headers={"Retry-After": "2"},
+                )
+            if self._pending.total() >= MAX_PENDING:
+                raise _busy()
+            self._pending[user_id] += 1
+        try:
+            if not self._running.acquire(timeout=WAIT_S):
+                raise _busy()
+            try:
+                yield
+            finally:
+                self._running.release()
+        finally:
+            with self._lock:
+                self._pending[user_id] -= 1
+                if not self._pending[user_id]:
+                    del self._pending[user_id]
+
+
+def _busy() -> ApiError:
+    return ApiError(
+        503,
+        "busy",
+        "Service occupé",
+        "Trop de widgets en cours de rafraîchissement : réessayez dans un instant.",
+        headers={"Retry-After": "5"},
+    )
 
 
 def _limit_reached(what: str, limit: int) -> ApiError:
@@ -95,8 +145,9 @@ def _readable(conn: Connection, dashboard_id: uuid.UUID, session: Session) -> Da
 
 
 def _owned(conn: Connection, dashboard_id: uuid.UUID, session: Session) -> Dashboard:
-    """Tableau que ce compte peut modifier : le sien seulement."""
-    dashboard = dashboards.find(conn, dashboard_id)
+    """Tableau que ce compte peut modifier : le sien seulement. Verrouillé jusqu'à la fin de la
+    transaction : il ne disparaît pas pendant qu'on lui ajoute un widget ou un partage."""
+    dashboard = dashboards.find(conn, dashboard_id, lock=True)
     if dashboard is None:
         raise not_found("Tableau de bord")
     if dashboard.proprietaire_id != session.user.id:
@@ -147,8 +198,8 @@ def rename_dashboard(dashboard_id: uuid.UUID, body: DashboardTitle, session: Edi
 
 
 @router.delete("/{dashboard_id}", status_code=status.HTTP_204_NO_CONTENT, responses=problems(*ERRORS))
-def delete_dashboard(dashboard_id: uuid.UUID, session: Editor, db: Db) -> None:
-    """Supprime son tableau de bord, ses widgets et ses partages."""
+def delete_dashboard(dashboard_id: uuid.UUID, session: Reader, db: Db) -> None:
+    """Supprime son tableau de bord, ses widgets et ses partages, même si on n'est plus éditeur."""
     with db.begin() as conn:
         _owned(conn, dashboard_id, session)
         dashboards.remove(conn, dashboard_id)
@@ -188,7 +239,7 @@ def pin_answer(
         answer = dashboards.pinnable(conn, body.request_id, pseudonym_of(settings, session))
         if answer is None:
             raise not_found("Réponse")  # inconnue, sans résultat ou d'un autre compte
-        chart = body.graphique or ChartSuggestion(type=ChartType.TABLE)
+        chart = body.graphique.suggestion() if body.graphique else ChartSuggestion(type=ChartType.TABLE)
         try:
             widget = dashboards.pin(conn, dashboard_id, answer, body.titre or answer.question[:200], chart)
         except LimitReachedError:
@@ -203,9 +254,8 @@ def update_widget(
     """Change le titre ou le graphique d'un widget."""
     with db.begin() as conn:
         _owned(conn, dashboard_id, session)
-        widget = dashboards.update_widget(
-            conn, dashboard_id, widget_id, title=body.titre, chart=body.graphique
-        )
+        chart = body.graphique.suggestion() if body.graphique else None
+        widget = dashboards.update_widget(conn, dashboard_id, widget_id, title=body.titre, chart=chart)
     if widget is None:
         raise not_found("Widget")
     return _widget_out(widget)
@@ -222,30 +272,6 @@ def delete_widget(dashboard_id: uuid.UUID, widget_id: uuid.UUID, session: Editor
         _owned(conn, dashboard_id, session)
         if not dashboards.remove_widget(conn, dashboard_id, widget_id):
             raise not_found("Widget")
-
-
-@contextmanager
-def _replay_slot(request: Request) -> Iterator[None]:
-    pending: threading.BoundedSemaphore = request.app.state.replay_pending
-    slots: threading.BoundedSemaphore = request.app.state.replay_slots
-    busy = ApiError(
-        503,
-        "busy",
-        "Service occupé",
-        "Trop de widgets en cours de rafraîchissement : réessayez dans un instant.",
-        headers={"Retry-After": "5"},
-    )
-    if not pending.acquire(blocking=False):
-        raise busy
-    try:
-        if not slots.acquire(timeout=WAIT_S):
-            raise busy
-        try:
-            yield
-        finally:
-            slots.release()
-    finally:
-        pending.release()
 
 
 def _readable_widget(dashboard_id: uuid.UUID, widget_id: uuid.UUID, session: Reader, db: Db) -> Widget:
@@ -274,9 +300,10 @@ def _filters(
     )
 
 
-@router.get("/{dashboard_id}/widgets/{widget_id}/data", responses=problems(*ERRORS, 409, 503))
+@router.get("/{dashboard_id}/widgets/{widget_id}/data", responses=problems(*ERRORS, 409, 429, 503))
 def widget_data(
     request: Request,
+    session: Reader,
     widget: Annotated[Widget, Depends(_readable_widget)],
     filters: Annotated[Filters, Depends(_filters)],
     engine: Annotated[QuestionEngine, Depends(get_engine)],
@@ -285,7 +312,8 @@ def widget_data(
 
     Un filtre que la requête ne permet pas d'appliquer est listé dans `filters_ignored`.
     """
-    with _replay_slot(request):
+    slots: ReplaySlots = request.app.state.replay_slots
+    with slots.take(session.user.id):
         return engine.replay(widget.sql, widget.question, filters)
 
 
@@ -293,7 +321,7 @@ def widget_data(
 
 
 @router.get("/{dashboard_id}/shares", responses=problems(*ERRORS))
-def list_shares(dashboard_id: uuid.UUID, session: Editor, db: Db) -> list[ShareOut]:
+def list_shares(dashboard_id: uuid.UUID, session: Reader, db: Db) -> list[ShareOut]:
     """Comptes qui peuvent lire son tableau de bord."""
     with db.begin() as conn:
         _owned(conn, dashboard_id, session)
@@ -319,8 +347,8 @@ def add_share(dashboard_id: uuid.UUID, body: ShareCreate, session: Editor, db: D
 @router.delete(
     "/{dashboard_id}/shares/{user_id}", status_code=status.HTTP_204_NO_CONTENT, responses=problems(*ERRORS)
 )
-def remove_share(dashboard_id: uuid.UUID, user_id: int, session: Editor, db: Db) -> None:
-    """Retire un partage."""
+def remove_share(dashboard_id: uuid.UUID, user_id: int, session: Reader, db: Db) -> None:
+    """Retire un partage de son tableau, même si on n'est plus éditeur."""
     with db.begin() as conn:
         _owned(conn, dashboard_id, session)
         if not dashboards.unshare(conn, dashboard_id, user_id):

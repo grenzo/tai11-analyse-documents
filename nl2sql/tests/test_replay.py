@@ -8,12 +8,18 @@ from pydantic import ValidationError
 
 from nl2sql.engine import DatabaseUnavailableError
 from nl2sql.fake import FakeEngine, Scenario, load_fixture
-from nl2sql.replay import FilterName, Filters, ReplayError, apply_filters, replay
+from nl2sql.filters import FilteredSQL, FilterName, Filters
+from nl2sql.filters import apply_filters as _apply
+from nl2sql.replay import SOURCES_BUDGET_S, ReplayError, replay
 from nl2sql.sandbox import QueryResult, SandboxError
 from nl2sql.validator import validate_sql
 
 NICE = Filters(ecoles=("NICE",))
 QUESTION = "Combien d'enseignants-chercheurs ?"
+
+
+def apply_filters(sql: str, filters: Filters) -> FilteredSQL:
+    return _apply(sql, filters, CATALOG)
 
 
 def _valid(sql: str) -> str:
@@ -31,7 +37,10 @@ def test_sans_filtre_la_requete_est_inchangee() -> None:
 def test_filtre_ecole_sur_le_code() -> None:
     filtered = apply_filters("SELECT ecole, hdr FROM recherche_innovation WHERE campagne = 2026", NICE)
     assert filtered.applied == (FilterName.ECOLE,)
-    assert "campagne = 2026 AND ecole IN (SELECT ecole FROM ecoles WHERE ecole IN ('NICE'))" in filtered.sql
+    assert (
+        "campagne = 2026 AND ecole IN (SELECT ecole FROM analytics.ecoles WHERE ecole IN ('NICE'))"
+        in filtered.sql
+    )
     _valid(filtered.sql)
 
 
@@ -39,7 +48,7 @@ def test_filtre_ecole_sur_le_nom_affiche() -> None:
     filtered = apply_filters(
         "SELECT nom_ecole AS etablissement, nom_ecole, hdr FROM recherche_innovation", NICE
     )
-    assert "nom_ecole IN (SELECT nom FROM ecoles WHERE ecole IN ('NICE'))" in filtered.sql
+    assert "nom_ecole IN (SELECT nom FROM analytics.ecoles WHERE ecole IN ('NICE'))" in filtered.sql
     _valid(filtered.sql)
 
 
@@ -54,14 +63,14 @@ def test_le_filtre_passe_avant_la_limite() -> None:
         < filtered.sql.index("ORDER BY")
         < filtered.sql.index("LIMIT 5")
     )
-    assert not filtered.after_limit
+    assert not filtered.after_selection
     _valid(filtered.sql)
 
 
 def test_ecole_et_reseau_font_une_seule_condition() -> None:
     filtered = apply_filters("SELECT ecole FROM personnels", Filters(ecoles=("NICE",), reseau_polytech=True))
     assert filtered.applied == (FilterName.ECOLE, FilterName.RESEAU_POLYTECH)
-    assert filtered.sql.count("FROM ecoles") == 1
+    assert filtered.sql.count("FROM analytics.ecoles") == 1
     assert "reseau_polytech" in filtered.sql
 
 
@@ -81,31 +90,148 @@ def test_cle_de_regroupement_filtree_dans_la_requete() -> None:
         "SELECT ecole FROM personnels UNION SELECT ecole FROM effectifs",
         "SELECT DISTINCT ON (ecole) ecole, campagne FROM personnels ORDER BY ecole, campagne DESC",
         "SELECT ecole, SUM(hdr) AS hdr FROM recherche_innovation GROUP BY ROLLUP (ecole)",
-        "SELECT UPPER(ecole) AS ecole, hdr FROM recherche_innovation",
     ],
-    ids=["fenêtre", "union", "distinct on", "rollup", "colonne calculée"],
+    ids=["fenêtre", "union", "distinct on", "rollup"],
 )
 def test_requete_non_decomposable_filtree_par_l_exterieur(sql: str) -> None:
     filtered = apply_filters(sql, NICE)
     assert filtered.applied == (FilterName.ECOLE,)
     assert "AS filtrage WHERE" in filtered.sql
-    assert not filtered.after_limit
+    assert not filtered.after_selection
     _valid(filtered.sql)
 
 
-def test_ecole_renommee_dans_une_cte_filtree_sur_le_code_et_le_nom() -> None:
-    sql = "WITH t AS (SELECT nom_ecole AS ecole, hdr FROM recherche_innovation) SELECT ecole, hdr FROM t"
+@pytest.mark.parametrize(
+    ("sql", "condition"),
+    [
+        (
+            "SELECT e.nom AS ecole, p.hdr FROM recherche_innovation p JOIN ecoles e ON e.ecole = p.ecole",
+            "e.nom IN (SELECT nom FROM analytics.ecoles",
+        ),
+        (
+            "SELECT nom_officiel AS etablissement FROM ecoles",
+            "nom_officiel IN (SELECT nom_officiel FROM analytics.ecoles",
+        ),
+        (
+            "WITH t AS (SELECT nom_ecole AS ecole, hdr FROM recherche_innovation) SELECT ecole, hdr FROM t",
+            "ecole IN (SELECT nom FROM analytics.ecoles",
+        ),
+        (
+            "SELECT x.e FROM (SELECT nom_ecole, hdr FROM recherche_innovation) AS x(e, h)",
+            "x.e IN (SELECT nom FROM analytics.ecoles",
+        ),
+        (
+            "SELECT COALESCE(a.ecole, b.ecole) AS ecole FROM personnels a FULL JOIN effectifs b "
+            "ON a.ecole = b.ecole",
+            "filtrage.ecole IN (SELECT ecole FROM analytics.ecoles",
+        ),
+        ("SELECT p.* FROM personnels AS p", "p.ecole IN (SELECT ecole FROM analytics.ecoles"),
+        (
+            "WITH ecoles AS (SELECT DISTINCT ecole FROM effectifs) SELECT ecole FROM ecoles",
+            "ecole IN (SELECT ecole FROM analytics.ecoles",
+        ),
+        (
+            "SELECT ecole, hdr FROM recherche_innovation UNION ALL "
+            "SELECT 'Moyenne' AS ecole, AVG(hdr) FROM recherche_innovation",
+            "filtrage.ecole IN (SELECT ecole FROM analytics.ecoles",
+        ),
+    ],
+    ids=[
+        "jointure",
+        "nom officiel",
+        "cte",
+        "alias",
+        "coalesce",
+        "étoile",
+        "cte homonyme",
+        "ligne de moyenne",
+    ],
+)
+def test_le_filtre_suit_l_origine_de_la_colonne(sql: str, condition: str) -> None:
+    """Le nom de la sortie ne dit pas si elle contient un code ou un nom d'école."""
     filtered = apply_filters(sql, NICE)
-    assert "SELECT ecole FROM ecoles" in filtered.sql
-    assert "SELECT nom FROM ecoles" in filtered.sql
+    assert filtered.applied == (FilterName.ECOLE,)
+    assert condition in filtered.sql
     _valid(filtered.sql)
+
+
+@pytest.mark.parametrize(
+    ("sql", "filters"),
+    [
+        ("SELECT UPPER(nom_ecole) AS nom_ecole, hdr FROM recherche_innovation", NICE),
+        ("SELECT STRING_AGG(ecole, ', ') AS ecole FROM personnels", NICE),
+        ("SELECT ville AS ecole FROM ecoles", NICE),
+        (
+            "SELECT ecole, MAX(campagne) AS campagne, SUM(hdr) AS hdr FROM recherche_innovation GROUP BY ecole",
+            Filters(campagnes=(2025,)),
+        ),
+        ("SELECT a.ecole, b.ecole FROM personnels a JOIN effectifs b ON a.ecole <> b.ecole", NICE),
+    ],
+    ids=["transformée", "liste", "autre colonne", "campagne agrégée", "deux colonnes du même nom"],
+)
+def test_colonne_calculee_filtre_ignore(sql: str, filters: Filters) -> None:
+    filtered = apply_filters(sql, filters)
+    assert (filtered.sql, filtered.applied) == (sql, ())
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        (
+            "WITH t AS (SELECT ecole, hdr FROM recherche_innovation ORDER BY hdr DESC LIMIT 5) "
+            "SELECT ecole, hdr FROM t",
+            True,
+        ),
+        (
+            "SELECT ecole FROM (SELECT ecole, RANK() OVER (ORDER BY hdr DESC) AS rang "
+            "FROM recherche_innovation) AS t WHERE rang <= 5",
+            True,
+        ),
+        (
+            "SELECT ecole, hdr FROM recherche_innovation WHERE ecole IN "
+            "(SELECT ecole FROM personnels ORDER BY enseignants_chercheurs DESC LIMIT 5)",
+            True,
+        ),
+        (
+            "SELECT ecole, hdr FROM recherche_innovation "
+            "WHERE hdr = (SELECT MAX(hdr) FROM recherche_innovation)",
+            True,
+        ),
+        ("(SELECT ecole FROM personnels LIMIT 3) UNION (SELECT ecole FROM effectifs)", True),
+        # La campagne la plus récente ne dépend pas des écoles retenues.
+        (
+            "SELECT ecole, hdr FROM recherche_innovation "
+            "WHERE campagne = (SELECT MAX(campagne) FROM documents)",
+            False,
+        ),
+        # Moyenne affichée à côté de la valeur : elle ne choisit aucune ligne.
+        (
+            "SELECT ecole, hdr, (SELECT AVG(hdr) FROM recherche_innovation) AS moyenne "
+            "FROM recherche_innovation",
+            False,
+        ),
+    ],
+    ids=["cte limitée", "rang", "in limité", "maximum", "branche limitée", "dernière campagne", "moyenne"],
+)
+def test_selection_interne_signalee(sql: str, expected: bool) -> None:
+    filtered = apply_filters(sql, NICE)
+    assert filtered.applied == (FilterName.ECOLE,)
+    assert filtered.after_selection is expected
+    _valid(filtered.sql)
+
+
+def test_distinct_on_exact_seulement_pour_sa_cle() -> None:
+    sql = "SELECT DISTINCT ON (ecole) ecole, campagne FROM personnels ORDER BY ecole, campagne DESC"
+    assert not apply_filters(sql, NICE).after_selection
+    # La campagne retenue est la dernière de chaque école : filtrer 2025 ne rend pas les fiches 2025.
+    assert apply_filters(sql, Filters(campagnes=(2025,))).after_selection
 
 
 def test_filtre_exterieur_apres_une_limite_signale() -> None:
     sql = "SELECT ecole, RANK() OVER (ORDER BY hdr DESC) AS rang FROM recherche_innovation LIMIT 5"
-    assert apply_filters(sql, NICE).after_limit
+    assert apply_filters(sql, NICE).after_selection
     # Le plafond ajouté par le validateur n'est pas une limite voulue par la question.
-    assert not apply_filters(sql.replace("LIMIT 5", "LIMIT 1001"), NICE).after_limit
+    assert not apply_filters(sql.replace("LIMIT 5", "LIMIT 1001"), NICE).after_selection
 
 
 def test_filtre_sans_colonne_exposee_ignore() -> None:
@@ -165,6 +291,45 @@ def test_filtre_abandonne_si_la_requete_devient_trop_complexe() -> None:
     data = replay(f"WITH {ctes} SELECT ecole FROM c0", QUESTION, NICE, CATALOG, FakeDatabase())
     assert data.filters_applied == []
     assert data.filters_ignored == [FilterName.ECOLE]
+
+
+def test_resultat_vide_a_cause_des_filtres() -> None:
+    empty = QueryResult(RESULT_MARSEILLE.columns, [], False)
+    data = replay(
+        SQL_MARSEILLE, QUESTION, Filters(campagnes=(2025,)), CATALOG, FakeDatabase({"personnels": empty})
+    )
+    assert [w.code for w in data.warnings] == ["empty_result"]
+    assert "ne correspond aux filtres" in data.warnings[0].message
+
+
+def test_ecole_filtree_sans_ligne_signalee() -> None:
+    """F29 : une école choisie dans le filtre et absente du widget est nommée."""
+    sql = "SELECT ecole, enseignants_chercheurs FROM personnels WHERE ecole IN ('NICE', 'LILLE', 'TOURS')"
+    rows = QueryResult(["ecole", "enseignants_chercheurs"], [["NICE", 60]], False)
+    filters = Filters(ecoles=("NICE", "LILLE", "LYON"))
+    data = replay(sql, QUESTION, filters, CATALOG, FakeDatabase({"personnels": rows}))
+    message = next(w.message for w in data.warnings if w.code == "missing_data")
+    assert "LILLE" in message
+    assert "LYON" not in message  # la question ne la demandait pas
+    assert "TOURS" not in message  # le filtre l'écarte
+
+
+def test_sources_limitees_aux_documents_filtres() -> None:
+    database = FakeDatabase()
+    replay(SQL_MARSEILLE, QUESTION, Filters(campagnes=(2026,)), CATALOG, database)
+    provenance = next(query for query in database.queries if "prov_document_id" in query)
+    assert "prov_document_id IN (SELECT document_id FROM analytics.documents WHERE" in provenance
+
+
+def test_provenance_abandonnee_passe_son_delai() -> None:
+    clock = iter([0.0, SOURCES_BUDGET_S + 1])
+    database = FakeDatabase()
+    data = replay(
+        SQL_MARSEILLE, QUESTION, Filters(), CATALOG, database, monotonic=lambda: next(clock, 1000.0)
+    )
+    assert data.result.rows == RESULT_MARSEILLE.rows
+    assert [w.code for w in data.warnings] == ["no_source"]
+    assert len(database.queries) == 1
 
 
 def test_resultat_sans_source_signale() -> None:

@@ -187,6 +187,7 @@ widgets = Table(
         "x >= 0 AND largeur >= 1 AND x + largeur <= 12 AND y BETWEEN 0 AND 1000 AND hauteur BETWEEN 1 AND 24",
         name="dans_la_grille",
     ),
+    CheckConstraint("octet_length(graphique::text) <= 2000", name="graphique_court"),
     Index("ix_widgets_tableau_id", "tableau_id"),
 )
 

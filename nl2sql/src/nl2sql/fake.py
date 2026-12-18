@@ -17,7 +17,8 @@ from importlib import resources
 
 from nl2sql.contract import QuestionRequest, QuestionResponse
 from nl2sql.engine import LLMUnavailableError, QuotaExceededError
-from nl2sql.replay import Filters, Replay
+from nl2sql.filters import Filters
+from nl2sql.replay import Replay
 
 
 class Scenario(StrEnum):

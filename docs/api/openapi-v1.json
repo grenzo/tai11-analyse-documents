@@ -29,53 +29,7 @@
         "title": "AbstentionReason",
         "type": "string"
       },
-      "ChartSuggestion-Input": {
-        "additionalProperties": false,
-        "properties": {
-          "series": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Series"
-          },
-          "type": {
-            "$ref": "#/components/schemas/ChartType"
-          },
-          "x": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "X"
-          },
-          "y": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Y"
-          }
-        },
-        "required": [
-          "type"
-        ],
-        "title": "ChartSuggestion",
-        "type": "object"
-      },
-      "ChartSuggestion-Output": {
+      "ChartSuggestion": {
         "additionalProperties": false,
         "properties": {
           "series": {
@@ -709,7 +663,7 @@
           "chart_suggestion": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ChartSuggestion-Output"
+                "$ref": "#/components/schemas/ChartSuggestion"
               },
               {
                 "type": "null"
@@ -812,7 +766,7 @@
           "chart_suggestion": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ChartSuggestion-Output"
+                "$ref": "#/components/schemas/ChartSuggestion"
               },
               {
                 "type": "null"
@@ -1326,11 +1280,61 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WidgetChart": {
+        "additionalProperties": false,
+        "description": "Graphique d'un widget : même forme que `chart_suggestion`, aux longueurs bornées.",
+        "properties": {
+          "series": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChartType"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maxLength": 63,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "WidgetChart",
+        "type": "object"
+      },
       "WidgetOut": {
         "additionalProperties": false,
         "properties": {
           "graphique": {
-            "$ref": "#/components/schemas/ChartSuggestion-Output"
+            "$ref": "#/components/schemas/ChartSuggestion"
           },
           "hauteur": {
             "title": "Hauteur",
@@ -1399,7 +1403,7 @@
           "graphique": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ChartSuggestion-Input"
+                "$ref": "#/components/schemas/WidgetChart"
               },
               {
                 "type": "null"
@@ -1440,7 +1444,7 @@
           "graphique": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ChartSuggestion-Input"
+                "$ref": "#/components/schemas/WidgetChart"
               },
               {
                 "type": "null"
@@ -2070,7 +2074,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Limite de questions (par heure ou simultanées) ou de tentatives de connexion (en-tête Retry-After), ou quota du fournisseur"
+            "description": "Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions (en-tête Retry-After), ou quota du fournisseur"
           },
           "503": {
             "content": {
@@ -2327,7 +2331,7 @@
     },
     "/api/v1/dashboards/{dashboard_id}": {
       "delete": {
-        "description": "Supprime son tableau de bord, ses widgets et ses partages.",
+        "description": "Supprime son tableau de bord, ses widgets et ses partages, même si on n'est plus éditeur.",
         "operationId": "delete_dashboard_api_v1_dashboards__dashboard_id__delete",
         "parameters": [
           {
@@ -2819,7 +2823,7 @@
     },
     "/api/v1/dashboards/{dashboard_id}/shares/{user_id}": {
       "delete": {
-        "description": "Retire un partage.",
+        "description": "Retire un partage de son tableau, même si on n'est plus éditeur.",
         "operationId": "remove_share_api_v1_dashboards__dashboard_id__shares__user_id__delete",
         "parameters": [
           {
@@ -3337,6 +3341,17 @@
             },
             "description": "Validation Error"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions (en-tête Retry-After), ou quota du fournisseur"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -3432,7 +3447,7 @@
               },
               "application/problem+json": {}
             },
-            "description": "Limite de questions (par heure ou simultanées) ou de tentatives de connexion (en-tête Retry-After), ou quota du fournisseur"
+            "description": "Limite de questions (par heure ou simultanées), de widgets rafraîchis à la fois ou de connexions (en-tête Retry-After), ou quota du fournisseur"
           },
           "500": {
             "content": {

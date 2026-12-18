@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from contextlib import ExitStack
 from typing import Any
 
 import pytest
@@ -13,9 +14,11 @@ from sqlalchemy import Engine, text
 
 from nl2sql.engine import DatabaseUnavailableError
 from nl2sql.fake import FakeEngine
-from nl2sql.replay import Filters, Replay, ReplayError
+from nl2sql.filters import Filters
+from nl2sql.replay import Replay, ReplayError
 from tai_api import dashboards
 from tai_api.accounts import Role
+from tai_api.routes.dashboards import MAX_PENDING, MAX_PENDING_PER_USER, ReplaySlots
 
 pytestmark = pytest.mark.integration
 
@@ -306,14 +309,87 @@ def test_replays_have_their_own_bounded_slots(make_api: Callable[..., Api]) -> N
     client = api.login(api.user(Role.EDITEUR))
     dashboard = _dashboard(client)
     path = f"{ROOT}/{dashboard}/widgets/{_pin(client, dashboard)['id']}/data"
-    pending = api.client.app.state.replay_pending  # type: ignore[attr-defined]
-    taken = 0
-    while pending.acquire(blocking=False):
-        taken += 1
-    try:
+    slots: ReplaySlots = api.client.app.state.replay_slots  # type: ignore[attr-defined]
+    with ExitStack() as held:
+        for user_id in range(MAX_PENDING):
+            slots._pending[-user_id - 1] += 1  # d'autres comptes attendent
         busy = client.get(path)
         assert (busy.status_code, busy.json()["code"]) == (503, "busy")
         assert _ask(client)  # les questions gardent leurs places
-    finally:
-        pending.release(taken)
+        slots._pending.clear()
+        held.enter_context(slots.take(0))
     assert client.get(path).status_code == 200
+    assert slots._pending.total() == 0
+
+
+def test_one_account_cannot_take_every_replay_slot(make_api: Callable[..., Api]) -> None:
+    api = make_api()
+    user = api.user(Role.EDITEUR)
+    client = api.login(user)
+    dashboard = _dashboard(client)
+    path = f"{ROOT}/{dashboard}/widgets/{_pin(client, dashboard)['id']}/data"
+    slots: ReplaySlots = api.client.app.state.replay_slots  # type: ignore[attr-defined]
+    slots._pending[user.id] = MAX_PENDING_PER_USER
+    refused = client.get(path)
+    assert (refused.status_code, refused.json()["code"]) == (429, "too_many_refreshes")
+    slots._pending.clear()
+    assert client.get(path).status_code == 200
+
+
+def test_a_failed_replay_gives_its_slot_back(api: Api, editor: TestClient) -> None:
+    api.client.app.state.engine = RecordingEngine(ReplayError("à refaire"))  # type: ignore[attr-defined]
+    dashboard = _dashboard(editor)
+    widget = _pin(editor, dashboard)["id"]
+    statuses = {editor.get(f"{ROOT}/{dashboard}/widgets/{widget}/data").status_code for _ in range(8)}
+    assert statuses == {409}
+
+
+# --- Propriétaire rétrogradé ou parti (T8) -----------------------------------------------
+
+
+def _shared(api: Api, editor: TestClient) -> tuple[str, TestClient, int]:
+    dashboard = _dashboard(editor)
+    reader = api.user()
+    assert editor.post(f"{ROOT}/{dashboard}/shares", json={"email": reader.email}).status_code == 201
+    return dashboard, api.login(reader), reader.id
+
+
+def _set_owner(owner: Engine, *, role: str = Role.EDITEUR, actif: bool = True) -> None:
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE app.utilisateurs SET role = :role, actif = :actif WHERE email = 'editeur@exemple.fr'"
+            ),
+            {"role": role, "actif": actif},
+        )
+
+
+def test_a_former_editor_can_still_withdraw_access(api: Api, editor: TestClient, owner: Engine) -> None:
+    dashboard, reader, reader_id = _shared(api, editor)
+    _set_owner(owner, role=Role.LECTEUR)
+    assert editor.patch(f"{ROOT}/{dashboard}", json={"titre": "Non"}).status_code == 403
+    assert [s["utilisateur_id"] for s in editor.get(f"{ROOT}/{dashboard}/shares").json()] == [reader_id]
+    assert editor.delete(f"{ROOT}/{dashboard}/shares/{reader_id}").status_code == 204
+    assert reader.get(f"{ROOT}/{dashboard}").status_code == 403
+    assert editor.delete(f"{ROOT}/{dashboard}").status_code == 204
+
+
+def test_dashboards_of_a_closed_account_are_no_longer_shared(
+    api: Api, editor: TestClient, owner: Engine
+) -> None:
+    dashboard, reader, _ = _shared(api, editor)
+    assert reader.get(f"{ROOT}/{dashboard}").status_code == 200
+    _set_owner(owner, actif=False)
+    assert reader.get(f"{ROOT}/{dashboard}").status_code == 403
+    assert reader.get(ROOT).json() == []
+
+
+def test_oversized_or_unstorable_values_are_refused(editor: TestClient) -> None:
+    dashboard = _dashboard(editor)
+    path = f"{ROOT}/{dashboard}/widgets/{_pin(editor, dashboard)['id']}"
+    for body in (
+        {"graphique": {"type": "bar", "x": "a" * 64}},
+        {"graphique": {"type": "bar", "x": "a\0b"}},
+        {"titre": "a\0b"},
+    ):
+        assert editor.patch(path, json=body).status_code == 422
