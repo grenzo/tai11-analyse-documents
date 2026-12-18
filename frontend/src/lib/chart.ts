@@ -90,6 +90,11 @@ export function availableTypes(result: Result): ChartType[] {
   return result.columns.some(isTime) ? ['bar', 'line', 'pie', 'table'] : ['bar', 'pie', 'table']
 }
 
+/** Réglage enregistré, ramené au tableau si les données actuelles ne permettent plus ce tracé. */
+export function effectiveSpec(result: Result, spec: ChartSpec): ChartSpec {
+  return availableTypes(result).includes(spec.type) ? spec : { ...spec, type: 'table' }
+}
+
 /** Change de type ; une courbe se place sur le temps, avec l'ancien axe en séries. */
 export function withType(result: Result, spec: ChartSpec, type: ChartType): ChartSpec {
   const time = result.columns.find(isTime)
@@ -185,10 +190,10 @@ export function describe(plot: Plot, type: ChartType): string {
 }
 
 /** Hauteur utile : des barres horizontales demandent une ligne par catégorie. */
-export function chartHeight(plot: Plot, type: ChartType, narrow = false): number {
+export function chartHeight(plot: Plot, type: ChartType, narrow = false, available?: number): number {
   return type === 'bar' && isHorizontal(plot, narrow)
-    ? Math.max(220, plot.categories.length * Math.max(narrow ? 40 : 28, plot.series.length * 16) + 90)
-    : 320
+    ? Math.max(available ?? 220, plot.categories.length * Math.max(narrow ? 40 : 28, plot.series.length * 16) + 90)
+    : (available ?? 320)
 }
 
 function isHorizontal(plot: Plot, narrow: boolean): boolean {

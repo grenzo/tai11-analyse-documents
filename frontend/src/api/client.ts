@@ -11,6 +11,14 @@ export type Confidence = Schemas['Confidence']
 export type Source = Schemas['Source']
 export type Session = Schemas['SessionOut']
 export type Problem = Schemas['Problem']
+export type ResponseWarning = Schemas['ResponseWarning']
+export type Document = Schemas['DocumentOut']
+export type Dashboard = Schemas['DashboardOut']
+export type DashboardDetail = Schemas['DashboardDetail']
+export type Widget = Schemas['WidgetOut']
+export type WidgetData = Schemas['Replay']
+export type LayoutItem = Schemas['LayoutItem']
+export type Share = Schemas['ShareOut']
 export type Health = paths['/api/health']['get']['responses'][200]['content']['application/json']
 
 /** Erreur d'appel à l'API, avec un message prêt à afficher (F32). */
@@ -51,11 +59,14 @@ export function setSessionLostHandler(handler: (() => void) | null): void {
   onSessionLost = handler
 }
 
-/** Reprend le jeton d'une session rouverte dans un autre onglet, si c'est toujours le même compte. */
-async function renewSession(): Promise<boolean> {
+/**
+ * Relit la session : reprend son jeton si un autre onglet l'a rouverte avec le même compte, et
+ * ferme la page si le compte a changé (poste partagé).
+ */
+export async function renewSession(): Promise<boolean> {
   const before = current
   const found = before && (await getSession())
-  if (!found) {
+  if (!found || current !== before) {
     return false
   }
   if (found.user.id !== before.user.id) {
@@ -77,7 +88,10 @@ async function send(path: string, init: RequestInit = {}, replay = true): Promis
   let response: Response
   try {
     response = await fetch(path, { ...init, headers })
-  } catch {
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw error // abandon voulu, pas une panne
+    }
     throw new ApiError(0, 'network_error', 'Connexion impossible', NETWORK_MESSAGE)
   }
   if (response.ok) {
@@ -99,12 +113,12 @@ async function send(path: string, init: RequestInit = {}, replay = true): Promis
   throw new ApiError(response.status, body.code, body.title, body.detail, wait > 0 ? wait : null)
 }
 
-async function getJson<T>(path: string): Promise<T> {
-  return (await (await send(path)).json()) as T
+async function getJson<T>(path: string, signal: AbortSignal | null = null): Promise<T> {
+  return (await (await send(path, { signal })).json()) as T
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
-  return (await (await send(path, { method: 'POST', body: JSON.stringify(body) })).json()) as T
+async function sendJson<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
+  return (await (await send(path, { method, body: JSON.stringify(body) })).json()) as T
 }
 
 export function getHealth(): Promise<Health> {
@@ -124,7 +138,7 @@ export async function getSession(): Promise<Session | null> {
 }
 
 export function login(body: Schemas['LoginRequest']): Promise<Session> {
-  return postJson<Session>('/api/v1/auth/login', body)
+  return sendJson<Session>('POST', '/api/v1/auth/login', body)
 }
 
 export async function logout(): Promise<void> {
@@ -132,7 +146,7 @@ export async function logout(): Promise<void> {
 }
 
 export function askQuestion(body: QuestionRequest): Promise<QuestionResponse> {
-  return postJson<QuestionResponse>('/api/v1/questions', body)
+  return sendJson<QuestionResponse>('POST', '/api/v1/questions', body)
 }
 
 export async function sendFeedback(
@@ -148,4 +162,78 @@ export async function sendFeedback(
 /** Adresse du PDF source, ouvert à la page citée (F28). */
 export function pdfUrl(documentId: number, page: number): string {
   return `/api/v1/documents/${String(documentId)}/pdf#page=${String(page)}`
+}
+
+export function listDocuments(): Promise<Schemas['DocumentsOut']> {
+  return getJson('/api/v1/documents?limit=1000')
+}
+
+// --- Tableaux de bord (ADR 0008) ---------------------------------------------------------
+
+const DASHBOARDS = '/api/v1/dashboards'
+
+function dashboardPath(id: string, rest = ''): string {
+  return `${DASHBOARDS}/${encodeURIComponent(id)}${rest}`
+}
+
+function widgetPath(dashboard: string, widget: string, rest = ''): string {
+  return dashboardPath(dashboard, `/widgets/${encodeURIComponent(widget)}${rest}`)
+}
+
+export function listDashboards(): Promise<Dashboard[]> {
+  return getJson(DASHBOARDS)
+}
+
+export function getDashboard(id: string): Promise<DashboardDetail> {
+  return getJson(dashboardPath(id))
+}
+
+export function createDashboard(titre: string): Promise<DashboardDetail> {
+  return sendJson('POST', DASHBOARDS, { titre })
+}
+
+export function renameDashboard(id: string, titre: string): Promise<Dashboard> {
+  return sendJson('PATCH', dashboardPath(id), { titre })
+}
+
+export async function deleteDashboard(id: string): Promise<void> {
+  await send(dashboardPath(id), { method: 'DELETE' })
+}
+
+export async function saveLayout(id: string, items: LayoutItem[]): Promise<void> {
+  await send(dashboardPath(id, '/layout'), { method: 'PUT', body: JSON.stringify(items) })
+}
+
+export function pinAnswer(id: string, body: Schemas['WidgetPin']): Promise<Widget> {
+  return sendJson('POST', dashboardPath(id, '/widgets'), body)
+}
+
+export function updateWidget(dashboard: string, widget: string, body: Schemas['WidgetUpdate']): Promise<Widget> {
+  return sendJson('PATCH', widgetPath(dashboard, widget), body)
+}
+
+export async function deleteWidget(dashboard: string, widget: string): Promise<void> {
+  await send(widgetPath(dashboard, widget), { method: 'DELETE' })
+}
+
+/** Rejoue la requête du widget sur les données actuelles, avec les filtres donnés (F35, F36). */
+export function widgetData(
+  dashboard: string,
+  widget: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<WidgetData> {
+  return getJson(widgetPath(dashboard, widget, `/data${query ? `?${query}` : ''}`), signal)
+}
+
+export function listShares(dashboard: string): Promise<Share[]> {
+  return getJson(dashboardPath(dashboard, '/shares'))
+}
+
+export function addShare(dashboard: string, email: string): Promise<Share> {
+  return sendJson('POST', dashboardPath(dashboard, '/shares'), { email })
+}
+
+export async function removeShare(dashboard: string, user: number): Promise<void> {
+  await send(dashboardPath(dashboard, `/shares/${String(user)}`), { method: 'DELETE' })
 }

@@ -6,8 +6,9 @@ const PAGE_SIZE = 10
 
 /** Résultat en tableau paginé (F24) ; il porte toutes les valeurs du graphique (NF15). */
 export function ResultTable({ result, caption }: { result: Result; caption: string }) {
-  const [page, setPage] = useState(0)
+  const [asked, setPage] = useState(0)
   const pages = Math.max(1, Math.ceil(result.rows.length / PAGE_SIZE))
+  const page = Math.min(asked, pages - 1) // le résultat a pu raccourcir
   const start = page * PAGE_SIZE
   return (
     <div>

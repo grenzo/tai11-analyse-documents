@@ -16,8 +16,10 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
     "echarts": "^6.1.0",
+    "html-to-image": "^1.11.13",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-grid-layout": "^3.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

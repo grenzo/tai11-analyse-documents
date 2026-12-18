@@ -1,11 +1,9 @@
-import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { QuestionResponse } from './api/client'
-import App from './App'
-import { createQueryClient } from './queryClient'
-import { clearDraft } from './session'
+import { ask, open, problem, sent, SESSION } from './test-app'
 // Réponses enregistrées du moteur simulé : l'interface est testée sur le vrai contrat.
 import abstention from '../../nl2sql/src/nl2sql/fixtures/abstention.json'
 import answered from '../../nl2sql/src/nl2sql/fixtures/answered.json'
@@ -17,83 +15,17 @@ vi.mock('./components/Chart', () => ({
   default: ({ description }: { description: string }) => <div role="img" aria-label={description} />,
 }))
 
-const SESSION = {
-  user: { id: 1, email: 'lecteur@exemple.fr', nom: 'Camille', role: 'lecteur', actif: true },
-  csrf_token: 'jeton',
-  expires_at: '2026-12-18T20:00:00Z',
-}
-
-interface Reply {
-  status?: number
-  body?: unknown
-  headers?: Record<string, string>
-}
-type Replies = Record<string, Reply | (() => Reply)>
-
-interface Sent {
-  path: string
-  method: string
-  body: unknown
-  csrf: string | null
-}
-
-let sent: Sent[] = []
-
-function problem(status: number, code: string, title: string, detail: string): Reply {
-  return { status, body: { type: 'about:blank', title, status, detail, code } }
-}
-
-function open(replies: Replies, { accounts = 'on' } = {}) {
-  const all: Replies = {
-    'GET /api/health': { body: { status: 'ok', version: '0.1.0', contract: '1.0.0', accounts } },
-    'GET /api/v1/auth/me': { body: SESSION },
-    ...replies,
-  }
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
-    const method = init?.method ?? 'GET'
-    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-    sent.push({ path, method, body, csrf: new Headers(init?.headers).get('X-CSRF-Token') })
-    const found = all[`${method} ${path}`]
-    if (!found) {
-      return Promise.reject(new TypeError(`appel imprévu : ${method} ${path}`))
-    }
-    const reply = typeof found === 'function' ? found() : found
-    const status = reply.status ?? 200
-    return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply.body), { status, headers: reply.headers ?? {} }))
-  })
-  const client = createQueryClient(false)
-  return render(
-    <QueryClientProvider client={client}>
-      <App />
-    </QueryClientProvider>,
-  )
-}
-
-async function ask(reply: Reply | (() => Reply), options = {}, others: Replies = {}) {
-  const view = open({ 'POST /api/v1/questions': reply, ...others }, options)
-  await userEvent.type(await screen.findByLabelText('Votre question'), 'Combien ?')
-  await userEvent.click(screen.getByRole('button', { name: 'Poser la question' }))
-  return view
-}
-
-beforeEach(() => {
-  sent = []
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }))
-})
-
-afterEach(() => {
-  clearDraft()
-  onlineManager.setOnline(true)
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
-})
-
 describe('session', () => {
+  it("se ferme au retour sur l'onglet si un autre compte s'est connecté", async () => {
+    let user = SESSION.user
+    open({ 'GET /api/v1/auth/me': () => ({ body: { ...SESSION, user } }) })
+    expect(await screen.findByLabelText('Votre question')).toBeInTheDocument()
+    user = { ...SESSION.user, id: 2 }
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Votre question')).not.toBeInTheDocument()
+  })
+
   it('demande une connexion, puis ouvre la page', async () => {
     open({
       'GET /api/v1/auth/me': problem(401, 'authentication_required', 'Connexion requise', 'Connectez-vous.'),

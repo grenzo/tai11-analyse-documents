@@ -19,6 +19,11 @@ export function useSession(): SessionState {
   return useContext(SessionContext)
 }
 
+/** Peut créer et modifier des tableaux de bord (F41) ; l'API vérifie ce droit à chaque appel. */
+export function canEdit(session: Session | null): boolean {
+  return session !== null && session.user.role !== 'lecteur'
+}
+
 // Question en cours de saisie, en mémoire : rendue au même compte si sa session expire.
 let draft: { user: number | null; text: string } | null = null
 

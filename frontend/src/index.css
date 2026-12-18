@@ -439,6 +439,234 @@ td {
   flex-basis: 100%;
 }
 
+.topbar nav {
+  display: flex;
+  gap: 1rem;
+  margin-right: auto;
+}
+
+.topbar nav a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.topbar nav a[aria-current] {
+  font-weight: 600;
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.topbar nav a:hover {
+  text-decoration: underline;
+}
+
+.page--wide {
+  max-width: 90rem;
+}
+
+.pin {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 1rem;
+}
+
+.panel {
+  display: grid;
+  width: 100%;
+  gap: 0.5rem;
+  max-width: 40rem;
+  padding: 1rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.panel h2 {
+  margin: 0;
+}
+
+.panel button {
+  justify-self: start;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin: 0.75rem 0;
+}
+
+.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.boards li {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.filters fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.check {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.sheet {
+  padding: 0.25rem 0 1rem;
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.stack > div {
+  min-width: 0;
+}
+
+.widget {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.widget__header {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.widget__header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.widget__handle {
+  cursor: grab;
+}
+
+.widget__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.widget__body > * {
+  flex-shrink: 0;
+}
+
+.widget__body .warnings {
+  padding: 0.3rem 0.6rem;
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+}
+
+.widget .result-chart {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.widget__edit {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 6;
+  width: max(100%, 24rem);
+  background: var(--surface);
+  border-color: var(--field);
+}
+
+.widget__edit--right {
+  right: 0;
+  left: auto;
+}
+
+.widget__edit .toolbar {
+  margin: 0.25rem 0;
+}
+
+.react-grid-item:has(.widget__edit) {
+  z-index: 4;
+}
+
+.widget__body .note {
+  margin: 0.25rem 0 0;
+}
+
+.widget .kpi {
+  margin: 0.25rem 0;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu > button {
+  padding: 0 0.5rem;
+}
+
+.menu__list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  display: grid;
+  width: max-content;
+  padding: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--field);
+  border-radius: 8px;
+}
+
+.menu__list button {
+  text-align: left;
+  border: 0;
+}
+
+.react-grid-item:focus-within {
+  z-index: 4; /* le menu ouvert passe devant les widgets voisins */
+}
+
+.react-grid-item.react-grid-placeholder {
+  background: var(--accent);
+  border-radius: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-grid-layout,
+  .react-grid-item {
+    transition: none;
+  }
+}
+
 /* Téléphone : l'infobulle prend la largeur de l'en-tête, où que soit le badge. */
 @media (max-width: 40rem) {
   .answer__header {
@@ -453,5 +681,11 @@ td {
     left: 0;
     width: auto;
     max-width: none;
+  }
+
+  .widget__edit {
+    position: static;
+    order: 1;
+    width: auto;
   }
 }

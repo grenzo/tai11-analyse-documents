@@ -1,11 +1,15 @@
+import { useState } from 'react'
 import type { QuestionResponse } from '../api/client'
-import { useSession } from '../session'
+import { initialSpec } from '../lib/chart'
+import { canEdit, useSession } from '../session'
 import { ConfidenceBadge } from './ConfidenceBadge'
 import { Feedback } from './Feedback'
-import { ResultChart } from './ResultChart'
+import { Pin } from './Pin'
+import { ChartSettings, ResultChart } from './ResultChart'
 import { ResultTable } from './ResultTable'
 import { Sources } from './Sources'
 import { SqlBlock } from './SqlBlock'
+import { Warnings } from './Warnings'
 
 const TITLES: Record<QuestionResponse['status'], string> = {
   answered: 'Réponse',
@@ -24,6 +28,7 @@ export function Answer({
 }) {
   const { session } = useSession()
   const { result, clarification, abstention, confidence } = response
+  const [spec, setSpec] = useState(() => (result ? initialSpec(result, response.chart_suggestion) : null))
   return (
     <article className={`answer answer--${response.status}`} aria-labelledby="answer-title">
       <header className="answer__header">
@@ -58,20 +63,16 @@ export function Answer({
         </div>
       )}
 
-      {response.warnings.length > 0 && (
-        <ul className="warnings" aria-label="Avertissements">
-          {response.warnings.map((warning) => (
-            <li key={`${warning.code}-${warning.message}`}>
-              <span aria-hidden="true">⚠</span> {warning.message}
-            </li>
-          ))}
-        </ul>
-      )}
+      <Warnings warnings={response.warnings} />
 
-      {result && result.rows.length > 0 && (
+      {result && spec && result.rows.length > 0 && (
         <>
-          <ResultChart result={result} suggestion={response.chart_suggestion} />
+          <ChartSettings result={result} spec={spec} onChange={setSpec} />
+          <ResultChart result={result} spec={spec} />
           <ResultTable result={result} caption={response.interpretation} />
+          {canEdit(session) && (
+            <Pin requestId={response.meta.request_id} question={response.question} spec={spec} />
+          )}
         </>
       )}
 
