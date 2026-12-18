@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import { deleteWidget, updateWidget, widgetData, type DashboardDetail, type Widget } from '../api/client'
-import { effectiveSpec, initialSpec, type ChartSpec } from '../lib/chart'
+import { effectiveSpec, initialSpec, prepare, type ChartSpec } from '../lib/chart'
 import { replayDelay, replaySlot, retryReplay } from '../lib/dashboards'
 import { download, fileName, toCsv } from '../lib/download'
 import { COLUMNS, type Move } from '../lib/layout'
@@ -12,7 +12,7 @@ import { Sources } from './Sources'
 import { SqlBlock } from './SqlBlock'
 import { Warnings } from './Warnings'
 
-const TIME = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const TIME = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 const MOVES: [Move, string, string][] = [
   ['left', '←', 'Déplacer à gauche'],
   ['right', '→', 'Déplacer à droite'],
@@ -37,6 +37,7 @@ export function WidgetCard({
   editable,
   size,
   onMove,
+  onRemoved,
 }: {
   dashboardId: string
   widget: Widget
@@ -44,6 +45,7 @@ export function WidgetCard({
   editable: boolean
   size: WidgetSize
   onMove: (move: Move) => void
+  onRemoved: () => void
 }) {
   const client = useQueryClient()
   const id = useId()
@@ -59,7 +61,8 @@ export function WidgetCard({
   }, [editing])
   const data = useQuery({
     queryKey: ['widget', dashboardId, widget.id, query],
-    queryFn: () => replaySlot(() => widgetData(dashboardId, widget.id, query)),
+    // Un filtre changé ou une page quittée abandonne les rejeux en attente.
+    queryFn: ({ signal }) => replaySlot(() => widgetData(dashboardId, widget.id, query, signal), signal),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -84,6 +87,7 @@ export function WidgetCard({
     mutationFn: () => deleteWidget(dashboardId, widget.id),
     onSuccess: () => {
       change((widgets) => widgets.filter((other) => other.id !== widget.id))
+      onRemoved()
       void client.invalidateQueries({ queryKey: ['dashboards'] })
     },
   })
@@ -92,6 +96,12 @@ export function WidgetCard({
   const pinned = result ? initialSpec(result, widget.graphique) : null
   const spec = draft?.spec ?? pinned
   const shown = result && spec ? effectiveSpec(result, spec) : null
+  const drawn = result && shown && shown.type !== 'table' && shown.type !== 'kpi'
+  const tableOnly = shown?.type === 'table' || (drawn && 'problem' in prepare(result, shown))
+  const warnings = [...(data.data?.warnings ?? [])]
+  if (widget.niveau_confiance === 'faible') {
+    warnings.unshift({ code: 'low_confidence', message: 'Confiance faible au moment de l’épinglage.' })
+  }
   const onTheRight = widget.x + widget.largeur / 2 > COLUMNS / 2 // le panneau s'ouvre vers le centre
 
   // Le focus revient au bouton du widget au lieu de se perdre en haut de la page (NF15).
@@ -166,11 +176,13 @@ export function WidgetCard({
               {action(
                 'Exporter en CSV',
                 () => {
-                  if (result) {
-                    download(`${fileName(widget.titre)}.csv`, new Blob([toCsv(result)], { type: 'text/csv' }))
+                  if (result && data.data) {
+                    const filtered = data.data.filters_applied.length > 0 ? '-filtre' : ''
+                    const ignored = data.data.filters_ignored.length > 0 ? '-filtre-ignore' : ''
+                    download(`${fileName(widget.titre)}${filtered}${ignored}.csv`, new Blob([toCsv(result)], { type: 'text/csv' }))
                   }
                 },
-                !result,
+                !result || data.isError, // jamais d'anciens chiffres après un échec
               )}
               {editable &&
                 action('Modifier', () => {
@@ -209,6 +221,7 @@ export function WidgetCard({
               }}
             />
           )}
+          {!size.stacked && (
           <div className="toolbar" role="group" aria-label="Position et taille">
             {MOVES.map(([move, sign, name]) => (
               <button
@@ -225,6 +238,7 @@ export function WidgetCard({
               </button>
             ))}
           </div>
+          )}
           <div className="toolbar">
             <button type="submit">Enregistrer</button>
             <button
@@ -254,22 +268,24 @@ export function WidgetCard({
         )}
         {data.isSuccess && shown && (
           <>
-            <Warnings warnings={data.data.warnings} />
+            {/* Le chiffre d'un indicateur passe avant ses réserves : le widget est petit. */}
+            {shown.type !== 'kpi' && <Warnings warnings={warnings} />}
             {data.data.result.rows.length === 0 && <p>Aucune donnée.</p>}
             <ResultChart result={data.data.result} spec={shown} size={size} />
-            {shown.type === 'table' && data.data.result.rows.length > 0 && (
+            {shown.type === 'kpi' && <Warnings warnings={warnings} />}
+            {tableOnly && data.data.result.rows.length > 0 && (
               <ResultTable result={data.data.result} caption={widget.titre} />
             )}
-            <p className="note">Calculé à {TIME.format(data.dataUpdatedAt)}</p>
+            <p className="note">
+              Calculé le {TIME.format(data.dataUpdatedAt)}
+              {widget.niveau_confiance && `, confiance ${widget.niveau_confiance} à l’épinglage`}
+            </p>
             <details className="widget__more" data-export="non">
               <summary>Données, sources et requête</summary>
               <p>
                 <strong>Question :</strong> {widget.question}
               </p>
-              {widget.niveau_confiance && (
-                <p className="note">Confiance {widget.niveau_confiance} au moment de l’épinglage.</p>
-              )}
-              {shown.type !== 'table' && <ResultTable result={data.data.result} caption={widget.titre} />}
+              {!tableOnly && <ResultTable result={data.data.result} caption={widget.titre} />}
               {data.data.sources.length > 0 && <Sources sources={data.data.sources} />}
               <SqlBlock sql={widget.sql} />
             </details>

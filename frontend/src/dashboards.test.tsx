@@ -141,6 +141,13 @@ describe('tableau de bord', () => {
     expect(screen.getByRole('region', { name: 'Partagés avec moi' })).toHaveTextContent('partagé par Sacha')
   })
 
+  it('laisse un propriétaire redevenu lecteur retrouver ses tableaux', async () => {
+    window.location.hash = '#/tableaux'
+    open({ 'GET /api/v1/dashboards': { body: [BOARD] } })
+    expect(await screen.findByRole('link', { name: 'Recherche' }, LATER)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Créer' })).not.toBeInTheDocument()
+  })
+
   it('affiche les widgets, leurs réserves et leurs données', async () => {
     show({
       [`GET ${PATH}/widgets/b/data`]: {
@@ -172,6 +179,55 @@ describe('tableau de bord', () => {
     expect(screen.getByRole('article', { name: 'Widget b' })).not.toHaveTextContent('Polytech Sorbonne')
   })
 
+  it('abandonne les rejeux en attente quand la page est quittée', async () => {
+    const widgets = ['a', 'b', 'c', 'd', 'e', 'f'].map((name, index) => widget(name, { y: 6 * index }))
+    const never = () => new Promise<never>(() => undefined)
+    const replays = () => sent.filter((call) => call.path.endsWith('/data')).length
+    const view = show(
+      Object.fromEntries(widgets.map(({ id }) => [`GET ${PATH}/widgets/${id}/data`, { wait: never() }])),
+      { widgets },
+    )
+    await waitFor(() => {
+      expect(replays()).toBe(4)
+    }, LATER)
+    view.unmount()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(replays()).toBe(4)
+  })
+
+  it('garde le tableau et le message quand la disposition ne peut pas être enregistrée', async () => {
+    let down = false
+    const failure = problem(503, 'database_unavailable', 'Panne', 'Base arrêtée.')
+    show({
+      [`GET ${PATH}`]: () => (down ? failure : { body: BOARD }),
+      [`PUT ${PATH}/layout`]: () => {
+        down = true
+        return failure
+      },
+    })
+    const card = await choose('Widget b', 'Modifier')
+    await userEvent.click(within(card).getByRole('button', { name: 'Monter' }))
+    expect((await screen.findAllByText('Base arrêtée.')).length).toBeGreaterThan(0)
+    await waitFor(() => {
+      expect(sent.filter((call) => call.method === 'GET' && call.path === PATH)).toHaveLength(2)
+    })
+    expect(screen.getByRole('article', { name: 'Widget b' })).toBeInTheDocument()
+  })
+
+  it('montre les lignes quand elles ne tiennent plus dans un graphique', async () => {
+    const rows = Array.from({ length: 41 }, (_, index) => [`École ${String(index)}`, index])
+    const columns = DATA.result.columns.filter((column) => ['ecole', 'enseignants_chercheurs'].includes(column.name))
+    show({ [`GET ${PATH}/widgets/a/data`]: { body: { ...DATA, result: { ...DATA.result, columns, rows, row_count: 41 } } } })
+    const card = await screen.findByRole('article', { name: 'Widget a' }, LATER)
+    const row = await within(card).findByText('École 0')
+    expect(row.closest('details')).toBeNull()
+  })
+
+  it('rappelle une confiance faible sur le widget', async () => {
+    show({}, { widgets: [widget('a', { niveau_confiance: 'faible' })] })
+    expect(await screen.findByText(/Confiance faible/, {}, LATER)).toBeVisible()
+  })
+
   it("attend et réessaie quand l'API n'a plus de place", async () => {
     let calls = 0
     show({
@@ -191,8 +247,7 @@ describe('tableau de bord', () => {
     const card = await choose('Widget b', 'Modifier')
     await userEvent.click(within(card).getByRole('button', { name: 'Monter' }))
     await waitFor(() => {
-      expect(sent.at(-1)).toMatchObject({
-        method: 'PUT',
+      expect(sent.find((call) => call.method === 'PUT')).toMatchObject({
         body: [
           { id: 'a', x: 0, y: 6, largeur: 6, hauteur: 6 },
           { id: 'b', x: 0, y: 0, largeur: 6, hauteur: 6 },
@@ -290,6 +345,19 @@ describe('disposition', () => {
     expect(nudge(compact(items), 'a', 'down').map((item) => item.y)).toEqual([2, 2, 0])
     expect(nudge(items, 'a', 'up')).toEqual(items)
   })
+
+  it('monte aussi sous des colonnes de hauteurs différentes', () => {
+    const uneven = [
+      { id: 'a', x: 0, y: 0, largeur: 6, hauteur: 12 },
+      { id: 'k1', x: 6, y: 0, largeur: 3, hauteur: 3 },
+      { id: 'k2', x: 6, y: 3, largeur: 3, hauteur: 3 },
+      { id: 'c', x: 0, y: 12, largeur: 12, hauteur: 6 },
+    ]
+    const at = (id: string, move: 'up' | 'down') => nudge(uneven, id, move).find((item) => item.id === id)?.y
+    expect(at('c', 'up')).toBe(0)
+    expect(at('a', 'down')).toBeGreaterThan(0)
+    expect(at('k2', 'down')).toBeGreaterThan(3)
+  })
 })
 
 describe('export et filtres', () => {
@@ -304,6 +372,11 @@ describe('export et filtres', () => {
       truncated: false,
     })
     expect(csv).toBe('\uFEFFNom école;Taux réussite (%)\r\n"\'=HYPERLINK(""x"")";91,5\r\n"Nice ; Sophia";\r\n')
+    const cells = (text: string) =>
+      toCsv({ columns: [{ name: 'ecole', type: 'text', unit: null }], rows: [[text]], row_count: 1, truncated: false })
+        .split('\r\n')[1]
+    expect(cells('Nice,=1+1')).toBe('"Nice,=1+1"')
+    expect(cells('  =1+1')).toBe("'  =1+1")
     expect(fileName('Réussite : où en est-on ?')).toBe('reussite-ou-en-est-on')
   })
 
@@ -313,6 +386,23 @@ describe('export et filtres', () => {
     expect(toQuery({ ecoles: ['NICE', 'LILLE'], campagnes: [], sources: ['cti'], reseau: false })).toBe(
       'ecole=NICE&ecole=LILLE&source=cti',
     )
+  })
+
+  it('oublie une tâche abandonnée avant son tour', async () => {
+    const run = limiter(1)
+    const stop = new AbortController()
+    const done: string[] = []
+    let release: (value: null) => void = () => undefined
+    const gate = new Promise<null>((resolve) => {
+      release = resolve
+    })
+    const first = run(() => gate)
+    void run(() => Promise.resolve(done.push('abandonnée')), stop.signal)
+    const last = run(() => Promise.resolve(done.push('dernière')))
+    stop.abort()
+    release(null)
+    await Promise.all([first, last])
+    expect(done).toEqual(['dernière'])
   })
 
   it('borne les rejeux simultanés, même après un échec', async () => {

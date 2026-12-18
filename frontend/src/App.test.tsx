@@ -16,6 +16,16 @@ vi.mock('./components/Chart', () => ({
 }))
 
 describe('session', () => {
+  it("se ferme au retour sur l'onglet si un autre compte s'est connecté", async () => {
+    let user = SESSION.user
+    open({ 'GET /api/v1/auth/me': () => ({ body: { ...SESSION, user } }) })
+    expect(await screen.findByLabelText('Votre question')).toBeInTheDocument()
+    user = { ...SESSION.user, id: 2 }
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Votre question')).not.toBeInTheDocument()
+  })
+
   it('demande une connexion, puis ouvre la page', async () => {
     open({
       'GET /api/v1/auth/me': problem(401, 'authentication_required', 'Connexion requise', 'Connectez-vous.'),

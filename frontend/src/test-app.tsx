@@ -18,6 +18,8 @@ export interface Reply {
   status?: number
   body?: unknown
   headers?: Record<string, string>
+  /** Réponse retenue jusqu'à la fin de cette promesse. */
+  wait?: Promise<unknown>
 }
 export type Replies = Record<string, Reply | (() => Reply)>
 
@@ -52,8 +54,13 @@ export function open(replies: Replies, { accounts = 'on' } = {}) {
     }
     const reply = typeof found === 'function' ? found() : found
     const status = reply.status ?? 200
-    return Promise.resolve(
-      new Response(status === 204 ? null : JSON.stringify(reply.body), { status, headers: reply.headers ?? {} }),
+    const aborted = new Promise<never>((_, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('Abandon', 'AbortError'))
+      })
+    })
+    return Promise.race([reply.wait ?? Promise.resolve(), aborted]).then(
+      () => new Response(status === 204 ? null : JSON.stringify(reply.body), { status, headers: reply.headers ?? {} }),
     )
   })
   return render(

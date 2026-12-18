@@ -1,5 +1,5 @@
 import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useRef, useState, type SubmitEvent } from 'react'
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
 import {
   deleteDashboard,
   getDashboard,
@@ -28,6 +28,8 @@ function Board({ board }: { board: DashboardDetail }) {
   const client = useQueryClient()
   const inputId = useId()
   const sheet = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [cut, setCut] = useState<string[]>([])
   const [filters, setFilters] = useState(NO_FILTERS)
   const [sharing, setSharing] = useState(false)
   const [name, setName] = useState<string | null>(null)
@@ -38,15 +40,30 @@ function Board({ board }: { board: DashboardDetail }) {
   function change(update: Partial<DashboardDetail>) {
     client.setQueryData<DashboardDetail>(key, (current) => (current ? { ...current, ...update } : current))
   }
+  useEffect(() => {
+    heading.current?.focus() // changement de page annoncé aux lecteurs d'écran
+  }, [])
+
   const arrange = useMutation({
+    mutationKey: ['layout', board.id],
     scope: { id: `layout-${board.id}` }, // dans l'ordre des gestes
     mutationFn: (items: LayoutItem[]) => saveLayout(board.id, items),
-    onMutate: (items) => {
-      change({
-        widgets: board.widgets.map((widget) => ({ ...widget, ...items.find((item) => item.id === widget.id) })),
-      })
+    onMutate: async (items) => {
+      await client.cancelQueries({ queryKey: key }) // une lecture en vol rendrait l'ancienne disposition
+      client.setQueryData<DashboardDetail>(key, (current) =>
+        current
+          ? {
+              ...current,
+              widgets: current.widgets.map((widget) => ({ ...widget, ...items.find((item) => item.id === widget.id) })),
+            }
+          : current,
+      )
     },
-    onError: () => client.invalidateQueries({ queryKey: key }),
+    onSettled: () => {
+      if (client.isMutating({ mutationKey: ['layout', board.id] }) === 1) {
+        void client.invalidateQueries({ queryKey: key }) // seulement après le dernier geste
+      }
+    },
   })
   const rename = useMutation({
     mutationFn: (titre: string) => renameDashboard(board.id, titre),
@@ -67,6 +84,9 @@ function Board({ board }: { board: DashboardDetail }) {
   const picture = useMutation({
     mutationFn: async () => {
       if (sheet.current) {
+        const bodies = [...sheet.current.querySelectorAll('.widget__body')]
+        const hidden = bodies.filter((body) => body.scrollHeight > body.clientHeight + 1)
+        setCut(hidden.map((body) => body.closest('article')?.querySelector('h2')?.textContent ?? ''))
         await downloadImage(`${fileName(board.titre)}.png`, sheet.current)
       }
     },
@@ -164,9 +184,20 @@ function Board({ board }: { board: DashboardDetail }) {
           {error.message}
         </p>
       )}
+      {cut.length > 0 && (
+        <p role="status" className="note">
+          L’image ne montre que la partie visible de {cut.map((title) => `« ${title} »`).join(', ')} : agrandissez ces
+          widgets pour tout exporter.
+        </p>
+      )}
+      <p role="status" className="visually-hidden">
+        {board.widgets.length > 0 && (refreshing ? 'Calcul des widgets en cours…' : 'Calcul des widgets terminé.')}
+      </p>
       {board.widgets.length > 0 && <FilterBar filters={filters} onApply={setFilters} />}
       <div ref={sheet} className="sheet">
-        <h1>{board.titre}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {board.titre}
+        </h1>
         {!board.a_moi && <p className="note">Partagé en lecture par {board.proprietaire}.</p>}
         {describeFilters(filters) && <p className="note">Filtres : {describeFilters(filters)}.</p>}
         {board.widgets.length === 0 ? (
@@ -190,6 +221,9 @@ function Board({ board }: { board: DashboardDetail }) {
                 onMove={(move) => {
                   apply(nudge(places(board), widget.id, move))
                 }}
+                onRemoved={() => {
+                  heading.current?.focus()
+                }}
               />
             )}
           </DashboardGrid>
@@ -209,7 +243,8 @@ export function DashboardView({ id }: { id: string }) {
       </p>
       {board.isPending && <p role="status">Chargement…</p>}
       {board.isError && <ErrorBox error={board.error} onRetry={() => void board.refetch()} />}
-      {board.isSuccess && <Board board={board.data} />}
+      {/* Gardé malgré une relecture en échec : ni les filtres ni une saisie ne se perdent. */}
+      {board.data && <Board board={board.data} />}
     </>
   )
 }

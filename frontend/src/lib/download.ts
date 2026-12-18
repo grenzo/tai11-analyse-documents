@@ -3,7 +3,7 @@ import type { Result } from '../api/client'
 import { header, type Scalar } from './format'
 
 // Un tableur exécute un texte qui commence ainsi comme une formule.
-const FORMULA = /^[=+\-@\t\r]/
+const FORMULA = /^\s*[=+\-@]|^[\t\r]/
 
 function csvCell(value: Scalar): string {
   if (value === null) {
@@ -16,7 +16,8 @@ function csvCell(value: Scalar): string {
     return value ? 'oui' : 'non'
   }
   const text = FORMULA.test(value) ? `'${value}` : value
-  return /[;"\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
+  // Virgule et tabulation comprises : certains tableurs y coupent les cellules.
+  return /[;,\t"\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
 /** CSV lu tel quel par un tableur en français : point-virgule, virgule décimale, UTF-8 annoncé. */

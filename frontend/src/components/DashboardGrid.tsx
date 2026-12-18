@@ -12,6 +12,8 @@ const NARROW_WIDGET = 560
 export interface WidgetSize {
   minHeight: number
   narrow: boolean
+  /** Sur téléphone, position et taille n'ont pas d'effet visible. */
+  stacked: boolean
 }
 
 /** Grille à glisser et à redimensionner (F34) ; sur téléphone, une simple colonne en lecture. */
@@ -35,7 +37,7 @@ export function DashboardGrid<T extends LayoutItem>({
 
   function size(item: T): WidgetSize {
     const column = (width - GAP * (COLUMNS - 1)) / COLUMNS
-    return { minHeight: 150, narrow: item.largeur * (column + GAP) < NARROW_WIDGET }
+    return { minHeight: 150, stacked, narrow: item.largeur * (column + GAP) < NARROW_WIDGET }
   }
 
   return (
@@ -45,7 +47,7 @@ export function DashboardGrid<T extends LayoutItem>({
           {[...items]
             .sort((a, b) => a.y - b.y || a.x - b.x)
             .map((item) => (
-              <div key={item.id}>{children(item, { minHeight: 240, narrow: true })}</div>
+              <div key={item.id}>{children(item, { minHeight: 240, narrow: true, stacked })}</div>
             ))}
         </div>
       ) : (
@@ -63,7 +65,13 @@ export function DashboardGrid<T extends LayoutItem>({
           }))}
           gridConfig={{ cols: COLUMNS, rowHeight: ROW, margin: [GAP, GAP], containerPadding: [0, 0] }}
           dragConfig={{ enabled: editable, handle: '.widget__handle' }}
-          resizeConfig={{ enabled: editable }}
+          resizeConfig={{
+            enabled: editable,
+            // Poignée de souris ; au clavier, la taille se règle dans « Modifier », en français.
+            handleComponent: (axis, ref) => (
+              <span ref={ref} aria-hidden="true" className={`react-resizable-handle react-resizable-handle-${axis}`} />
+            ),
+          }}
           onDragStop={arrange}
           onResizeStop={arrange}
         >

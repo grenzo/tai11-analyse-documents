@@ -4,6 +4,8 @@ import { listDocuments } from '../api/client'
 import {
   describeFilters,
   filterChoices,
+  MAX_CAMPAIGNS,
+  MAX_SCHOOLS,
   NO_FILTERS,
   SOURCES,
   toQuery,
@@ -29,6 +31,7 @@ export function FilterBar({ filters, onApply }: { filters: Filters; onApply: (fi
   const documents = useQuery({ queryKey: ['documents'], queryFn: listDocuments, staleTime: 60_000 })
   const choices = filterChoices(documents.data?.documents ?? [])
   const active = describeFilters(filters)
+  const tooMany = draft.ecoles.length > MAX_SCHOOLS || draft.campagnes.length > MAX_CAMPAIGNS
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -90,8 +93,13 @@ export function FilterBar({ filters, onApply }: { filters: Filters; onApply: (fi
             Les écoles et les campagnes n’ont pas pu être chargées. {documents.error.message}
           </p>
         )}
+        {tooMany && (
+          <p role="alert" className="error">
+            Au plus {MAX_SCHOOLS} écoles et {MAX_CAMPAIGNS} campagnes à la fois. Sans case cochée, toutes sont gardées.
+          </p>
+        )}
         <div className="toolbar">
-          <button type="submit" disabled={toQuery(draft) === toQuery(filters)}>
+          <button type="submit" disabled={tooMany || toQuery(draft) === toQuery(filters)}>
             Appliquer
           </button>
           <button

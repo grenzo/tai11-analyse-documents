@@ -36,14 +36,7 @@ function DashboardList() {
   const heading = useRef<HTMLHeadingElement>(null)
   const [name, setName] = useState('')
   const boards = useQuery({ queryKey: ['dashboards'], queryFn: listDashboards })
-  const create = useMutation({
-    mutationFn: createDashboard,
-    onSuccess: (board) => {
-      client.setQueryData(['dashboard', board.id], board)
-      void client.invalidateQueries({ queryKey: ['dashboards'] })
-      window.location.hash = dashboardHref(board.id)
-    },
-  })
+  const create = useMutation({ mutationFn: createDashboard })
 
   useEffect(() => {
     heading.current?.focus() // changement de page annoncé aux lecteurs d'écran
@@ -52,7 +45,14 @@ function DashboardList() {
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!create.isPending) {
-      create.mutate(name.trim())
+      create.mutate(name.trim(), {
+        // Ici et non dans useMutation : sans effet si la page est fermée avant la réponse.
+        onSuccess: (board) => {
+          client.setQueryData(['dashboard', board.id], board)
+          void client.invalidateQueries({ queryKey: ['dashboards'] })
+          window.location.hash = dashboardHref(board.id)
+        },
+      })
     }
   }
 
@@ -85,7 +85,8 @@ function DashboardList() {
       {boards.isError && <ErrorBox error={boards.error} onRetry={() => void boards.refetch()} />}
       {boards.isSuccess && (
         <>
-          {canEdit(session) && (
+          {/* Redevenu lecteur, un propriétaire peut encore supprimer et ne plus partager (ADR 0008). */}
+          {(canEdit(session) || boards.data.some((board) => board.a_moi)) && (
             <Boards
               title="Mes tableaux"
               boards={boards.data.filter((board) => board.a_moi)}

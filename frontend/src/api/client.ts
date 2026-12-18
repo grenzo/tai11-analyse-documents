@@ -59,11 +59,14 @@ export function setSessionLostHandler(handler: (() => void) | null): void {
   onSessionLost = handler
 }
 
-/** Reprend le jeton d'une session rouverte dans un autre onglet, si c'est toujours le même compte. */
-async function renewSession(): Promise<boolean> {
+/**
+ * Relit la session : reprend son jeton si un autre onglet l'a rouverte avec le même compte, et
+ * ferme la page si le compte a changé (poste partagé).
+ */
+export async function renewSession(): Promise<boolean> {
   const before = current
   const found = before && (await getSession())
-  if (!found) {
+  if (!found || current !== before) {
     return false
   }
   if (found.user.id !== before.user.id) {
@@ -85,7 +88,10 @@ async function send(path: string, init: RequestInit = {}, replay = true): Promis
   let response: Response
   try {
     response = await fetch(path, { ...init, headers })
-  } catch {
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw error // abandon voulu, pas une panne
+    }
     throw new ApiError(0, 'network_error', 'Connexion impossible', NETWORK_MESSAGE)
   }
   if (response.ok) {
@@ -107,8 +113,8 @@ async function send(path: string, init: RequestInit = {}, replay = true): Promis
   throw new ApiError(response.status, body.code, body.title, body.detail, wait > 0 ? wait : null)
 }
 
-async function getJson<T>(path: string): Promise<T> {
-  return (await (await send(path)).json()) as T
+async function getJson<T>(path: string, signal: AbortSignal | null = null): Promise<T> {
+  return (await (await send(path, { signal })).json()) as T
 }
 
 async function sendJson<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
@@ -211,8 +217,13 @@ export async function deleteWidget(dashboard: string, widget: string): Promise<v
 }
 
 /** Rejoue la requête du widget sur les données actuelles, avec les filtres donnés (F35, F36). */
-export function widgetData(dashboard: string, widget: string, query: string): Promise<WidgetData> {
-  return getJson(widgetPath(dashboard, widget, `/data${query ? `?${query}` : ''}`))
+export function widgetData(
+  dashboard: string,
+  widget: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<WidgetData> {
+  return getJson(widgetPath(dashboard, widget, `/data${query ? `?${query}` : ''}`), signal)
 }
 
 export function listShares(dashboard: string): Promise<Share[]> {

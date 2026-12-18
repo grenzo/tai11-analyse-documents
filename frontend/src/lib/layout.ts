@@ -36,25 +36,46 @@ function clamp(value: number, low: number, high: number): number {
   return Math.min(Math.max(value, low), high)
 }
 
+/** Échange un widget avec le plus proche au-dessus qui le fait vraiment monter, ou null. */
+function raise(items: LayoutItem[], item: LayoutItem): LayoutItem[] | null {
+  const above = items.filter((other) => other.y < item.y && sameColumns(item, other)).sort((a, b) => b.y - a.y)
+  for (const other of above) {
+    const next = compact(
+      items.map((place) => {
+        if (place.id === item.id) {
+          return { ...place, y: other.y }
+        }
+        return place.id === other.id ? { ...place, y: other.y + item.hauteur } : place
+      }),
+    )
+    if (next.some((place) => place.id === item.id && place.y < item.y)) {
+      return next
+    }
+  }
+  return null
+}
+
 /** Déplace ou redimensionne un widget d'un cran : l'équivalent au clavier du glisser-déposer (NF15). */
 export function nudge(items: LayoutItem[], id: string, move: Move): LayoutItem[] {
   const item = items.find((other) => other.id === id)
   if (!item) {
     return items
   }
+  if (move === 'up') {
+    return raise(items, item) ?? items
+  }
   if (move === 'down') {
-    const below = items.filter((other) => other.y > item.y && sameColumns(item, other)).sort((a, b) => a.y - b.y)[0]
-    return below ? nudge(items, below.id, 'up') : items
+    const below = items.filter((other) => other.y > item.y && sameColumns(item, other)).sort((a, b) => a.y - b.y)
+    for (const other of below) {
+      const next = raise(items, other)
+      if (next?.some((place) => place.id === id && place.y > item.y)) {
+        return next
+      }
+    }
+    return items
   }
   const changes = new Map<string, Partial<LayoutItem>>()
-  if (move === 'up') {
-    const above = items.filter((other) => other.y < item.y && sameColumns(item, other)).sort((a, b) => b.y - a.y)[0]
-    if (!above) {
-      return items
-    }
-    changes.set(id, { y: above.y })
-    changes.set(above.id, { y: above.y + item.hauteur })
-  } else if (move === 'left' || move === 'right') {
+  if (move === 'left' || move === 'right') {
     changes.set(id, { x: clamp(item.x + (move === 'left' ? -1 : 1), 0, COLUMNS - item.largeur) })
   } else if (move === 'wider' || move === 'narrower') {
     const largeur = clamp(item.largeur + (move === 'wider' ? 1 : -1), MIN_SIZE, COLUMNS)

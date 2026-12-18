@@ -17,15 +17,18 @@ export function Pin({ requestId, question, spec }: { requestId: string; question
   const [title, setTitle] = useState(question.slice(0, MAX_TITLE))
   const boards = useQuery({ queryKey: ['dashboards'], queryFn: listDashboards, enabled: open })
   const mine = boards.data?.filter((board) => board.a_moi) ?? []
-  const target = chosen ?? mine[0]?.id ?? NEW
+  const known = chosen === NEW || mine.some((board) => board.id === chosen) // supprimé entre-temps ?
+  const target = (known ? chosen : mine[0]?.id) ?? NEW
 
   const pin = useMutation({
     mutationFn: async (): Promise<Pick<Dashboard, 'id' | 'titre'>> => {
       let board = mine.find((candidate) => candidate.id === target)
       if (!board) {
-        board = await createDashboard(name.trim())
-        setChosen(board.id) // un nouvel essai ne crée pas un deuxième tableau
-        await client.invalidateQueries({ queryKey: ['dashboards'] })
+        const created = await createDashboard(name.trim())
+        board = created
+        // Un nouvel essai ne crée pas un deuxième tableau.
+        client.setQueryData<Dashboard[]>(['dashboards'], (boards) => [created, ...(boards ?? [])])
+        setChosen(created.id)
       }
       await pinAnswer(board.id, { request_id: requestId, titre: title.trim() || null, graphique: spec })
       return board

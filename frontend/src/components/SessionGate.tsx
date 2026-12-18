@@ -1,6 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { getHealth, getSession, logout, rememberSession, setSessionLostHandler, type Session } from '../api/client'
+import {
+  getHealth,
+  getSession,
+  logout,
+  rememberSession,
+  renewSession,
+  setSessionLostHandler,
+  type Session,
+} from '../api/client'
+import { QUESTION_HREF } from '../lib/route'
 import { LoginPage } from '../pages/LoginPage'
 import { clearDraft, readDraft, SessionContext } from '../session'
 import { ErrorBox } from './ErrorBox'
@@ -34,6 +43,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
       rememberSession(null)
       clearDraft()
       client.clear() // rien d'un compte ne reste pour le suivant
+      window.location.hash = QUESTION_HREF
       client.setQueryData(SESSION_KEY, null)
     },
   })
@@ -65,7 +75,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
   )
 
   // Page laissée ouverte : à l'échéance, le serveur est interrogé (l'horloge du poste peut être
-  // fausse) et sa réponse 401 ferme la page.
+  // fausse) et sa réponse 401 ferme la page. Au retour sur l'onglet, un autre compte a pu se
+  // connecter dans le même navigateur : la page du précédent se ferme aussi.
   useEffect(() => {
     if (!current) {
       return
@@ -74,8 +85,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     let stopped = false
     const plan = (wait: number) => {
       timer = window.setTimeout(() => {
-        void getSession()
-          .catch(() => null)
+        void renewSession()
+          .catch(() => false)
           .then(() => {
             if (!stopped) {
               plan(CHECK_EVERY_MS)
@@ -85,7 +96,14 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
     const left = Date.parse(current.expires_at) - Date.now()
     plan(Math.min(Math.max(left, CHECK_EVERY_MS), LONGEST_TIMER_MS))
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') {
+        renewSession().catch(() => false)
+      }
+    }
+    document.addEventListener('visibilitychange', onReturn)
     return () => {
+      document.removeEventListener('visibilitychange', onReturn)
       stopped = true
       window.clearTimeout(timer)
     }
@@ -115,6 +133,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
           if (!readDraft(opened.user.id)) {
             clearDraft() // jamais la question d'un autre compte
           }
+          client.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_KEY[0] })
           rememberSession(opened)
           client.setQueryData(SESSION_KEY, opened)
         }}
