@@ -1,21 +1,30 @@
 // Client de l'API, typé à partir de l'instantané OpenAPI (npm run api:types).
 import type { components, paths } from './schema'
 
-export type QuestionRequest = components['schemas']['QuestionRequest']
-export type QuestionResponse = components['schemas']['QuestionResponse']
-export type Problem = components['schemas']['Problem']
+type Schemas = components['schemas']
+export type QuestionRequest = Schemas['QuestionRequest']
+export type QuestionResponse = Schemas['QuestionResponse']
+export type Result = Schemas['Result']
+export type Column = Schemas['Column']
+export type ChartSuggestion = Schemas['ChartSuggestion']
+export type Confidence = Schemas['Confidence']
+export type Source = Schemas['Source']
+export type Session = Schemas['SessionOut']
+export type Problem = Schemas['Problem']
 export type Health = paths['/api/health']['get']['responses'][200]['content']['application/json']
 
 /** Erreur d'appel à l'API, avec un message prêt à afficher (F32). */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly title: string
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, title: string, message: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.title = title
   }
 }
 
@@ -26,27 +35,94 @@ function isProblem(value: unknown): value is Problem {
   return typeof value === 'object' && value !== null && 'code' in value && 'detail' in value
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+// Jeton CSRF de la session (ADR 0007) : gardé en mémoire, jamais dans le stockage du navigateur.
+let csrfToken: string | null = null
+let onSessionLost: (() => void) | null = null
+
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token
+}
+
+/** Appelé quand l'API répond que la session n'existe plus (expirée, fermée ailleurs). */
+export function setSessionLostHandler(handler: (() => void) | null): void {
+  onSessionLost = handler
+}
+
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
+  if (init.body != null && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  if (csrfToken && init.method && init.method !== 'GET') {
+    headers.set('X-CSRF-Token', csrfToken)
+  }
   let response: Response
   try {
-    response = await fetch(path, { ...init, headers: { 'Content-Type': 'application/json' } })
+    response = await fetch(path, { ...init, headers })
   } catch {
-    throw new ApiError(0, 'network_error', NETWORK_MESSAGE)
+    throw new ApiError(0, 'network_error', 'Connexion impossible', NETWORK_MESSAGE)
   }
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null)
-    if (isProblem(body)) {
-      throw new ApiError(response.status, body.code, body.detail)
-    }
-    throw new ApiError(response.status, 'http_error', `Erreur inattendue du serveur (${String(response.status)}).`)
+  if (response.ok) {
+    return response
   }
-  return (await response.json()) as T
+  const body: unknown = await response.json().catch(() => null)
+  if (!isProblem(body)) {
+    const message = `Erreur inattendue du serveur (${String(response.status)}).`
+    throw new ApiError(response.status, 'http_error', 'Erreur du serveur', message)
+  }
+  if (body.code === 'authentication_required') {
+    onSessionLost?.()
+  }
+  throw new ApiError(response.status, body.code, body.title, body.detail)
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  return (await (await send(path)).json()) as T
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  return (await (await send(path, { method: 'POST', body: JSON.stringify(body) })).json()) as T
 }
 
 export function getHealth(): Promise<Health> {
-  return request<Health>('/api/health')
+  return getJson<Health>('/api/health')
+}
+
+/** Session en cours, ou null si personne n'est connecté. */
+export async function getSession(): Promise<Session | null> {
+  try {
+    return await getJson<Session>('/api/v1/auth/me')
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null
+    }
+    throw error
+  }
+}
+
+export function login(body: Schemas['LoginRequest']): Promise<Session> {
+  return postJson<Session>('/api/v1/auth/login', body)
+}
+
+export async function logout(): Promise<void> {
+  await send('/api/v1/auth/logout', { method: 'POST' })
 }
 
 export function askQuestion(body: QuestionRequest): Promise<QuestionResponse> {
-  return request<QuestionResponse>('/api/v1/questions', { method: 'POST', body: JSON.stringify(body) })
+  return postJson<QuestionResponse>('/api/v1/questions', body)
+}
+
+export async function sendFeedback(
+  requestId: string,
+  body: { note: -1 | 1; commentaire: string },
+): Promise<void> {
+  await send(`/api/v1/questions/${encodeURIComponent(requestId)}/feedback`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+/** Adresse du PDF source, ouvert à la page citée (F28). */
+export function pdfUrl(documentId: number, page: number): string {
+  return `/api/v1/documents/${String(documentId)}/pdf#page=${String(page)}`
 }

@@ -1,40 +1,64 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { QuestionResponse } from './api/client'
 import App from './App'
+// Réponses enregistrées du moteur simulé : l'interface est testée sur le vrai contrat.
+import abstention from '../../nl2sql/src/nl2sql/fixtures/abstention.json'
+import answered from '../../nl2sql/src/nl2sql/fixtures/answered.json'
+import series from '../../nl2sql/src/nl2sql/fixtures/answered_series.json'
+import clarification from '../../nl2sql/src/nl2sql/fixtures/clarification.json'
+import empty from '../../nl2sql/src/nl2sql/fixtures/empty.json'
 
-function jsonResponse(body: unknown, status = 200, contentType = 'application/json'): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } })
+vi.mock('./components/Chart', () => ({
+  default: ({ description }: { description: string }) => <div role="img" aria-label={description} />,
+}))
+
+const SESSION = {
+  user: { id: 1, email: 'lecteur@exemple.fr', nom: 'Camille', role: 'lecteur', actif: true },
+  csrf_token: 'jeton',
+  expires_at: '2026-12-18T20:00:00Z',
 }
 
-const ANSWERED = {
-  status: 'answered',
-  question: 'Combien ?',
-  interpretation: "Nombre d'enseignants-chercheurs permanents de Polytech Marseille en 2026.",
-  sql: 'SELECT 1',
-  assumptions: [],
-  confidence: null,
-  result: { columns: [{ name: 'n', type: 'integer', unit: null }], rows: [[124]], row_count: 1, truncated: false },
-  chart_suggestion: null,
-  sources: [{ document_id: 26, title: 'Fiche CTI', page: 5 }],
-  warnings: [],
-  clarification: null,
-  abstention: null,
-  meta: {},
+interface Reply {
+  status?: number
+  body?: unknown
+}
+type Replies = Record<string, Reply | (() => Reply)>
+
+interface Sent {
+  path: string
+  method: string
+  body: unknown
+  csrf: string | null
 }
 
-function mockApi(questionResponse: Response) {
-  return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.endsWith('/api/health')) {
-      return Promise.resolve(jsonResponse({ status: 'ok', version: '0.1.0', contract: '1.0.0' }))
+let sent: Sent[] = []
+
+function problem(status: number, code: string, title: string, detail: string): Reply {
+  return { status, body: { type: 'about:blank', title, status, detail, code } }
+}
+
+function open(replies: Replies, { accounts = 'on' } = {}) {
+  const all: Replies = {
+    'GET /api/health': { body: { status: 'ok', version: '0.1.0', contract: '1.0.0', accounts } },
+    'GET /api/v1/auth/me': { body: SESSION },
+    ...replies,
+  }
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
+    const method = init?.method ?? 'GET'
+    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+    sent.push({ path, method, body, csrf: new Headers(init?.headers).get('X-CSRF-Token') })
+    const found = all[`${method} ${path}`]
+    if (!found) {
+      return Promise.reject(new TypeError(`appel imprévu : ${method} ${path}`))
     }
-    return Promise.resolve(questionResponse)
+    const reply = typeof found === 'function' ? found() : found
+    const status = reply.status ?? 200
+    return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply.body), { status }))
   })
-}
-
-function renderApp() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -43,45 +67,174 @@ function renderApp() {
   )
 }
 
-describe('page Question (squelette)', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
+async function ask(reply: Reply, options = {}, others: Replies = {}) {
+  open({ 'POST /api/v1/questions': reply, ...others }, options)
+  await userEvent.type(await screen.findByLabelText('Votre question'), 'Combien ?')
+  await userEvent.click(screen.getByRole('button', { name: 'Poser la question' }))
+}
+
+beforeEach(() => {
+  sent = []
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('session', () => {
+  it('demande une connexion, puis ouvre la page', async () => {
+    open({
+      'GET /api/v1/auth/me': problem(401, 'authentication_required', 'Connexion requise', 'Connectez-vous.'),
+      'POST /api/v1/auth/login': { body: SESSION },
+    })
+    await userEvent.type(await screen.findByLabelText('Adresse électronique'), 'lecteur@exemple.fr')
+    await userEvent.type(screen.getByLabelText('Mot de passe'), 'secret')
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    expect(await screen.findByLabelText('Votre question')).toBeInTheDocument()
+    expect(screen.getByText('Camille')).toBeInTheDocument()
   })
 
-  it("affiche l'état de l'API", async () => {
-    mockApi(jsonResponse(ANSWERED))
-    renderApp()
-    expect(await screen.findByText(/API disponible \(contrat 1\.0\.0\)/)).toBeInTheDocument()
+  it('affiche un refus de connexion', async () => {
+    open({
+      'GET /api/v1/auth/me': problem(401, 'authentication_required', 'Connexion requise', 'Connectez-vous.'),
+      'POST /api/v1/auth/login': problem(401, 'invalid_credentials', 'Refus', 'Adresse ou mot de passe incorrect.'),
+    })
+    await userEvent.type(await screen.findByLabelText('Adresse électronique'), 'a@exemple.fr')
+    await userEvent.type(screen.getByLabelText('Mot de passe'), 'faux')
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Adresse ou mot de passe incorrect.')
   })
 
-  it('affiche ce que le moteur a compris', async () => {
-    const fetchMock = mockApi(jsonResponse(ANSWERED))
-    renderApp()
-    await userEvent.type(screen.getByLabelText('Votre question'), 'Combien ?')
-    await userEvent.click(screen.getByRole('button', { name: 'Poser la question' }))
-    expect(await screen.findByText(/Polytech Marseille en 2026/)).toBeInTheDocument()
-    expect(screen.getByText('1 ligne de résultat')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/questions', expect.objectContaining({ method: 'POST' }))
+  it('revient à la connexion quand la session expire', async () => {
+    await ask(problem(401, 'authentication_required', 'Connexion requise', 'Connectez-vous.'))
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
   })
 
-  it('affiche le message des erreurs problem+json', async () => {
-    const problem = {
-      type: 'about:blank',
-      title: 'Modèle de langage indisponible',
-      status: 503,
-      detail: 'Le fournisseur de modèle ne répond pas.',
-      code: 'llm_unavailable',
-    }
-    mockApi(jsonResponse(problem, 503, 'application/problem+json'))
-    renderApp()
-    await userEvent.type(screen.getByLabelText('Votre question'), 'Simule une panne')
-    await userEvent.click(screen.getByRole('button', { name: 'Poser la question' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Le fournisseur de modèle ne répond pas.')
+  it('se déconnecte avec le jeton CSRF', async () => {
+    open({ 'POST /api/v1/auth/logout': { status: 204 } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }))
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(sent.at(-1)).toMatchObject({ path: '/api/v1/auth/logout', csrf: 'jeton' })
   })
 
-  it("n'envoie pas une question vide", () => {
-    mockApi(jsonResponse(ANSWERED))
-    renderApp()
-    expect(screen.getByRole('button', { name: 'Poser la question' })).toBeDisabled()
+  it('signale un serveur injoignable', async () => {
+    open({ 'GET /api/health': () => { throw new TypeError('réseau') } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur ne répond pas')
+  })
+})
+
+describe('réponse', () => {
+  it('montre la valeur, la confiance, les hypothèses, les sources et la requête', async () => {
+    await ask({ body: answered })
+    expect(await screen.findByText(/Nombre d'enseignants-chercheurs permanents/, { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByText('124', { selector: '.kpi__value' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '2026' })).toBeInTheDocument() // une année, pas « 2 026 »
+    expect(screen.getByRole('button', { name: /Confiance élevée/ })).toHaveAccessibleDescription(/5 requêtes candidates/)
+    expect(screen.getByText(/rapproché de l'école MARSEILLE/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Polytech Marseille.*page 5/ })).toHaveAttribute(
+      'href',
+      '/api/v1/documents/26/pdf#page=5',
+    )
+    expect(screen.getByText('Voir la requête SQL').closest('details')).not.toHaveAttribute('open')
+    expect(sent.at(-1)).toMatchObject({ body: { question: 'Combien ?' }, csrf: 'jeton' })
+  })
+
+  it('ouvre les raisons de la confiance au clavier', async () => {
+    await ask({ body: answered })
+    const badge = await screen.findByRole('button', { name: /Confiance élevée/ })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    badge.focus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('5 requêtes candidates sur 5')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('trace le graphique suggéré et laisse le changer', async () => {
+    await ask({ body: series })
+    expect(await screen.findByRole('img', { name: /^Barres : Enseignants chercheurs/ })).toBeInTheDocument()
+    expect(screen.getByText(/Polytech Annecy-Chambéry n'a pas de fiche/)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Affichage'), 'Secteurs')
+    expect(await screen.findByRole('img', { name: /^Secteurs/ })).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Affichage'), 'Tableau seul')
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Polytech Sorbonne' })).toBeInTheDocument()
+  })
+
+  it('pagine un long tableau', async () => {
+    const rows = Array.from({ length: 23 }, (_, index) => [`École ${String(index + 1)}`, index])
+    const long = { ...series, result: { ...series.result, rows, row_count: 23 } }
+    await ask({ body: long })
+    const table = await screen.findByRole('table')
+    expect(within(table).getAllByRole('row')).toHaveLength(11)
+    await userEvent.click(screen.getByRole('button', { name: 'Suivant' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Suivant' }))
+    expect(screen.getByText('Lignes 21 à 23 sur 23')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Suivant' })).toBeDisabled()
+  })
+
+  it.each([
+    ['abstention', abstention, 'Je ne peux pas répondre à cette question'],
+    ['clarification', clarification, 'Une précision est nécessaire'],
+    ['résultat vide', empty, 'Aucune donnée trouvée'],
+  ])("n'affiche aucun chiffre pour : %s", async (_, body, title) => {
+    await ask({ body })
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('relance la question avec la précision choisie', async () => {
+    await ask({ body: clarification })
+    await userEvent.click(await screen.findByRole('button', { name: 'Salaire brut médian des diplômés' }))
+    expect(sent.at(-1)?.body).toEqual({
+      question: `${clarification.question} Précision : Salaire brut médian des diplômés`,
+    })
+  })
+})
+
+describe('retours', () => {
+  const request = `/api/v1/questions/${(answered as QuestionResponse).meta.request_id}/feedback`
+
+  it('envoie une correction facultative', async () => {
+    await ask({ body: answered }, {}, { [`POST ${request}`]: { status: 204 } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Non' }))
+    await userEvent.type(screen.getByLabelText(/Que fallait-il répondre/), 'Plutôt 130')
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
+    expect(await screen.findByText(/votre retour est enregistré/)).toBeInTheDocument()
+    expect(sent.at(-1)).toMatchObject({ path: request, body: { note: -1, commentaire: 'Plutôt 130' } })
+  })
+
+  it("n'existe pas en mode démonstration, ni les liens vers les PDF", async () => {
+    await ask({ body: answered }, { accounts: 'off' })
+    expect(await screen.findByText(/Polytech Marseille — campagne 2026, page 5/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /page 5/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/vous aide-t-elle/)).not.toBeInTheDocument()
+  })
+})
+
+describe('erreurs', () => {
+  it.each([
+    ['quota_exceeded', 429, /Le quota se renouvelle chaque jour/],
+    ['llm_unavailable', 503, /pas de votre question/],
+  ])('explique %s et propose de réessayer', async (code, status, advice) => {
+    await ask(problem(status, code, 'Titre de l’erreur', 'Détail de l’erreur.'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Titre de l’erreur')
+    expect(alert).toHaveTextContent('Détail de l’erreur.')
+    expect(alert).toHaveTextContent(advice)
+    const before = sent.length
+    await userEvent.click(within(alert).getByRole('button', { name: 'Réessayer' }))
+    expect(sent.length).toBe(before + 1)
+  })
+
+  it("n'envoie pas une question vide", async () => {
+    open({})
+    expect(await screen.findByRole('button', { name: 'Poser la question' })).toBeDisabled()
   })
 })
