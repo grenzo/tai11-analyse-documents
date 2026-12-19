@@ -8,7 +8,7 @@ required-version = ">=0.9"
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.175.0",
+    "hypothesis>=6.177.0",
     "httpx2>=2.18.1",
     "mypy>=1.15",
     "pre-commit>=4.0",
