@@ -14,5 +14,6 @@ Chaque choix structurant fait l'objet d'un ADR court : contexte, options, décis
 | [0008](0008-tableaux-de-bord.md) | Tableaux de bord : requête reprise du journal, rejeu validé, filtres réécrits dans le SQL | accepté | 18/12/2026 |
 | [0009](0009-import-par-l-interface.md) | Import par l'interface : file d'attente en base, worker séparé, extraction isolée | accepté | 18/12/2026 |
 | [0010](0010-curation-des-exemples-few-shot.md) | Exemples few-shot curés dans l'interface, sélection lexicale conservée | accepté | 18/12/2026 |
+| [0011](0011-deploiement-compose-caddy.md) | Déploiement : une machine, Docker Compose, Caddy, un réseau par usage | accepté | 19/12/2026 |
 
 Modèle de nommage : `NNNN-titre-en-kebab-case.md`. Une décision remplacée n'est pas supprimée : son statut devient « remplacé par NNNN ».

@@ -142,6 +142,20 @@ jobs:
           path: frontend/playwright-report
           retention-days: 7
 
+  deploiement:
+    name: Déploiement (installation, pannes, restauration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      # F49 à F51 : machine neuve, dont on retire Docker ; la sortie complète fait foi.
+      - name: Machine sans Docker
+        run: sudo apt-get purge -yq 'docker-*' containerd.io && ! command -v docker
+      - name: Recette de la pile de production
+        run: deploy/recette.sh --machine-jetable --avec-docker
+      - name: Archive de rendu (F53)
+        run: make zip NOMS=NOM1_NOM2
+
   devcontainer:
     name: Image de développement
     runs-on: ubuntu-latest

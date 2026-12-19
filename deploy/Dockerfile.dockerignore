@@ -1,0 +1,18 @@
+# Liste blanche : ni secrets, ni PDF, ni historique git dans le contexte de construction.
+*
+!pyproject.toml
+!uv.lock
+!nl2sql
+!backend
+!ingestion
+!llm
+!frontend
+!deploy/Caddyfile
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/__pycache__
+**/tests
+**/test-results
+**/playwright-report

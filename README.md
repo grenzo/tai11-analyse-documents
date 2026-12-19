@@ -59,7 +59,7 @@ Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-we
 | 4 — Moteur | Validateur SQL, rôle en lecture seule, pipeline S0–S6, confiance | en cours : validateur SQL, rôle `nl2sql_reader`, bac à sable et corpus adversarial de 77 requêtes ✅ ([#31](https://github.com/grenzo/tai11-analyse-documents/pull/31)) ; abstraction des fournisseurs LLM ✅ ([#34](https://github.com/grenzo/tai11-analyse-documents/pull/34)) ; pipeline S0–S6, provenance et confiance provisoire ✅ ([ADR 0006](docs/adr/0006-pipeline-provenance-vote-confiance.md)) ; calibration en phase 5 |
 | 5 — Banc | 150–200 questions doublement validées, matrice modèles × stratégies, rapport | à venir |
 | 6 — Interface | API complète, pages Question, Tableaux de bord, Documents, Administration | en cours : comptes et rôles, sessions, CSRF, journal pseudonymisé, limite de 30 questions par heure, routes d'administration ✅ ([ADR 0007](docs/adr/0007-comptes-sessions-journal.md)) ; API des tableaux de bord (épinglage, disposition, rafraîchissement, filtres, partage) ✅ ([ADR 0008](docs/adr/0008-tableaux-de-bord.md)) ; API des documents et worker d'import (dépôt, état, anomalies, départage, PDF source) ✅ ([ADR 0009](docs/adr/0009-import-par-l-interface.md)) ; curation des exemples few-shot ✅ ([ADR 0010](docs/adr/0010-curation-des-exemples-few-shot.md)) ; connexion et page Question ✅ ([captures](docs/captures/page-question/)) ; page Tableaux de bord ✅ ([captures](docs/captures/tableaux-de-bord/)) ; pages Documents ([captures](docs/captures/documents/)) et Administration ([captures](docs/captures/administration/)) ✅ ; parcours de bout en bout et audit d'accessibilité automatisés en CI (`make e2e`) ✅ |
-| 7 — Déploiement | Production, charge, recette avec des collègues | à venir |
+| 7 — Déploiement | Production, charge, recette avec des collègues | en cours : installation, sauvegarde et restauration rejouées en CI ([ADR 0011](docs/adr/0011-deploiement-compose-caddy.md), [guide administrateur](docs/guide-administrateur.md)) ; [guide utilisateur](docs/guide-utilisateur.md) ; restent la charge, la recette et le serveur du département |
 | 8 — Livrables | Rapport, vidéo, poster, archive | à venir |
 
 Suivi au jour le jour : [feuille de route (#26)](https://github.com/grenzo/tai11-analyse-documents/issues/26) et [jalons](https://github.com/grenzo/tai11-analyse-documents/milestones).
@@ -110,7 +110,7 @@ flowchart LR
 ├── eval/                   (phase 5) banc d'évaluation
 ├── frontend/               interface React + TypeScript + Vite + ECharts (connexion, pages Question, Tableaux de bord, Documents et Administration)
 │   └── src/api/            client typé, types générés depuis l'instantané OpenAPI
-├── deploy/                 (phase 7) Compose de production, Caddy, sauvegardes
+├── deploy/                 production : Compose, Caddy, installation, sauvegarde, restauration, recette
 ├── legacy/                 prototype d'origine, figé (mesure « avant », oracle d'extraction)
 ├── documents_brut/         les 44 PDF publics du corpus (19 écoles, campagnes 2024–2026)
 ├── docs/
@@ -215,7 +215,10 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make up` / `make down` | Démarre / arrête PostgreSQL |
 | `make openapi` | Régénère l'instantané du contrat après un changement voulu |
 | `make e2e` | Parcours Playwright et audit axe, sur une base jetable `tai11_e2e` (moteur simulé, vrai import) ; `make up` d'abord. Image de développement antérieure à cette commande : `docker compose -f compose.dev.yaml build dev` |
-| `make bench`, `bench-test`, `deploy`, `zip` | Réservées aux phases suivantes (elles l'indiquent) |
+| `make deploy ARGS="--site … --admin …"` | Installe ou met à jour la production sur le serveur où on la lance ([guide administrateur](docs/guide-administrateur.md)) |
+| `deploy/recette.sh --machine-jetable` | Recette du déploiement sur une machine Linux jetable (celle de la CI) : installation, cloisonnement, pannes, restauration. **Efface** l'installation présente |
+| `make zip NOMS=NOM1_NOM2` | Archive de rendu `TAI_11_code_NOM1_NOM2.zip`, sans PDF, contrôlée (secrets, artefacts, contacts) |
+| `make bench`, `bench-test` | Réservées à la phase 5 (elles l'indiquent) |
 | `bash scripts/check-fast.sh` | Vérification rapide sur l'hôte (quelques secondes), aussi lancée automatiquement par Claude Code |
 
 ## 8. Qualité et sécurité

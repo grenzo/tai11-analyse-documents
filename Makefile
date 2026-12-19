@@ -108,8 +108,8 @@ bench-test: ## Évaluation unique sur le jeu de test figé (gel du 24/01)
 e2e: sync frontend/node_modules/.package-lock.json ## Parcours Playwright et audit axe (base jetable tai11_e2e ; make up d'abord)
 	cd frontend && npx playwright install chromium && npm run e2e
 
-deploy: ## Déploiement sur le serveur du département (phase 7)
-	@echo "make deploy : disponible en phase 7 (issue #24)." && exit 2
+deploy: ## Installe ou met à jour la production sur ce serveur (docs/guide-administrateur.md)
+	deploy/installer.sh $(ARGS)
 
-zip: ## Archive de rendu TAI_11_code_NOM1_NOM2.zip (phase 8)
-	@echo "make zip : disponible en phase 8 (issue #23)." && exit 2
+zip: ## Archive de rendu contrôlée : make zip NOMS=NOM1_NOM2
+	python3 scripts/make_zip.py "$(NOMS)"

@@ -1,0 +1,49 @@
+# Seul service exposé : HTTPS, en-têtes de sécurité, interface compilée et relais vers l'API.
+{
+	admin off
+	skip_install_trust
+	# Un navigateur n'envoie pas de nom quand le site est désigné par une adresse IP.
+	default_sni {$TAI_SITE}
+}
+
+# TAI_SITE : nom de domaine (certificat public automatique) ou localhost (autorité interne).
+# TAI_TLS : vide, « tls internal », ou « tls /certs/site.pem /certs/site.key ».
+{$TAI_SITE} {
+	{$TAI_TLS}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), geolocation=(), microphone=()"
+		Cross-Origin-Opener-Policy same-origin
+		-Server
+	}
+
+	handle /api/* {
+		header X-Frame-Options DENY
+		# L'API lit un corps JSON en entier avant d'authentifier : seul l'import de PDF peut être gros.
+		@import path /api/v1/documents
+		request_body @import {
+			max_size 101MB # au-dessus de TAI_MAX_UPLOAD_MB (100 au plus), que l'API applique
+		}
+		@json not path /api/v1/documents
+		request_body @json {
+			max_size 1MB
+		}
+		# Écrase X-Forwarded-For : un client ne choisit pas l'adresse que l'API compte (T8).
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		# T10. style-src : styles posés par React et ECharts. data: et blob: : export PNG (F38).
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		@empreinte path /assets/*
+		header @empreinte Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control no-cache
+		header / Cache-Control no-cache
+		file_server
+	}
+}
