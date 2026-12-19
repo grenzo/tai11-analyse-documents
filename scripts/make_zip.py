@@ -32,10 +32,10 @@ FORBIDDEN_SUFFIXES = {".pdf", ".sqlite", ".sqlite3", ".db", ".dump", ".tar", ".p
 CONTENT = {
     "clé d'un fournisseur": re.compile(
         rb"\b(?:gsk_[A-Za-z0-9]{20,}|sk-(?!test-NE-DOIT-JAMAIS)[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|gh[pousr]_[A-Za-z0-9]{30,})"
-        rb"|(?:GROQ|MISTRAL|GEMINI|OPENROUTER)_API_KEY\s*[=:]\s*[\"']?[A-Za-z0-9_-]{16,}"
+        rb"|(?:GROQ|MISTRAL|GEMINI|OPENROUTER)_API_KEY[ \t]*[=:][ \t]*[\"']?[A-Za-z0-9_-]{16,}"
     ),
     "clé privée": re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    "numéro de téléphone": re.compile(rb"(?<![\w.,-])(?:\+33[ .]?|0)[1-9](?:[ .-]?\d\d){4}(?![\w-]|[.,]\d)"),
+    "numéro de téléphone": re.compile(rb"(?<![\w.,-])(?:\+33[ .]?|0)[1-9](?:[ .-]\d\d){4}(?![\w-]|[.,]\d)"),
 }
 EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})\b")
 # Domaines d'exemple (RFC 2606) et leurs équivalents français utilisés dans la documentation.

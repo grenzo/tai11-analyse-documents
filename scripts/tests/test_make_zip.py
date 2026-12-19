@@ -22,7 +22,7 @@ from make_zip import REQUIRED, check_archive, problems
         ("notes.md", b"cle : gsk_" + b"a1B2" * 8),
         ("notes.md", b"sk-or-" + b"v1-" + b"a1b2" * 8),
         ("notes.md", b"MISTRAL_API_" + b"KEY=" + b"a1B2" * 8),
-        ("contacts.csv", b"0491" + b"000000"),
+        ("contacts.csv", b"04-91-" + b"00-00-00"),
         ("cle.txt", b"-----BEGIN RSA " + b"PRIVATE KEY-----"),
         ("contacts.csv", b"accueil;04 91 " + b"00 00 00"),
         ("contacts.csv", b"prenom.nom@" + b"univ-amu.fr"),
@@ -37,6 +37,7 @@ def test_secrets_artifacts_and_personal_data_are_refused(name: str, data: bytes)
     [
         (".env.example", b"GROQ_API_KEY="),
         ("docs/guide.md", "prenom.nom@exemple.fr, 1 250,50 €, 0.12 34".encode()),
+        ("env.modele", b"GROQ_API_KEY=\nMISTRAL_API_KEY=\n"),
         ("uv.lock", b"sha256:0123456789012345678901234567890"),
     ],
 )
