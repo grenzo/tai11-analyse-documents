@@ -15,11 +15,8 @@ x-durci: &durci
 
 x-application: &application
   <<: *durci
-  image: tai11-application
-  build:
-    context: ..
-    dockerfile: deploy/Dockerfile
-    target: application
+  image: tai11-application # construite par le seul service « gestion »
+  pull_policy: never
   tmpfs: [/tmp]
   init: true # sans lui, le worker ignorerait l'arrêt demandé et serait tué au bout de 10 s
 
@@ -50,6 +47,11 @@ services:
   # Lancé par l'installation et par `docker compose run`, jamais en continu.
   gestion:
     <<: *application
+    # Un seul constructeur : à plusieurs, ils se disputent le nom de l'image et échouent.
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: application
     restart: "no"
     profiles: [outils]
     command: [tai-ingest, --migrer-seulement]
