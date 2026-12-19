@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import anyio.to_thread
 import pytest
 from fastapi.testclient import TestClient
 
 from nl2sql.contract import QuestionResponse
-from tai_api.app import create_app
+from tai_api.app import THREADS, create_app
 from tai_api.settings import EngineKind, Settings
 
 
@@ -101,3 +102,16 @@ def test_strategie_non_livree_en_problem_json(monkeypatch: pytest.MonkeyPatch) -
     assert response.status_code == 400
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["code"] == "strategy_unavailable"
+
+
+def test_twenty_simultaneous_questions_leave_threads_for_the_rest() -> None:
+    """NF3 : questions et widgets en attente n'occupent jamais tous les fils."""
+    app = create_app(Settings(engine=EngineKind.FAKE))
+
+    @app.get("/fils")
+    async def threads() -> float:
+        return anyio.to_thread.current_default_thread_limiter().total_tokens
+
+    with TestClient(app) as client:
+        assert client.get("/fils").json() == THREADS
+    assert Settings(engine=EngineKind.FAKE).engine_concurrency >= 20

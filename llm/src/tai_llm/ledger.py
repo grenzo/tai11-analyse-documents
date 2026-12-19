@@ -18,6 +18,7 @@ peut faire oublier les tout derniers appels.
 from __future__ import annotations
 
 import sqlite3
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -112,12 +113,26 @@ class LedgerTransaction:
         return cursor.lastrowid
 
 
+def _use_wal(connection: sqlite3.Connection) -> None:
+    """Réglage gardé dans le fichier. SQLite n'attend pas (`timeout`) quand deux processus, l'API et la
+    purge, font ce changement au même instant : on réessaie, 5 s au plus."""
+    for attempt in range(100):
+        try:
+            connection.execute("PRAGMA journal_mode = WAL")
+        except sqlite3.OperationalError:
+            if attempt == 99:
+                raise
+            time.sleep(0.05)
+        else:
+            return
+
+
 class UsageLedger:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         with self._connect() as connection:
-            connection.execute("PRAGMA journal_mode = WAL")  # réglage gardé dans le fichier
+            _use_wal(connection)
             connection.executescript(_SCHEMA)
 
     @contextmanager

@@ -14,6 +14,9 @@ if TYPE_CHECKING:
     from nl2sql.replay import Replay
 
 
+DATABASE_MESSAGE = "La base de données ne répond pas ; réessayez plus tard."
+
+
 class EngineError(Exception):
     """Échec qui empêche toute réponse ; l'API le traduit en problem+json."""
 

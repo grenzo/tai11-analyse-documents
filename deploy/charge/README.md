@@ -12,16 +12,18 @@ deploy/charge/charge.sh --machine-jetable 3      # modèle deux fois plus lent
 **Ce qui est réel** : Caddy, l'API, le moteur (stratégie S4, validation, SQL sur les 44 fiches, journal), PostgreSQL.
 **Ce qui est simulé** : le modèle de langage ([`modele_simule.py`](modele_simule.py)). Les quotas gratuits s'arrêtent à quelques questions par minute : avec un vrai fournisseur gratuit, c'est lui qui limiterait, avec une erreur `quota_exceeded`. Le test mesure donc l'application, pas le fournisseur.
 
-Deux phases : une rafale (20 connexions, puis 20 questions à la même seconde), puis cinq minutes d'usage, avec 5 à 15 s de lecture entre deux questions. Chaque question est unique, donc jamais servie par le cache.
+Deux phases : une rafale (20 connexions, puis 20 questions à la même seconde), puis cinq minutes d'usage (`DUREE`), avec 5 à 15 s de lecture entre deux questions. Chaque question est unique, donc jamais servie par le cache.
+
+L'essai laisse 20 comptes `charge…@example.org` et des questions au journal.
 
 ## Résultats du 19/12/2026
 
 Machine d'essai : 8 processeurs, 8 Go alloués à Docker, sous Windows (Docker Desktop). Le serveur du département aura sans doute 4 processeurs : le test est à y rejouer. Critères : p95 < 8 s et aucune erreur 5xx.
 
-| Modèle simulé (délai médian par appel) | Questions | Erreurs 5xx | p95 en rafale | p95 en usage | p95 des pages | Verdict |
-|---|---|---|---|---|---|---|
-| 1,5 s, soit 3 s par question | 476 | 0 | 5,6 s | 5,0 s | 16 ms | critères tenus |
-| 3 s, soit 6 s par question | 246 | 0 | 10,2 s | 10,2 s | 15 ms | aucune erreur, mais p95 dépassé |
+| Modèle simulé (délai médian par appel) | Durée d'usage | Questions | Erreurs 5xx | p95 en rafale | p95 en usage | p95 des pages | Verdict |
+|---|---|---|---|---|---|---|---|
+| 1,5 s, soit 3 s par question | 5 min | 476 | 0 | 5,6 s | 5,0 s | 16 ms | critères tenus |
+| 3 s, soit 6 s par question | 3 min | 246 | 0 | 10,2 s | 10,2 s | 15 ms | aucune erreur, mais p95 dépassé |
 
 L'application ajoute environ 0,4 s par question : le temps de réponse est celui du modèle. Pour tenir NF1 avec la stratégie S4, un appel au modèle doit rester autour de 2 s. Le processeur n'est jamais saturé et l'API occupe environ 220 Mo.
 

@@ -44,7 +44,7 @@ TIMEOUT_MS = 5000
 # Le rôle admet 10 connexions : 8 requêtes à la fois par processus, le reste attend son tour et
 # laisse de quoi relire le catalogue. Une question passe l'essentiel de son temps chez le modèle.
 MAX_CONNECTIONS = 8
-SLOT_WAIT_S = 20.0
+SLOT_WAIT_S = 5.0  # comme une requête : l'attente compte dans le délai d'une question ou d'un widget
 _slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
 MAX_ROW_BYTES = 64 * 1024  # par ligne, en texte ; au plus ~64 Mio pour 1001 lignes
 _OVERSIZE_MARK = "nl2sql_ligne_trop_volumineuse"
