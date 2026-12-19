@@ -52,9 +52,12 @@ test-adversarial: sync ## Corpus adversarial du validateur SQL (NF6)
 test: sync ## Tous les tests Python, avec couverture (seuil 80 % sur nl2sql)
 	$(UV) run pytest -q --cov --cov-fail-under=80
 
-frontend-check: ## Lint, typage, tests et build du frontend
+# Réinstalle quand le verrou a changé, pas seulement quand le dossier manque.
+frontend/node_modules/.package-lock.json: frontend/package-lock.json
+	cd frontend && npm ci && touch node_modules/.package-lock.json
+
+frontend-check: frontend/node_modules/.package-lock.json ## Lint, typage, tests et build du frontend
 ifneq ($(FRONTEND),)
-	@test -d frontend/node_modules/.bin || (cd frontend && npm ci)
 	cd frontend && npm run lint && npm run typecheck && npm test && npm run build && npm run api:check
 else
 	@echo "Pas encore de frontend : vérification ignorée."
@@ -102,8 +105,8 @@ bench: ## Banc d'évaluation sur le jeu de dev (phase 5)
 bench-test: ## Évaluation unique sur le jeu de test figé (gel du 24/01)
 	@echo "make bench-test : disponible en phase 5 (issue #17)." && exit 2
 
-e2e: ## Parcours Playwright (phase 6)
-	@echo "make e2e : disponible en phase 6 (issue #25)." && exit 2
+e2e: sync frontend/node_modules/.package-lock.json ## Parcours Playwright et audit axe (base jetable tai11_e2e ; make up d'abord)
+	cd frontend && npx playwright install chromium && npm run e2e
 
 deploy: ## Déploiement sur le serveur du département (phase 7)
 	@echo "make deploy : disponible en phase 7 (issue #24)." && exit 2

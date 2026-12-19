@@ -21,11 +21,16 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 COPY --from=uv /uv /uvx /usr/local/bin/
 
+# Bibliothèques système de Chromium, pour `make e2e` ; le navigateur se télécharge au premier lancement.
+ARG PLAYWRIGHT_VERSION=1.66.1
+RUN npx --yes playwright@${PLAYWRIGHT_VERSION} install-deps chromium \
+    && rm -rf /var/lib/apt/lists/* /root/.npm
+
 # Utilisateur non root (uid 1000, comme la plupart des postes Linux et la CI).
 # Les volumes nommés (environnement Python, caches, node_modules) héritent
 # des droits de ces dossiers à leur création.
 RUN useradd --create-home --shell /bin/bash --uid 1000 dev \
-    && mkdir -p /home/dev/.venv /home/dev/.cache/uv /workspace/frontend/node_modules \
+    && mkdir -p /home/dev/.venv /home/dev/.cache/uv /home/dev/.cache/ms-playwright /workspace/frontend/node_modules \
     && chown -R dev:dev /home/dev /workspace
 
 USER dev

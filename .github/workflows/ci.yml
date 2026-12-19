@@ -98,6 +98,50 @@ jobs:
       - name: Types du client à jour avec le contrat OpenAPI
         run: npm run api:check
 
+  e2e:
+    name: Parcours de bout en bout (Playwright, axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_DB: tai11
+          POSTGRES_USER: tai11
+          POSTGRES_PASSWORD: tai11-ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tai11 -d tai11"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://tai11:tai11-ci@localhost:5432/tai11
+      APP_RW_PASSWORD: tai11-app-ci
+      INGEST_RW_PASSWORD: tai11-ingest-ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Installation
+        run: uv sync --all-packages --frozen
+      - working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Cinq parcours critiques et audit d'accessibilité
+        working-directory: frontend
+        run: npm run e2e
+      - name: Traces et captures des parcours en échec
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright
+          path: frontend/playwright-report
+          retention-days: 7
+
   devcontainer:
     name: Image de développement
     runs-on: ubuntu-latest

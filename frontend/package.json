@@ -10,6 +10,7 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "e2e": "playwright test",
     "api:types": "openapi-typescript ../docs/api/openapi-v1.json -o src/api/schema.d.ts",
     "api:check": "openapi-typescript ../docs/api/openapi-v1.json -o node_modules/.tmp/schema.d.ts && diff -u src/api/schema.d.ts node_modules/.tmp/schema.d.ts"
   },
@@ -22,7 +23,9 @@
     "react-grid-layout": "^3.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
