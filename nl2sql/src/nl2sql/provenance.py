@@ -35,7 +35,8 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from nl2sql.contract import Source
-from nl2sql.sandbox import QueryResult, SandboxError
+from nl2sql.engine import DATABASE_MESSAGE, DatabaseUnavailableError
+from nl2sql.sandbox import INFRASTRUCTURE_CODES, QueryResult, SandboxError
 from nl2sql.schema import SchemaCatalog
 from nl2sql.validator import DIALECT, SQLRejectedError, ValidatedSQL, validate_sql
 
@@ -152,6 +153,13 @@ class Sources:
     truncated: bool = False  # plus de MAX_SOURCES couples : seuls les premiers sont cités
 
 
+def _raise_if_unavailable(error: Exception) -> None:
+    """Une base injoignable est une panne à dire, pas une réponse « sans source » (abstention à tort)."""
+    if isinstance(error, SandboxError) and error.code in INFRASTRUCTURE_CODES:
+        logger.error("provenance impossible : %s", error.code)
+        raise DatabaseUnavailableError(DATABASE_MESSAGE) from None
+
+
 def find_sources(sql: str, catalog: SchemaCatalog, executor: Executor) -> list[tuple[int, int]]:
     """Couples (document, page) du niveau le plus externe qui en produit, au plus MAX_SOURCES, triés."""
     return collect_sources(sql, catalog, executor).pairs
@@ -168,6 +176,7 @@ def collect_sources(
         try:
             result = executor(validate_sql(query, catalog.names, max_rows=MAX_SOURCES * 5))
         except (SQLRejectedError, SandboxError) as error:
+            _raise_if_unavailable(error)
             logger.info("requête de provenance ignorée : %s", error)
             continue
         pairs = set(_pairs(result))
@@ -194,6 +203,7 @@ def describe_documents(
     try:
         result = executor(validate_sql(query, catalog.names, max_rows=len(wanted)))
     except (SQLRejectedError, SandboxError) as error:
+        _raise_if_unavailable(error)
         logger.warning("titres des documents illisibles : %s", error)
         return {}
     infos = {}

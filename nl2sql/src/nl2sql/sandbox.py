@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import math
 import os
+import threading
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -40,6 +41,11 @@ from nl2sql.validator import ValidatedSQL
 READER_URL_ENV = "NL2SQL_DATABASE_URL"
 READER_ROLE = "nl2sql_reader"
 TIMEOUT_MS = 5000
+# Le rôle admet 10 connexions : 8 requêtes à la fois par processus, le reste attend son tour et
+# laisse de quoi relire le catalogue. Une question passe l'essentiel de son temps chez le modèle.
+MAX_CONNECTIONS = 8
+SLOT_WAIT_S = 5.0  # comme une requête : l'attente compte dans le délai d'une question ou d'un widget
+_slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
 MAX_ROW_BYTES = 64 * 1024  # par ligne, en texte ; au plus ~64 Mio pour 1001 lignes
 _OVERSIZE_MARK = "nl2sql_ligne_trop_volumineuse"
 
@@ -194,6 +200,15 @@ def execute(query: ValidatedSQL, *, url: str | None = None, timeout_ms: int = TI
     if not 0 < timeout_ms <= TIMEOUT_MS:
         msg = f"timeout_ms doit être compris entre 1 et {TIMEOUT_MS}"
         raise ValueError(msg)
+    if not _slots.acquire(timeout=SLOT_WAIT_S):
+        raise SandboxError("connexion_impossible", "toutes les connexions du rôle de lecture sont occupées")
+    try:
+        return _execute(query, url, timeout_ms)
+    finally:
+        _slots.release()
+
+
+def _execute(query: ValidatedSQL, url: str | None, timeout_ms: int) -> QueryResult:
     try:
         conn = psycopg.connect(reader_url(url), autocommit=False, connect_timeout=5, client_encoding="UTF8")
     except psycopg.Error:

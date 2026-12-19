@@ -9,11 +9,16 @@ journaliers aussi. Il ne contient ni prompt, ni réponse, ni clé.
 Une ligne `error` garde les tokens et le coût estimés des envois que le fournisseur
 a pu traiter (délai dépassé, 5xx, réponse illisible) : ils comptent dans les quotas
 et le plafond, comme les lignes `pending` et `ok`.
+
+Mode WAL sans synchronisation à chaque écriture : 20 questions simultanées attendaient sinon le
+disque chacune leur tour, jusqu'à 12 s. Un arrêt de l'API ne perd rien ; une coupure de courant
+peut faire oublier les tout derniers appels.
 """
 
 from __future__ import annotations
 
 import sqlite3
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -108,17 +113,33 @@ class LedgerTransaction:
         return cursor.lastrowid
 
 
+def _use_wal(connection: sqlite3.Connection) -> None:
+    """Réglage gardé dans le fichier. SQLite n'attend pas (`timeout`) quand deux processus, l'API et la
+    purge, font ce changement au même instant : on réessaie, 5 s au plus."""
+    for attempt in range(100):
+        try:
+            connection.execute("PRAGMA journal_mode = WAL")
+        except sqlite3.OperationalError:
+            if attempt == 99:
+                raise
+            time.sleep(0.05)
+        else:
+            return
+
+
 class UsageLedger:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         with self._connect() as connection:
+            _use_wal(connection)
             connection.executescript(_SCHEMA)
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:
         connection = sqlite3.connect(self.path, timeout=10.0, isolation_level=None)
         try:
+            connection.execute("PRAGMA synchronous = NORMAL")
             yield connection
         finally:
             connection.close()

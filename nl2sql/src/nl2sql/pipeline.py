@@ -58,6 +58,7 @@ from nl2sql.contract import (
 )
 from nl2sql.curation import example_sql, outdated
 from nl2sql.engine import (
+    DATABASE_MESSAGE,
     CheckedSQL,
     DatabaseUnavailableError,
     EngineError,
@@ -69,7 +70,7 @@ from nl2sql.fewshot import Example, ExampleStore
 from nl2sql.filters import Filters
 from nl2sql.prompts import Generation, IntentDecision, Linking
 from nl2sql.provenance import Cited, cite
-from nl2sql.replay import DATABASE_MESSAGE, Replay, replay
+from nl2sql.replay import Replay, replay
 from nl2sql.sandbox import INFRASTRUCTURE_CODES, QueryResult, SandboxError, execute, reader_url
 from nl2sql.schema import GLOSSARY, SAMPLES_ENV, SchemaCatalog, render
 from nl2sql.strategy import Strategy, StrategyError, load_strategy

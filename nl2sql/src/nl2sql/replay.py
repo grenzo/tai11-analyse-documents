@@ -27,7 +27,7 @@ from nl2sql.contract import (
     WarningCode,
     _Model,
 )
-from nl2sql.engine import DatabaseUnavailableError, EngineError
+from nl2sql.engine import DATABASE_MESSAGE, DatabaseUnavailableError, EngineError
 from nl2sql.filters import LABELS, FilteredSQL, FilterName, Filters, apply_filters, documents_matching
 from nl2sql.provenance import cite
 from nl2sql.sandbox import INFRASTRUCTURE_CODES, QueryResult, SandboxError
@@ -41,7 +41,6 @@ Executor = Callable[[ValidatedSQL], QueryResult]
 # rejeu quelques secondes, pas une minute.
 SOURCES_BUDGET_S = 8.0
 
-DATABASE_MESSAGE = "La base de données ne répond pas ; réessayez plus tard."
 FAILED_MESSAGE = (
     "La requête enregistrée de ce widget ne s'exécute plus sur le schéma actuel : reposez la question."
 )

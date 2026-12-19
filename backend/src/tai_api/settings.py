@@ -40,8 +40,8 @@ class Settings(BaseSettings):
     questions_per_hour: int = Field(default=30, ge=1)  # NF8
     questions_in_flight: int = Field(default=2, ge=1)  # questions simultanées par utilisateur
     engine_concurrency: int = Field(
-        default=8, ge=1
-    )  # questions simultanées par processus (< 10 connexions nl2sql_reader)
+        default=20, ge=1, le=40
+    )  # questions simultanées par processus (NF3) ; leurs requêtes SQL ont leurs propres places
     replay_concurrency: int = Field(default=2, ge=1)  # widgets rejoués à la fois par processus
     login_attempts: int = Field(default=10, ge=1)  # NF8 : échecs par adresse et par fenêtre
     login_attempts_per_ip: int = Field(default=50, ge=1)  # plus large : campus derrière un NAT

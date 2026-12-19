@@ -44,6 +44,7 @@ from nl2sql.prompts import Generation, IntentDecision, Linking, Notion
 from nl2sql.sandbox import QueryResult, SandboxError
 from nl2sql.schema import estimate_tokens, render
 from nl2sql.strategy import Step, load_strategy
+from nl2sql.validator import ValidatedSQL
 
 QUESTION = "Combien d'enseignants-chercheurs permanents à Polytech Marseille en 2026 ?"
 
@@ -452,6 +453,19 @@ def test_base_indisponible_n_est_pas_soumise_au_modele() -> None:
     with pytest.raises(DatabaseUnavailableError):
         ask(llm, "s4", database)
     assert len(llm.of(Generation)) == 1
+
+
+@pytest.mark.parametrize("cle", ["prov_document_id", "SELECT document_id, nom_ecole"])
+def test_base_perdue_pendant_la_provenance_n_est_pas_une_abstention(cle: str) -> None:
+    sain = FakeDatabase()
+
+    def database(query: ValidatedSQL) -> QueryResult:
+        if cle in query.sql:
+            raise SandboxError("connexion_impossible", "toutes les connexions sont occupées")
+        return sain(query)
+
+    with pytest.raises(DatabaseUnavailableError):
+        ask(FakeLLM({Generation: [generation()]}), "s0", database)  # type: ignore[arg-type]
 
 
 def test_sans_source_le_pipeline_s_abstient() -> None:
