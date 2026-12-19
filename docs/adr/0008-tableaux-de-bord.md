@@ -45,12 +45,12 @@ Un widget filtré ne cite que les fiches compatibles avec ses filtres (F28), nom
 
 ### 5. Charge
 
-Les rejeux ont leurs propres places (`TAI_REPLAY_CONCURRENCY`, 2 à la fois par processus ; 16 en cours ou en attente, puis `503 busy` ; 4 par compte, puis `429 too_many_refreshes`) : un tableau de 30 widgets ne prend ni les places des questions ni tous les fils de l'API. Avec les 8 places des questions, on reste aux 10 connexions de `nl2sql_reader` pour un processus. Bornes : 50 tableaux par compte, 30 widgets et 100 partages par tableau.
+Les rejeux ont leurs propres places (`TAI_REPLAY_CONCURRENCY`, 2 à la fois par processus ; 16 en cours ou en attente, puis `503 busy` ; 4 par compte, puis `429 too_many_refreshes`) : un tableau de 30 widgets ne prend ni les places des questions ni tous les fils de l'API. Questions et rejeux partagent 8 connexions au plus sous `nl2sql_reader`, qui en admet 10 (borne posée dans le bac à sable depuis le 19/12/2026). Bornes : 50 tableaux par compte, 30 widgets et 100 partages par tableau.
 
 ## Conséquences
 
 - L'interface `Engine` gagne `replay` ; le contrat des questions (SPEC §8.1) ne change pas. Trois codes d'avertissement s'ajoutent, émis seulement par les widgets : `no_source`, `filter_ignored`, `filter_after_limit`.
-- Avec deux processus uvicorn et le vrai moteur, les bornes par processus dépassent les 10 connexions de `nl2sql_reader` : à régler au déploiement (lot B5), soit un processus, soit des bornes divisées par deux.
+- Avec deux processus uvicorn et le vrai moteur, les bornes par processus dépassent les 10 connexions de `nl2sql_reader` : le déploiement n'en lance qu'un ([ADR 0011](0011-deploiement-compose-caddy.md)).
 - Un widget qui compare une école filtrée à une moyenne nationale ne cite que les fiches de l'école : les autres pages du calcul ne sont pas listées.
 - La purge du journal (12 mois, NF9) ne touche pas les widgets : la question épinglée vit aussi longtemps que son tableau de bord.
 - L'export CSV et PNG (F38) se fera dans le navigateur, à partir des données déjà reçues (#20).

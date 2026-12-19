@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
+import anyio.to_thread
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -23,6 +26,7 @@ from tai_api.routes import admin, auth, dashboards, documents, examples, questio
 from tai_api.settings import EngineKind, Settings
 
 logger = logging.getLogger(__name__)
+THREADS = 80
 
 
 def build_engine(settings: Settings) -> Engine:
@@ -33,11 +37,19 @@ def build_engine(settings: Settings) -> Engine:
             return PipelineEngine.from_env()
 
 
+@asynccontextmanager
+async def _threads(_: FastAPI) -> AsyncIterator[None]:
+    """Des fils pour tout le monde : questions et widgets en occupent 36 à eux seuls, 40 par défaut."""
+    anyio.to_thread.current_default_thread_limiter().total_tokens = THREADS
+    yield
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
     app = FastAPI(
         title="TAI 11 — Analyse de documents complexes assistée par IA",
         version=__version__,
+        lifespan=_threads,
         summary="Questions en français sur les fiches CTI et DEFI, réponses vérifiables.",
     )
     app.state.settings = config
@@ -46,8 +58,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Vrai moteur sans comptes (TAI_ALLOW_ANONYMOUS_PIPELINE) : ni limite de débit ni journal ; "
             "réservé à un poste de développement."
         )
-    # Questions simultanées dans ce processus : borne les fils, les appels au LLM et les
-    # connexions de nl2sql_reader (10 au plus) ; au-delà, 503 `busy` plutôt qu'une file.
+    # Questions simultanées dans ce processus : borne les fils et les appels au LLM ; au-delà, 503
+    # `busy` plutôt qu'une file. Les connexions de nl2sql_reader sont bornées par le bac à sable.
     app.state.engine_slots = threading.BoundedSemaphore(config.engine_concurrency)
     # Les widgets rejoués ont leurs propres places : un tableau de bord ne bloque pas les questions.
     app.state.replay_slots = dashboards.ReplaySlots(config.replay_concurrency)

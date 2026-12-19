@@ -9,6 +9,10 @@ journaliers aussi. Il ne contient ni prompt, ni réponse, ni clé.
 Une ligne `error` garde les tokens et le coût estimés des envois que le fournisseur
 a pu traiter (délai dépassé, 5xx, réponse illisible) : ils comptent dans les quotas
 et le plafond, comme les lignes `pending` et `ok`.
+
+Mode WAL sans synchronisation à chaque écriture : 20 questions simultanées attendaient sinon le
+disque chacune leur tour, jusqu'à 12 s. Un arrêt de l'API ne perd rien ; une coupure de courant
+peut faire oublier les tout derniers appels.
 """
 
 from __future__ import annotations
@@ -113,12 +117,14 @@ class UsageLedger:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         with self._connect() as connection:
+            connection.execute("PRAGMA journal_mode = WAL")  # réglage gardé dans le fichier
             connection.executescript(_SCHEMA)
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:
         connection = sqlite3.connect(self.path, timeout=10.0, isolation_level=None)
         try:
+            connection.execute("PRAGMA synchronous = NORMAL")
             yield connection
         finally:
             connection.close()

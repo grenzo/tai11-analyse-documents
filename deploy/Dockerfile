@@ -25,7 +25,8 @@ COPY --from=dependances /opt/tai11 /opt/tai11
 # Les volumes nommés prennent les droits de ces dossiers à leur création.
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin tai11 \
     && install -d -o tai11 -g tai11 /donnees/depot /donnees/pdf /donnees/llm
-ENV PATH=/opt/tai11/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# MALLOC_ARENA_MAX : sans lui, chaque fil garde sa réserve de mémoire (deploy/charge/README.md).
+ENV PATH=/opt/tai11/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 MALLOC_ARENA_MAX=2
 USER tai11
 WORKDIR /donnees
 

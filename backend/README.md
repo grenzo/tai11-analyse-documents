@@ -76,7 +76,7 @@ Variables d'environnement (préfixe `TAI_`, lues aussi dans `.env`) :
 | `TAI_SESSION_HOURS` | `12` | Durée absolue d'une session |
 | `TAI_QUESTIONS_PER_HOUR` | `30` | Limite par utilisateur (NF8) |
 | `TAI_QUESTIONS_IN_FLIGHT` | `2` | Questions en cours à la fois par utilisateur (`429 question_in_progress` au-delà) |
-| `TAI_ENGINE_CONCURRENCY` | `8` | Questions en cours à la fois par processus, sous les 10 connexions de `nl2sql_reader` (`503 busy` au-delà) |
+| `TAI_ENGINE_CONCURRENCY` | `20` | Questions en cours à la fois par processus (`503 busy` au-delà) ; leurs requêtes SQL attendent leur tour, 8 à la fois, sous les 10 connexions de `nl2sql_reader` |
 | `TAI_REPLAY_CONCURRENCY` | `2` | Widgets rafraîchis à la fois par processus (16 en cours ou en attente, puis `503 busy`) |
 | `TAI_LOGIN_ATTEMPTS`, `TAI_LOGIN_ATTEMPTS_PER_IP`, `TAI_LOGIN_WINDOW_MINUTES` | `10`, `50`, `15` | Échecs de connexion admis par adresse, par IP, et fenêtre |
 | `TAI_DEPOSIT_DIR` | (vide) | Dossier partagé avec le worker où l'API dépose les PDF ; vide : import désactivé |
@@ -89,9 +89,9 @@ Variables d'environnement (préfixe `TAI_`, lues aussi dans `.env`) :
 ## Exploitation
 
 - **Rôle** : l'API refuse de démarrer avec un rôle superutilisateur ou propriétaire ; utiliser `app_rw`.
-- **Processus** : chaque processus uvicorn garde jusqu'à 10 connexions, et `app_rw` en admet 20 : 2 processus au plus avec ces réglages.
+- **Processus** : un seul avec le vrai moteur, car chacun peut ouvrir 8 connexions sous `nl2sql_reader`, qui en admet 10. Il suffit pour 20 personnes ([test de charge](../deploy/charge/README.md)).
 - **Proxy** : derrière Caddy, lancer uvicorn avec `--forwarded-allow-ips=<IP de Caddy>` (jamais `*`), sinon la limite par IP s'applique à l'IP du proxy, c'est-à-dire à tout le monde.
-- **Conservation** : planifier `tai-api-admin purge` chaque jour (cron ou timer systemd, lot B5) ; sans elle, la conservation de 12 mois n'est pas tenue.
+- **Conservation** : `tai-api-admin purge` doit passer chaque jour (service `purge` de `deploy/compose.yaml`) ; sans elle, la conservation de 12 mois n'est pas tenue.
 
 ## Modules
 

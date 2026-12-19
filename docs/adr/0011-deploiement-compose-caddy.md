@@ -24,7 +24,7 @@ Le département fournit un serveur Linux x86-64 sans GPU (SPEC, D3). Les personn
 4. **Conteneurs sans privilège.** API, worker, purge et sauvegarde : compte sans droits, système de fichiers en lecture seule, aucune capacité Linux, mémoire et processus bornés. Deux exceptions : Caddy reste root dans son conteneur, avec une seule capacité (ouvrir les ports 80 et 443) ; PostgreSQL garde l'image officielle telle quelle, limitée à 2 Go (R4).
 5. **Tâches planifiées dans des conteneurs.** Purge (NF9) et sauvegarde tournent chacune dans un petit service, sans cron sur l'hôte. Un échec est retenté au bout d'une heure ; sans succès depuis 26 heures, le service passe à l'état `unhealthy`.
 6. **Une sauvegarde = un fichier** : la base (`pg_dump`) et les PDF. La restauration recrée la base avec `pg_restore --create`, car les droits posés sur la base elle-même (`CONNECT`, `TEMPORARY` retirés à tous) n'existent pas dans une base neuve : sans cette option, la restauration semblait réussir en perdant une protection. L'archive porte l'empreinte SHA-256 de la base : elle est vérifiée, et l'état courant sauvegardé, avant tout effacement ; `pg_restore` seul ne voyait pas quelques octets altérés.
-7. **Un seul processus API.** Il suffit à la charge visée (NF3, à mesurer) et tient dans les limites de connexions des rôles PostgreSQL.
+7. **Un seul processus API.** Il suffit à 20 personnes à la fois (NF3, [test de charge](../../deploy/charge/README.md)) et tient dans les limites de connexions des rôles PostgreSQL.
 
 ## Vérification
 
