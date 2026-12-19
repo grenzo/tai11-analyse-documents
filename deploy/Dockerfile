@@ -1,7 +1,7 @@
 # Images de production (ADR 0011), construites depuis la racine du dépôt par deploy/compose.yaml :
 #   application : API, worker d'import, migrations, administration (un seul environnement Python)
 #   web         : interface compilée, servie par Caddy
-FROM ghcr.io/astral-sh/uv:0.13.0@sha256:cdc6093146eb3ff6a40107b38f008b789e050e77ad87865e381d9917da55a168 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS dependances
 COPY --from=uv /uv /usr/local/bin/
