@@ -111,5 +111,5 @@ Le suivi au jour le jour se fait sur GitHub :
 | 4 — Moteur Text-to-SQL | en cours : sécurité d'abord (validateur sqlglot, rôle `nl2sql_reader`, bac à sable, vues en `security_barrier`, corpus adversarial de 77 requêtes, tests de propriétés, revue de sécurité) ✅ ; abstraction LLM (`llm/` : configuration TOML, cache disque, limiteur, coût, plafond à 0 $, reprise) ✅ ; pipeline S0–S6 (stratégies hachées, few-shot, linking, auto-correction, vote, provenance, commande `nl2sql`) et confiance provisoire ✅ ; calibration en phase 5 | 04/12 | PR #31, PR #34, PR `feat/pipeline`, [ADR 0006](docs/adr/0006-pipeline-provenance-vote-confiance.md), [README du moteur](nl2sql/README.md), [README de `llm/`](llm/README.md), [ADR 0005](docs/adr/0005-client-llm-maison.md) |
 | 5 — Benchmark | à faire | — | — |
 | 6 — Application web | à faire | — | — |
-| 7 — Déploiement et tests | à faire | — | — |
+| 7 — Déploiement et tests | en cours : pile de production, installation en une commande, sauvegarde et restauration rejouées en CI, archive de rendu contrôlée, guides administrateur et utilisateur ✅ ; restent le serveur du département, la charge et la recette avec des collègues | 19/12 | [ADR 0011](docs/adr/0011-deploiement-compose-caddy.md), [guide administrateur](docs/guide-administrateur.md) |
 | 8 — Livrables | à faire | — | — |

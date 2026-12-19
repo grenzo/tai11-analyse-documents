@@ -1,0 +1,235 @@
+# Pile de production (ADR 0011). Installation et mise à jour : deploy/installer.sh.
+#   docker compose -f deploy/compose.yaml ps
+# Les variables viennent de deploy/.env, créé par l'installation (modèle : deploy/env.modele).
+name: tai11
+
+x-durci: &durci
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  pids_limit: 256
+  security_opt: ["no-new-privileges:true"]
+  logging: &journaux
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-application: &application
+  <<: *durci
+  image: tai11-application
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    target: application
+  tmpfs: [/tmp]
+  init: true # sans lui, le worker ignorerait l'arrêt demandé et serait tué au bout de 10 s
+
+services:
+  db:
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    restart: unless-stopped
+    command: [postgres, -c, hba_file=/etc/postgresql/pg_hba.conf]
+    environment:
+      POSTGRES_DB: tai11
+      POSTGRES_USER: tai11
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?lancer deploy/installer.sh}
+    volumes:
+      - base:/var/lib/postgresql/data
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    networks: [moteur, imports, gestion]
+    shm_size: 256m
+    mem_limit: 2g # R4 : une requête gourmande ne prend pas toute la machine
+    security_opt: ["no-new-privileges:true"]
+    logging: *journaux
+    healthcheck:
+      # Par TCP : pendant sa création, la base ne répond que sur son socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, tai11, -d, tai11]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Lancé par l'installation et par `docker compose run`, jamais en continu.
+  gestion:
+    <<: *application
+    restart: "no"
+    profiles: [outils]
+    command: [tai-ingest, --migrer-seulement]
+    environment:
+      DATABASE_URL: postgresql://tai11:${POSTGRES_PASSWORD}@db:5432/tai11
+      NL2SQL_READER_PASSWORD: ${NL2SQL_READER_PASSWORD}
+      APP_RW_PASSWORD: ${APP_RW_PASSWORD}
+      INGEST_RW_PASSWORD: ${INGEST_RW_PASSWORD}
+      TAI_STORAGE_DIR: /donnees/pdf
+    volumes: [pdf:/donnees/pdf]
+    networks: [gestion]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *application
+    # Un seul processus : 10 connexions au plus par rôle. L'adresse admise est celle de Caddy.
+    command: [uvicorn, "tai_api.app:create_app", --factory, --host, 0.0.0.0, --port, "8000", --forwarded-allow-ips, 172.31.111.2]
+    environment: &api
+      TAI_ENGINE: ${TAI_ENGINE:-pipeline}
+      TAI_DATABASE_URL: postgresql://app_rw:${APP_RW_PASSWORD}@db:5432/tai11
+      TAI_PSEUDONYM_SECRET: ${TAI_PSEUDONYM_SECRET}
+      TAI_CORS_ORIGINS: "[]" # même origine, par Caddy
+      TAI_QUESTIONS_PER_HOUR: ${TAI_QUESTIONS_PER_HOUR:-30}
+      TAI_DEPOSIT_DIR: /donnees/depot
+      TAI_STORAGE_DIR: /donnees/pdf
+      TAI_LLM_STATE_DIR: /donnees/llm
+      NL2SQL_DATABASE_URL: postgresql://nl2sql_reader:${NL2SQL_READER_PASSWORD}@db:5432/tai11
+      NL2SQL_STRATEGY: ${NL2SQL_STRATEGY:-}
+      NL2SQL_MODEL: ${NL2SQL_MODEL:-}
+      TAI_LLM_LOCAL_URL: ${TAI_LLM_LOCAL_URL:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      - depot:/donnees/depot
+      - pdf:/donnees/pdf:ro
+      - llm:/donnees/llm
+    extra_hosts: ["host.docker.internal:host-gateway"] # modèle local servi par l'hôte (NF9)
+    networks:
+      public: { ipv4_address: 172.31.111.3 } # fixe : sinon l'API prendrait celle de Caddy
+      moteur:
+    mem_limit: 1g
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  # T9 : ouvre des PDF non fiables ; réseau limité à la base, mémoire et processeur bornés.
+  worker:
+    <<: *application
+    command: [tai-ingest-worker]
+    environment:
+      INGEST_DATABASE_URL: postgresql://ingest_rw:${INGEST_RW_PASSWORD}@db:5432/tai11
+      TAI_DEPOSIT_DIR: /donnees/depot
+      TAI_STORAGE_DIR: /donnees/pdf
+    volumes:
+      - depot:/donnees/depot
+      - pdf:/donnees/pdf
+    networks: [imports]
+    mem_limit: 3g # extraction limitée à 2 Go, plus le worker
+    cpus: 2
+    depends_on:
+      db: { condition: service_healthy }
+
+  # NF9 : journal de 12 mois, sessions expirées, tentatives de connexion d'un jour, et cache des
+  # modèles (créer le client applique ses durées). Un échec est retenté au bout d'une heure.
+  purge:
+    <<: *application
+    command:
+      - sh
+      - -c
+      - |
+        trap 'exit 0' TERM
+        while :; do
+          pause=3600
+          if tai-api-admin purge && python -c 'from tai_llm import LLMClient; LLMClient.from_env()'; then
+            touch /tmp/faite; pause=86400
+          fi
+          sleep $$pause & wait $$!
+        done
+    environment:
+      TAI_DATABASE_URL: postgresql://app_rw:${APP_RW_PASSWORD}@db:5432/tai11
+      TAI_PSEUDONYM_SECRET: ${TAI_PSEUDONYM_SECRET}
+      TAI_LLM_STATE_DIR: /donnees/llm
+    volumes: [llm:/donnees/llm]
+    networks: [moteur]
+    mem_limit: 256m
+    healthcheck: # « unhealthy » : aucune purge réussie depuis 26 heures
+      test: [CMD-SHELL, "find /tmp/faite -mmin -1560 | grep -q ."]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      db: { condition: service_healthy }
+
+  sauvegarde:
+    <<: *durci
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    user: "${TAI_UID:-1000}:${TAI_GID:-1000}" # fichiers lisibles par la seule personne qui administre
+    entrypoint: [bash, /sauvegarder.sh]
+    environment:
+      PGHOST: db
+      PGUSER: tai11
+      PGDATABASE: tai11
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      JOURS: ${TAI_BACKUP_DAYS:-14}
+    volumes:
+      - ./sauvegarder.sh:/sauvegarder.sh:ro
+      - pdf:/donnees/pdf:ro
+      - ${TAI_BACKUP_DIR:-./sauvegardes}:/sauvegardes
+    networks: [gestion]
+    mem_limit: 512m
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck: # « unhealthy » : aucune sauvegarde réussie depuis 26 heures
+      test: [CMD-SHELL, "find /sauvegardes -name 'tai11-*.tar' -mmin -1560 | grep -q ."]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+      start_interval: 2s
+
+  caddy:
+    <<: *durci
+    image: tai11-web
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      TAI_SITE: ${TAI_SITE:?lancer deploy/installer.sh}
+      TAI_TLS: ${TAI_TLS:-}
+    ports:
+      # IPv4 seulement : en IPv6, Docker masquerait l'adresse des clients (limite par IP, T8).
+      - "0.0.0.0:${TAI_HTTP_PORT:-80}:80"
+      - "0.0.0.0:${TAI_HTTPS_PORT:-443}:443"
+    volumes:
+      - certificats:/data
+      - caddy:/config
+      - ${TAI_CERTS_DIR:-./certs}:/certs:ro
+    networks:
+      public: { ipv4_address: 172.31.111.2 }
+    mem_limit: 256m
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, nc, -z, 127.0.0.1, "443"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  base:
+  depot:
+  pdf:
+  llm:
+  certificats:
+  caddy:
+
+# Sous-réseaux fixes : pg_hba.conf et l'adresse de Caddy en dépendent. `internal` : ni entrée ni
+# sortie vers l'extérieur ; seule l'API sort, pour joindre les fournisseurs de modèles.
+networks:
+  public:
+    ipam: { config: [{ subnet: 172.31.111.0/28 }] }
+  moteur:
+    internal: true
+    ipam: { config: [{ subnet: 172.31.112.0/28 }] }
+  imports:
+    internal: true
+    ipam: { config: [{ subnet: 172.31.113.0/28 }] }
+  gestion:
+    internal: true
+    ipam: { config: [{ subnet: 172.31.114.0/28 }] }

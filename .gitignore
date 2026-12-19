@@ -33,6 +33,10 @@ dist/
 /table_entries.json
 /review_extraction.csv
 
+# Déploiement (deploy/installer.sh)
+/deploy/sauvegardes/
+/deploy/certs/
+
 # Outils et caches locaux
 .cache/
 /.local-llm/
