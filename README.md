@@ -63,7 +63,7 @@ Choix de fond : **budget nul**. Le système fonctionne avec des modèles open-we
 | 8 — Livrables | Rapport, vidéo, poster, archive | à venir |
 
 Suivi au jour le jour : [feuille de route (#26)](https://github.com/grenzo/tai11-analyse-documents/issues/26) et [jalons](https://github.com/grenzo/tai11-analyse-documents/milestones).
-Ce qui reste à faire à la main (contacts, comptes, décisions, mise en service à Polytech) : [docs/a-faire-par-l-equipe.md](docs/a-faire-par-l-equipe.md).
+Ce que le projet n'a pas pu faire et ce qu'il faut pour une mise en service réelle à Polytech : [docs/reste-a-faire.md](docs/reste-a-faire.md).
 
 ## 4. Architecture
 
@@ -239,7 +239,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 |---|---|
 | [SPEC.md](SPEC.md) | Personas, cas d'usage, exigences numérotées et critères d'acceptation, contrats d'interface |
 | [PLAN.md](PLAN.md) | Jalons datés, lots des deux binômes, risques et plans B |
-| [docs/a-faire-par-l-equipe.md](docs/a-faire-par-l-equipe.md) | Actions humaines : avant le rendu, pour la mise en service à Polytech, pour la maintenance |
+| [docs/reste-a-faire.md](docs/reste-a-faire.md) | Pour les encadrants : ce qui n'a pas pu être fait, décisions et gestes pour une mise en service réelle à Polytech |
 | [docs/audit.md](docs/audit.md) | Audit chiffré du prototype : extraction, moteur, sécurité, dette technique |
 | [docs/data-model.md](docs/data-model.md) | Modèle de données : MCD, MLD par schéma, vues `analytics`, rôles, cycle de vie d'un document |
 | [backend/README.md](backend/README.md) | API : modes démonstration et comptes, routes et matrice de droits, codes d'erreur, variables, `tai-api-admin` |
