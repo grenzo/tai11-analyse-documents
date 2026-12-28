@@ -151,8 +151,6 @@ jobs:
       # F49 à F51 : machine neuve, dont on retire Docker ; la sortie complète fait foi.
       - name: Machine sans Docker
         run: sudo apt-get purge -yq 'docker-*' containerd.io && ! command -v docker
-      - name: Ports 80 et 443
-        run: sudo ss -ltnp '( sport = :80 or sport = :443 )'
       - name: Recette de la pile de production
         run: deploy/recette.sh --machine-jetable --avec-docker
       - name: Archive de rendu (F53)

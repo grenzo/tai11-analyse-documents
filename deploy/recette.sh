@@ -43,6 +43,8 @@ rm -rf deploy/.env deploy/sauvegardes
 email=recette@example.org
 TAI_NEW_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 export TAI_NEW_PASSWORD
+# Boucle locale seulement : la recette n'expose rien, et des runners GitHub ont déjà un service sur 127.0.0.2:443.
+export TAI_BIND=127.0.0.1
 mkdir "$travail/fiches"
 chmod 755 "$travail" "$travail/fiches"
 find documents_brut -name '*.pdf' | LC_ALL=C sort | head -2 | while read -r f; do cp "$f" "$travail/fiches/"; done
