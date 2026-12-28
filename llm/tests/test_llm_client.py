@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -375,6 +376,38 @@ def test_truncated_output_is_reported_as_such(tmp_path: Path) -> None:
     transport = FakeTransport(openai_response('{"tables": ["eff', finish="length"))
     with pytest.raises(LLMOutputError, match="tronquée"):
         make_client(tmp_path, transport).structured("m", MESSAGES, Plan)
+
+
+def _rejected(message: str, generation: str, code: str = "json_validate_failed") -> HttpResponse:
+    error = {"message": message, "code": code, "failed_generation": generation}
+    return HttpResponse(400, {}, json.dumps({"error": error}).encode())
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Failed to validate JSON. Please adjust your prompt.", "non conforme"),
+        ("max completion tokens reached before generating a valid document", "tronquée"),
+    ],
+)
+def test_json_rejected_by_the_provider_is_a_model_error(tmp_path: Path, message: str, expected: str) -> None:
+    transport = FakeTransport(_rejected(message, '{"tables": ["eff'))
+    client = make_client(tmp_path, transport, make_config(price_out=1.0, budget=1.0, provider_budget=1.0))
+    with pytest.raises(LLMOutputError, match=expected) as info:
+        client.structured("m", MESSAGES, Plan, max_tokens=500)
+    assert info.value.completion.text == '{"tables": ["eff'
+    assert info.value.completion.tokens_out == 500  # usage inconnu : borne haute
+    assert info.value.completion.cost_usd == pytest.approx(500 / 1_000_000)
+    assert len(transport.requests) == 1
+    assert _statuses(tmp_path) == {"ok": 1}
+
+
+def test_other_bad_requests_stay_unavailable(tmp_path: Path) -> None:
+    transport = FakeTransport(_rejected("Invalid schema", "", code="invalid_request_error"))
+    with pytest.raises(LLMUnavailableError, match="HTTP 400"):
+        make_client(tmp_path, transport).structured("m", MESSAGES, Plan)
+    with pytest.raises(LLMUnavailableError, match="HTTP 400"):
+        make_client(tmp_path, FakeTransport(_rejected("x", ""))).complete("m", MESSAGES)
 
 
 def test_extra_body_is_sent_but_cannot_override_the_request(tmp_path: Path) -> None:

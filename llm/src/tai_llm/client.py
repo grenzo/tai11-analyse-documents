@@ -37,11 +37,13 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from tai_llm.adapters import (
+    Parsed,
     build_body,
     endpoint,
     extract_json,
     parse_response,
     provider_message,
+    rejected_output,
     request_headers,
 )
 from tai_llm.cache import DiskCache
@@ -269,11 +271,23 @@ class LLMClient:
         sends = _Sends()
         started = self._monotonic()
         try:
-            response = self._send(model.provider, provider, request, sends)
+            response = self._send(model.provider, provider, request, sends, structured=schema is not None)
+            rejected = None if 200 <= response.status < 300 else rejected_output(response.body)
             try:
-                parsed = parse_response(
-                    provider.api, response.body, provider=model.provider, requested_model=model.model
-                )
+                if rejected is not None:
+                    # Usage non communiqué : l'estimation de la réservation le remplace.
+                    parsed = Parsed(
+                        text=rejected[0],
+                        model=model.model,
+                        system_fingerprint=None,
+                        finish_reason="length" if rejected[1] else "json_validate_failed",
+                        tokens_in=reserved_tokens - max_tokens,
+                        tokens_out=max_tokens,
+                    )
+                else:
+                    parsed = parse_response(
+                        provider.api, response.body, provider=model.provider, requested_model=model.model
+                    )
             except LLMError:
                 sends.billable += 1  # réponse générée, donc facturée, mais illisible
                 raise
@@ -292,7 +306,8 @@ class LLMClient:
         latency_ms = round((self._monotonic() - started) * 1000)
         tokens_in = bound_in if parsed.tokens_in is None else parsed.tokens_in
         tokens_out = max_tokens if parsed.tokens_out is None else parsed.tokens_out
-        cost = cost_usd(model, tokens_in, tokens_out) + reserved_cost * sends.billable
+        cost = reserved_cost if rejected is not None else cost_usd(model, tokens_in, tokens_out)
+        cost += reserved_cost * sends.billable
         self.ledger.finish(
             row,
             status="ok",
@@ -457,8 +472,15 @@ class LLMClient:
     # --- Envoi et reprise -----------------------------------------------------------------
 
     def _send(
-        self, provider_name: str, provider: ProviderConfig, request: HttpRequest, sends: _Sends
+        self,
+        provider_name: str,
+        provider: ProviderConfig,
+        request: HttpRequest,
+        sends: _Sends,
+        *,
+        structured: bool,
     ) -> HttpResponse:
+        """Réponse 2xx, ou 400 portant une sortie structurée refusée (`rejected_output`)."""
         attempt = 0
         while True:
             try:
@@ -471,6 +493,8 @@ class LLMClient:
                 delay = float(2**attempt)
             else:
                 if 200 <= response.status < 300:
+                    return response
+                if structured and response.status == 400 and rejected_output(response.body) is not None:
                     return response
                 if response.status >= 500:
                     sends.billable += 1
