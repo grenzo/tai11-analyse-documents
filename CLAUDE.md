@@ -11,7 +11,7 @@ Définition de « fini » : `SPEC.md` (exigences F1–F53, NF1–NF17). Plan et 
 - Tests d'intégration : `scripts\dev.ps1 up` puis `uv run pytest -m integration`
 - Instantané OpenAPI après un changement voulu du contrat : `uv run tai-api-openapi`
 - API de dev : `uv run uvicorn tai_api.app:create_app --factory --reload` → http://localhost:8000/docs
-- Banc d'évaluation (jeu de dev) : skill `bench` ; jeu de test : uniquement `make bench-test`, une fois, au gel du 24/01.
+- Banc d'évaluation (jeu de dev) : skill `bench`, commande `tai-eval` ([eval/README.md](eval/README.md)) ; jeu de test : uniquement `make bench-test`, une fois, au gel du 24/01.
 
 ## Conventions
 

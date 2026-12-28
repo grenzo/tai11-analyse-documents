@@ -1,0 +1,25 @@
+[project]
+name = "tai11-eval"
+version = "0.1.0"
+description = "Banc d'évaluation Text-to-SQL du TAI 11 : jeu de questions, exécution des matrices, métriques et rapport"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.10",
+    "pydantic>=2.10",
+    "tai11-llm",
+    "tai11-nl2sql",
+]
+
+[project.scripts]
+tai-eval = "tai_eval.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tai_eval"]
+
+[tool.uv.sources]
+tai11-llm = { workspace = true }
+tai11-nl2sql = { workspace = true }

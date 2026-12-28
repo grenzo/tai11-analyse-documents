@@ -13,12 +13,14 @@ COPY nl2sql/pyproject.toml nl2sql/
 COPY backend/pyproject.toml backend/
 COPY ingestion/pyproject.toml ingestion/
 COPY llm/pyproject.toml llm/
-RUN uv sync --all-packages --frozen --no-dev --no-install-workspace
+# Le banc (eval/) n'entre pas dans l'image : son pyproject sert seulement à décrire l'espace de travail.
+COPY eval/pyproject.toml eval/
+RUN uv sync --package tai11-api --package tai11-ingestion --frozen --no-dev --no-install-workspace
 COPY nl2sql nl2sql
 COPY backend backend
 COPY ingestion ingestion
 COPY llm llm
-RUN uv sync --all-packages --frozen --no-dev --no-editable
+RUN uv sync --package tai11-api --package tai11-ingestion --frozen --no-dev --no-editable
 
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS application
 COPY --from=dependances /opt/tai11 /opt/tai11

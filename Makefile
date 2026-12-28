@@ -11,7 +11,7 @@ NOM1 ?= NOM1
 NOM2 ?= NOM2
 
 .PHONY: help setup hooks sync lint format typecheck test-unit test test-integration test-adversarial \
-	check frontend-check openapi api dev api-types up down e2e bench bench-test ingest ingest-reload worker oracle deploy zip
+	check frontend-check openapi api dev api-types up down e2e bench bench-report bench-test ingest ingest-reload worker oracle deploy zip
 
 help: ## Liste les cibles disponibles
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -98,12 +98,20 @@ ingest-reload: sync ## Recharge core.fait_valeur après une mise à jour du cata
 oracle: sync ## Compare l'extraction au prototype sur tout le corpus (docs/ingestion/oracle.md)
 	$(UV) run python ingestion/scripts/oracle.py
 
-# --- Cibles des phases suivantes (voir PLAN.md) ------------------------------
-bench: ## Banc d'évaluation sur le jeu de dev (phase 5)
-	@echo "make bench : disponible en phase 5 (issue #17)." && exit 2
+# --- Banc d'évaluation (protocole : docs/benchmark/protocol.md, eval/README.md) --
+MODELS ?= groq-gpt-oss-20b
+STRATEGIES ?= s0,s2,s4,s6
+RUNS ?= $(sort $(wildcard eval/results/dev-*))
 
-bench-test: ## Évaluation unique sur le jeu de test figé (gel du 24/01)
-	@echo "make bench-test : disponible en phase 5 (issue #17)." && exit 2
+bench: sync ## Matrice sur le jeu de dev (MODELS=… STRATEGIES=… ARGS="--sample 60 --ablations all")
+	$(UV) run tai-eval run --models $(MODELS) --strategies $(STRATEGIES) $(ARGS)
+	$(MAKE) bench-report
+
+bench-report: sync ## Régénère docs/benchmark/report.md et rapport/figures/ (RUNS=dossiers de eval/results)
+	$(UV) run tai-eval report --runs $(RUNS)
+
+bench-test: sync ## Évaluation UNIQUE sur le jeu de test, après le gel du 24/01 (agrégats seulement)
+	$(UV) run tai-eval test --models $(MODELS) --strategies $(STRATEGIES) $(ARGS)
 
 e2e: sync frontend/node_modules/.package-lock.json ## Parcours Playwright et audit axe (base jetable tai11_e2e ; make up d'abord)
 	cd frontend && npx playwright install chromium && npm run e2e
