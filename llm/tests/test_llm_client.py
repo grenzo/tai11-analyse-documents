@@ -402,6 +402,29 @@ def test_json_rejected_by_the_provider_is_a_model_error(tmp_path: Path, message:
     assert _statuses(tmp_path) == {"ok": 1}
 
 
+def test_rejected_json_is_billed_at_the_upper_bound_and_never_cached_nor_logged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    transport = FakeTransport(_rejected("Failed to validate JSON.", "TEXTE-GENERE"))
+    config = make_config(price_in=1.0, price_out=1.0, budget=1.0, provider_budget=1.0)
+    client = make_client(tmp_path, transport, config)
+    with caplog.at_level(logging.DEBUG, logger="tai_llm"):
+        for _ in range(2):
+            with pytest.raises(LLMOutputError) as info:
+                client.structured("m", MESSAGES, Plan, max_tokens=500)
+    assert len(transport.requests) == 2  # rien n'est relu du cache
+    assert "TEXTE-GENERE" not in caplog.text + str(info.value)
+    size = len(transport.requests[0].body)
+    (row,) = UsageLedger(tmp_path / "usage.sqlite3").summary(0.0)
+    assert row.cost_usd == pytest.approx(2 * (size + 500) / 1_000_000)  # un token par octet au plus
+
+
+def test_rejected_json_that_is_valid_once_unwrapped_is_accepted(tmp_path: Path) -> None:
+    """Même tolérance que pour les fournisseurs sans schéma : le texte autour du JSON est retiré."""
+    transport = FakeTransport(_rejected("Failed to validate JSON.", 'Voici : {"tables": ["ecoles"]}'))
+    assert make_client(tmp_path, transport).structured("m", MESSAGES, Plan).value.tables == ["ecoles"]
+
+
 def test_other_bad_requests_stay_unavailable(tmp_path: Path) -> None:
     transport = FakeTransport(_rejected("Invalid schema", "", code="invalid_request_error"))
     with pytest.raises(LLMUnavailableError, match="HTTP 400"):
