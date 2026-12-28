@@ -8,9 +8,6 @@
       "Read(./eval/dataset/test/**)",
       "Edit(./eval/dataset/test/**)",
       "Write(./eval/dataset/test/**)"
-    ],
-    "ask": [
-      "Bash(git push *)"
     ]
   },
   "hooks": {
