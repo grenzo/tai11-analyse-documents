@@ -10,6 +10,7 @@ from pipeline_fakes import CATALOG, FakeDatabase
 from vues_analytics import ANALYTICS_VIEWS
 
 from nl2sql.provenance import (
+    INDICATORS,
     MAX_SOURCES,
     DocumentInfo,
     collect_sources,
@@ -18,7 +19,7 @@ from nl2sql.provenance import (
     provenance_queries,
 )
 from nl2sql.sandbox import QueryResult, SandboxError, execute
-from nl2sql.schema import SchemaCatalog
+from nl2sql.schema import COMMON_COLUMNS, SchemaCatalog
 from nl2sql.validator import validate_sql
 
 
@@ -37,9 +38,35 @@ def test_select_simple_garde_tri_et_limite() -> None:
 
 def test_select_agrege_cite_les_lignes_filtrees() -> None:
     ((_, query),) = queries("SELECT avg(doctorants) FROM recherche_innovation WHERE campagne = 2026")
-    assert query.startswith("SELECT DISTINCT prov_document_id, prov_page FROM (SELECT recherche_innovation")
+    assert query.startswith(
+        "SELECT DISTINCT prov_document_id, COALESCE(prov_fait.page, prov_page) AS prov_page"
+    )
     assert "WHERE campagne = 2026) AS provenance" in query
     assert "avg" not in query
+
+
+def test_page_de_la_rubrique_et_non_premiere_page_de_la_fiche() -> None:
+    ((_, query),) = queries("SELECT p.enseignants_chercheurs FROM personnels p WHERE p.ecole = 'NANTES'")
+    assert "LEFT JOIN analytics.indicateurs AS prov_fait" in query
+    assert "prov_fait.indicateur_code = 'I.18.a'" in query
+    assert "I.19" not in query  # les autres rubriques de la vue ne sont pas citées
+    # Le filtre compte autant que la colonne rendue ; une colonne d'une autre vue ne compte pas.
+    first, second = queries(
+        "SELECT p.nom_ecole, r.doctorants FROM personnels p JOIN recherche_innovation r "
+        "ON r.document_id = p.document_id WHERE p.enseignants_sans_recherche > 10"
+    )
+    assert ("I.17.a" in first[1], "III.3" in first[1]) == (True, False)
+    assert ("I.17.a'" in second[1].split("prov_fait")[-1], "III.3" in second[1]) == (False, True)
+    # Sans colonne de rubrique, ou pour une vue à page unique : la page de la vue suffit.
+    assert "prov_fait" not in queries("SELECT nom_ecole FROM personnels")[0][1]
+    assert "prov_fait" not in queries("SELECT boursiers FROM ouverture_sociale")[0][1]
+
+
+def test_toutes_les_colonnes_chiffrees_ont_leur_rubrique() -> None:
+    for name, columns in INDICATORS.items():
+        view = CATALOG.view(name)
+        assert view is not None
+        assert set(columns) == {column.name for column in view.columns} - set(COMMON_COLUMNS)
 
 
 def test_vue_documents_cite_la_couverture_et_vues_sans_document_ignorees() -> None:
