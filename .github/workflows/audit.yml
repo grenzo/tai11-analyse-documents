@@ -24,8 +24,14 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - name: Liste exacte de uv.lock, empreintes comprises
         run: uv export --quiet --frozen --all-packages --no-emit-workspace --output-file "$RUNNER_TEMP/requirements.txt"
+      # Exception : GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940), pillow <= 13.0.0, sans correctif publié
+      # au 28/12/2026. Elle ne touche que la division et le modulo d'ImageMath, que ni notre code ni
+      # pdfplumber (seul utilisateur de pillow) n'appellent. À retirer dès qu'une version corrigée
+      # sort (issue #63).
       - name: pip-audit
-        run: uvx pip-audit@2.10.1 --requirement "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
+        run: >-
+          uvx pip-audit@2.10.1 --requirement "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9 --ignore-vuln CVE-2026-137940
 
   npm:
     name: Dépendances npm (npm audit)
