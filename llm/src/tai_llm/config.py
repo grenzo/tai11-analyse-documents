@@ -23,13 +23,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 CONFIG_ENV = "TAI_LLM_CONFIG"
 MAX_WAIT_ENV = "TAI_LLM_MAX_WAIT_S"  # remplace max_wait_s : le banc patiente plus qu'un usager
 _ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
-# Champs que `extra_body` ne peut pas fixer : ils déterminent ce qui est envoyé, facturé,
-# conservé chez le fournisseur ou mis en cache.
-_RESERVED_BODY = frozenset(
+# Seuls champs admis dans `extra_body` : échantillonnage et raisonnement. Une liste noire laisserait
+# passer un champ inconnu qui change ce qui est envoyé, facturé ou conservé chez le fournisseur.
+_EXTRA_BODY = frozenset(
     {
-        "model", "messages", "system", "max_tokens", "max_completion_tokens", "max_output_tokens",
-        "temperature", "seed", "response_format", "stream", "stream_options", "n", "store",
-        "metadata", "tools", "tool_choice", "functions", "function_call", "thinking", "prediction",
+        "reasoning_effort", "reasoning_format", "include_reasoning", "chat_template_kwargs",
+        "top_p", "top_k", "min_p", "frequency_penalty", "presence_penalty", "repeat_penalty",
     }
 )  # fmt: skip
 _SAME_HOST = frozenset({"localhost", "host.docker.internal"})
@@ -150,8 +149,9 @@ class ModelConfig(_Strict):
     @field_validator("extra_body")
     @classmethod
     def _extra(cls, value: dict[str, Any]) -> dict[str, Any]:
-        if reserved := sorted(_RESERVED_BODY & value.keys()):
-            msg = f"extra_body ne peut pas fixer {', '.join(reserved)}"
+        if refused := sorted(value.keys() - _EXTRA_BODY):
+            allowed = ", ".join(sorted(_EXTRA_BODY))
+            msg = f"extra_body ne peut pas fixer {', '.join(refused)} ; admis : {allowed}"
             raise ValueError(msg)
         return value
 

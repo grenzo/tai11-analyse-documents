@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from tai_llm.config import Api, ModelConfig, StructuredMode
 from tai_llm.errors import LLMUnavailableError
@@ -40,14 +40,14 @@ def endpoint(api: Api, base_url: str) -> str:
     return f"{base_url}/messages" if api is Api.ANTHROPIC else f"{base_url}/chat/completions"
 
 
-def request_headers(api: Api, api_key: str | None) -> dict[str, str]:
+def request_headers(api: Api, api_key: SecretStr | None) -> dict[str, str]:
     headers = {"content-type": "application/json", "accept": "application/json"}
     if api is Api.ANTHROPIC:
         headers["anthropic-version"] = ANTHROPIC_VERSION
         if api_key:
-            headers["x-api-key"] = api_key
+            headers["x-api-key"] = api_key.get_secret_value()
     elif api_key:
-        headers["authorization"] = f"Bearer {api_key}"
+        headers["authorization"] = f"Bearer {api_key.get_secret_value()}"
     return headers
 
 

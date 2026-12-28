@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import socket
 import threading
+import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, ClassVar
@@ -12,6 +14,15 @@ from typing import Any, ClassVar
 import pytest
 
 from tai_llm import HttpRequest, TransportError, urllib_transport
+
+# Début de réponse envoyé d'un coup, puis un octet toutes les 0,1 s.
+_DRIPPED = {
+    "/goutte-statut": b"HTTP/1.1 200 ",
+    "/goutte-en-tetes": b"HTTP/1.1 200 OK\r\nX-Lent: ",
+    "/goutte-blocs": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n",
+    "/goutte-corps": b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n",
+    "/goutte-erreur": b"HTTP/1.1 503 Non\r\nContent-Length: 1000\r\n\r\n",
+}
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -26,6 +37,18 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "100")
             self.end_headers()
             self.wfile.write(b"0123456789")
+            return
+        if self.path in _DRIPPED:
+            with contextlib.suppress(OSError):
+                self.wfile.write(_DRIPPED[self.path])
+                for _ in range(40):
+                    self.wfile.write(b"1")
+                    time.sleep(0.1)
+            return
+        if self.path == "/blocs":
+            self.wfile.write(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"
+            )
             return
         if self.path == "/redirection":
             self.send_response(307)
@@ -121,6 +144,20 @@ def test_badly_encoded_header_never_exposes_the_key(server: str) -> None:
     assert "sk-test" not in repr(info.value)
     assert info.value.__cause__ is None
     assert info.value.__context__ is None
+
+
+def test_chunked_response_is_read_whole(server: str) -> None:
+    assert urllib_transport(_request(f"{server}/blocs")).body == b"abcde"
+
+
+@pytest.mark.parametrize("path", sorted(_DRIPPED))
+def test_a_trickling_response_is_cut_at_the_deadline(server: str, path: str) -> None:
+    """Chaque octet arrive bien avant le délai d'urllib : seul le délai total arrête la lecture."""
+    request = HttpRequest(url=f"{server}{path}", headers={}, body=b"{}", timeout_s=0.5)
+    started = time.monotonic()
+    with pytest.raises(TransportError, match="TimeoutError"):
+        urllib_transport(request)
+    assert time.monotonic() - started < 2
 
 
 def test_environment_proxy_is_ignored_on_request(server: str, monkeypatch: pytest.MonkeyPatch) -> None:
