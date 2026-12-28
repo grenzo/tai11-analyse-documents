@@ -40,6 +40,7 @@ from tai_eval.runner import (
     run_matrix,
 )
 from tai_eval.split import stratified_sample, write_split
+from tai_llm.config import MAX_WAIT_ENV
 
 EXIT_INFRA = 3
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -124,8 +125,10 @@ def _split(arguments: argparse.Namespace) -> int:
 
 
 def bench_engine() -> PipelineEngine:
-    """Moteur du banc : sans échéance, stratégie de la requête suivie (protocole §7)."""
+    """Moteur du banc : sans échéance, stratégie de la requête suivie (protocole §7), et patient
+    devant les limites par minute (l'attente est déduite de la latence mesurée)."""
     env = dict(os.environ)
+    env.setdefault(MAX_WAIT_ENV, "300")
     env[DEADLINE_ENV] = "off"
     env[REQUEST_STRATEGY_ENV] = "1"
     return PipelineEngine.from_env(env)
@@ -197,6 +200,7 @@ def _matrix(arguments: argparse.Namespace, *, test: bool, build: Callable[[], Pi
             views=database.names,
             arguments={"ablations": ablations, "run": run_id},
             progress=(lambda _line: None) if quiet else print,
+            waited=lambda: getattr(getattr(engine, "llm", None), "waited_s", 0.0),
         ):
             pass
     except RunMismatchError as error:

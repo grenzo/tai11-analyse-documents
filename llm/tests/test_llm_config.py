@@ -138,3 +138,10 @@ def test_reserved_request_fields_cannot_come_from_extra_body(tmp_path: Path) -> 
     )
     with pytest.raises(ConfigError, match="max_completion_tokens"):
         load_config(path)
+
+
+def test_wait_limit_from_the_environment() -> None:
+    assert load_config(env={}).max_wait_s == 30
+    assert load_config(env={"TAI_LLM_MAX_WAIT_S": "300"}).max_wait_s == 300
+    with pytest.raises(ConfigError):
+        load_config(env={"TAI_LLM_MAX_WAIT_S": "9999"})
