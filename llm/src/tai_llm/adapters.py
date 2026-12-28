@@ -150,6 +150,22 @@ def parse_response(api: Api, raw: bytes, *, provider: str, requested_model: str)
         raise LLMUnavailableError(msg) from None
 
 
+def rejected_output(raw: bytes) -> tuple[str, bool] | None:
+    """Sortie du modèle refusée par le fournisseur, et si elle a été tronquée ; None pour une autre erreur.
+
+    Groq valide lui-même le JSON demandé et répond HTTP 400 (`json_validate_failed`, texte dans
+    `failed_generation`) : c'est une faute du modèle (T14), pas une panne du service.
+    """
+    try:
+        error = json.loads(raw)["error"]
+        if error["code"] != "json_validate_failed":
+            return None
+        truncated = "max completion tokens" in str(error.get("message", "")).lower()
+        return _text(error.get("failed_generation")) or "", truncated
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return None
+
+
 def _mask(word: str) -> str:
     core = word.strip(_WORD_PUNCTUATION)
     looks_like_key = core.lower().startswith(_KEY_PREFIXES) or (

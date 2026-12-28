@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -375,6 +376,61 @@ def test_truncated_output_is_reported_as_such(tmp_path: Path) -> None:
     transport = FakeTransport(openai_response('{"tables": ["eff', finish="length"))
     with pytest.raises(LLMOutputError, match="tronquée"):
         make_client(tmp_path, transport).structured("m", MESSAGES, Plan)
+
+
+def _rejected(message: str, generation: str, code: str = "json_validate_failed") -> HttpResponse:
+    error = {"message": message, "code": code, "failed_generation": generation}
+    return HttpResponse(400, {}, json.dumps({"error": error}).encode())
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Failed to validate JSON. Please adjust your prompt.", "non conforme"),
+        ("max completion tokens reached before generating a valid document", "tronquée"),
+    ],
+)
+def test_json_rejected_by_the_provider_is_a_model_error(tmp_path: Path, message: str, expected: str) -> None:
+    transport = FakeTransport(_rejected(message, '{"tables": ["eff'))
+    client = make_client(tmp_path, transport, make_config(price_out=1.0, budget=1.0, provider_budget=1.0))
+    with pytest.raises(LLMOutputError, match=expected) as info:
+        client.structured("m", MESSAGES, Plan, max_tokens=500)
+    assert info.value.completion.text == '{"tables": ["eff'
+    assert info.value.completion.tokens_out == 500  # usage inconnu : borne haute
+    assert info.value.completion.cost_usd == pytest.approx(500 / 1_000_000)
+    assert len(transport.requests) == 1
+    assert _statuses(tmp_path) == {"ok": 1}
+
+
+def test_rejected_json_is_billed_at_the_upper_bound_and_never_cached_nor_logged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    transport = FakeTransport(_rejected("Failed to validate JSON.", "TEXTE-GENERE"))
+    config = make_config(price_in=1.0, price_out=1.0, budget=1.0, provider_budget=1.0)
+    client = make_client(tmp_path, transport, config)
+    with caplog.at_level(logging.DEBUG, logger="tai_llm"):
+        for _ in range(2):
+            with pytest.raises(LLMOutputError) as info:
+                client.structured("m", MESSAGES, Plan, max_tokens=500)
+    assert len(transport.requests) == 2  # rien n'est relu du cache
+    assert "TEXTE-GENERE" not in caplog.text + str(info.value)
+    size = len(transport.requests[0].body)
+    (row,) = UsageLedger(tmp_path / "usage.sqlite3").summary(0.0)
+    assert row.cost_usd == pytest.approx(2 * (size + 500) / 1_000_000)  # un token par octet au plus
+
+
+def test_rejected_json_that_is_valid_once_unwrapped_is_accepted(tmp_path: Path) -> None:
+    """Même tolérance que pour les fournisseurs sans schéma : le texte autour du JSON est retiré."""
+    transport = FakeTransport(_rejected("Failed to validate JSON.", 'Voici : {"tables": ["ecoles"]}'))
+    assert make_client(tmp_path, transport).structured("m", MESSAGES, Plan).value.tables == ["ecoles"]
+
+
+def test_other_bad_requests_stay_unavailable(tmp_path: Path) -> None:
+    transport = FakeTransport(_rejected("Invalid schema", "", code="invalid_request_error"))
+    with pytest.raises(LLMUnavailableError, match="HTTP 400"):
+        make_client(tmp_path, transport).structured("m", MESSAGES, Plan)
+    with pytest.raises(LLMUnavailableError, match="HTTP 400"):
+        make_client(tmp_path, FakeTransport(_rejected("x", ""))).complete("m", MESSAGES)
 
 
 def test_extra_body_is_sent_but_cannot_override_the_request(tmp_path: Path) -> None:

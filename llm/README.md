@@ -94,6 +94,9 @@ Dans une erreur, `code` peut être montré à l'usager. `detail` reste dans les 
 | La clé ne part que vers le fournisseur : jamais sur le disque, dans les traces ou dans les erreurs, même mal encodée | `test_key_goes_only_to_the_provider_and_never_to_disk_or_logs`, `test_badly_encoded_header_never_exposes_the_key` |
 | Redirections jamais suivies ; https obligatoire hors du serveur | `test_redirections_are_never_followed`, `test_invalid_configurations_are_refused` |
 | Une sortie non conforme au schéma (validation stricte) n'est jamais écrite dans le cache | `test_invalid_structured_output_is_never_written_to_the_cache`, `test_structured_validation_is_strict` |
+| Un JSON refusé par le fournisseur (Groq, HTTP 400 `json_validate_failed`) est une faute du modèle, pas une panne | `test_json_rejected_by_the_provider_is_a_model_error`, `test_other_bad_requests_stay_unavailable` |
+
+Pour un JSON refusé par le fournisseur, l'usage réel n'est pas communiqué : tokens et coût prennent la borne réservée (`max_tokens` en sortie), donc majorée. Si le texte refusé contient tout de même un objet conforme au schéma, il est accepté.
 
 ```bash
 uv run pytest llm/tests -q
