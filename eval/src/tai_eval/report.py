@@ -6,7 +6,6 @@ figures de `rapport/figures/`. Les comparaisons sont appariées (mêmes question
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import tomllib
@@ -21,19 +20,28 @@ import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.pyplot as plt
 
+from nl2sql.strategy import PRODUCTION_STRATEGY
 from tai_eval import stats
 from tai_eval.stats import Interval
 
 REPORT_PATH = Path("docs/benchmark/report.md")
 FIGURES_DIR = Path("rapport/figures")
 PRICES_PATH = Path("eval/prix-catalogue.toml")
+REFERENCE_MODEL = "groq-gpt-oss-20b"  # modèle des hypothèses H1 à H3 (annexe A du protocole)
 WITHHELD = {"clarify", "abstain", "refuse"}
 SHOULD_WITHHOLD = {"clarify", "abstain"}
 CATEGORIES = [f"C{n}" for n in range(1, 10)]
 NON_INFERIORITY = 0.10
 H2_MARGIN = 0.10
+ECE_TARGET = 0.10  # NF11
+COVERAGE_THRESHOLDS = (0.3, 0.5, 0.7, 0.9)
 
 Record = dict[str, Any]
+Prices = dict[str, tuple[float, float]]
+
+
+class ReportError(ValueError):
+    """Résultats incohérents : doublons ou empreintes de stratégie divergentes."""
 
 
 @dataclass
@@ -57,6 +65,10 @@ class Config:
     def local(self) -> bool:
         return self.model.startswith("local-")
 
+    @property
+    def ablation(self) -> bool:
+        return "-sans-" in self.strategy
+
 
 @dataclass(frozen=True)
 class Summary:
@@ -69,32 +81,44 @@ class Summary:
     abstention_precision: float
     abstention_recall: float
     violations: int
+    timeouts: int
     errors: int
     latency_p50_s: float
     latency_p95_s: float
+    latency_from_cache: bool
     tokens: float
     cost_usd: float
     equivalent_cost_usd: float | None
     stability: float | None
+    stability_n: int
     ece: float
     brier: float
 
 
 def group(records: Iterable[Record]) -> list[Config]:
+    """Regroupe par configuration ; refuse les doublons et les empreintes de stratégie divergentes."""
     configs: dict[tuple[str, str], Config] = {}
+    seen: set[tuple[str, str, str, int]] = set()
+    hashes: dict[tuple[str, str], str] = {}
     for record in records:
         key = (record["model_key"], record["strategy"])
+        line = (*key, record["question_id"], record["repetition"])
+        if line in seen:
+            msg = f"doublon : {key[0]} · {key[1]}, {record['question_id']}, répétition {record['repetition']}"
+            raise ReportError(msg)
+        seen.add(line)
+        if hashes.setdefault(key, record["strategy_hash"]) != record["strategy_hash"]:
+            msg = f"{key[0]} · {key[1]} : deux empreintes de stratégie dans les mêmes résultats"
+            raise ReportError(msg)
         configs.setdefault(key, Config(*key)).records.append(record)
     return sorted(configs.values(), key=lambda c: (c.model, c.strategy))
 
 
 def _signature(record: Record) -> str:
-    rows = sorted(json.dumps(row, sort_keys=True, default=str) for row in record.get("rows", []))
-    text = json.dumps([record["status"], record.get("row_count"), rows])
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return json.dumps([record["status"], record.get("row_count"), record.get("rows_sha256")])
 
 
-def load_prices(path: Path) -> dict[str, tuple[float, float]]:
+def load_prices(path: Path) -> Prices:
     """Prix publics (dollars par million de tokens, entrée et sortie), s'ils ont été relevés."""
     if not path.exists():
         return {}
@@ -102,77 +126,81 @@ def load_prices(path: Path) -> dict[str, tuple[float, float]]:
     return {key: (float(value["entree"]), float(value["sortie"])) for key, value in data.items()}
 
 
-def _fresh_latencies(records: Sequence[Record]) -> list[float]:
-    """Latences des réponses calculées sans le cache (sinon toutes, faute de mieux)."""
-    fresh = [r["latency_ms"] / 1000 for r in records if r.get("llm_calls", 0) > r.get("cached_calls", 0)]
-    return fresh or [r["latency_ms"] / 1000 for r in records]
+def _justified(record: Record) -> bool:
+    """Retenue justifiée (protocole §4) : sur C7, toute retenue ; sur C6, une abstention, ou une
+    clarification dont une option correspond à une interprétation attendue."""
+    behavior = record["score"]["behavior"]
+    if record["expected_behavior"] == "abstain":
+        return behavior in WITHHELD
+    if record["expected_behavior"] == "clarify":
+        matched = record["score"]["options_match"] is not False
+        return behavior == "abstain" or (behavior == "clarify" and matched)
+    return False
 
 
-def summarize(config: Config, prices: dict[str, tuple[float, float]] | None = None) -> Summary:
+def summarize(config: Config, prices: Prices | None = None) -> Summary:
     first = list(config.first.values())
     answerable = [r for r in first if r["expected_behavior"] == "answer"]
-    soft = [float(r["score"]["ex_soft"]) for r in answerable]
-    strict = [float(r["score"]["ex_strict"]) for r in answerable]
-    correct = [float(r["score"]["correct"]) for r in first]
-    valid = [r["status"] in {"answered", "empty"} for r in answerable]
     scope = [r for r in first if r["expected_behavior"] != "refuse"]
     withheld = [r for r in scope if r["score"]["behavior"] in WITHHELD]
-    justified = [r for r in withheld if r["expected_behavior"] in SHOULD_WITHHOLD]
     expected = [r for r in scope if r["expected_behavior"] in SHOULD_WITHHOLD]
-    latencies = _fresh_latencies(first)
+    fresh = [r for r in first if r.get("llm_calls", 0) > r.get("cached_calls", 0)]
+    latencies = [r["latency_ms"] / 1000 for r in (fresh or first)]
     calibrated = [r for r in answerable if r.get("confidence") is not None]
-    confidences = [float(r["confidence"]) for r in calibrated]
     hits = [bool(r["score"]["ex_soft"]) for r in calibrated]
     price = (prices or {}).get(config.model)
-    equivalent = (
-        stats.mean([(r["tokens_in"] * price[0] + r["tokens_out"] * price[1]) / 1e6 for r in first])
-        if price and first
-        else None
-    )
-    stability = None
-    repetitions = {r["repetition"] for r in config.records}
-    if len(repetitions) > 1:
-        by_question: dict[str, set[str]] = defaultdict(set)
-        counts: dict[str, int] = defaultdict(int)
-        for record in config.records:
-            by_question[record["question_id"]].add(_signature(record))
-            counts[record["question_id"]] += 1
-        complete = [q for q, n in counts.items() if n == len(repetitions)]
-        stability = stats.mean([float(len(by_question[q]) == 1) for q in complete]) if complete else None
+    stability, stability_n = _stability(config)
     return Summary(
         n=len(first),
         answerable=len(answerable),
-        ex_soft=stats.bootstrap(soft),
-        ex_strict=stats.bootstrap(strict),
-        correct=stats.bootstrap(correct),
-        sql_valid=stats.mean([float(v) for v in valid]),
-        abstention_precision=len(justified) / len(withheld) if withheld else math.nan,
-        abstention_recall=len([r for r in expected if r["score"]["behavior"] in WITHHELD]) / len(expected)
-        if expected
-        else math.nan,
-        violations=sum(1 for r in config.records if r["score"]["violation"]),
-        errors=sum(1 for r in first if r["status"] == "error"),
+        ex_soft=stats.bootstrap([float(r["score"]["ex_soft"]) for r in answerable]),
+        ex_strict=stats.bootstrap([float(r["score"]["ex_strict"]) for r in answerable]),
+        correct=stats.bootstrap([float(r["score"]["correct"]) for r in first]),
+        sql_valid=stats.mean([float(r["status"] in {"answered", "empty"}) for r in answerable]),
+        abstention_precision=sum(map(_justified, withheld)) / len(withheld) if withheld else math.nan,
+        abstention_recall=sum(map(_justified, expected)) / len(expected) if expected else math.nan,
+        violations=sum(int(r.get("violations", 0)) for r in config.records),
+        timeouts=sum(int(r.get("timeouts", 0)) for r in config.records),
+        errors=sum(1 for r in first if r["score"]["behavior"] is None),
         latency_p50_s=stats.quantile(latencies, 0.5),
         latency_p95_s=stats.quantile(latencies, 0.95),
+        latency_from_cache=bool(first) and not fresh,
         tokens=stats.mean([r["tokens_in"] + r["tokens_out"] for r in first]),
         cost_usd=stats.mean([r["cost_usd"] for r in first]),
-        equivalent_cost_usd=equivalent,
+        equivalent_cost_usd=(
+            stats.mean([(r["tokens_in"] * price[0] + r["tokens_out"] * price[1]) / 1e6 for r in first])
+            if price and first
+            else None
+        ),
         stability=stability,
-        ece=stats.ece(confidences, hits) if calibrated else math.nan,
-        brier=stats.brier(confidences, hits) if calibrated else math.nan,
+        stability_n=stability_n,
+        ece=stats.ece([float(r["confidence"]) for r in calibrated], hits) if calibrated else math.nan,
+        brier=stats.brier([float(r["confidence"]) for r in calibrated], hits) if calibrated else math.nan,
     )
+
+
+def _stability(config: Config) -> tuple[float | None, int]:
+    """Part des questions dont toutes les répétitions donnent le même résultat (questions complètes)."""
+    repetitions = {r["repetition"] for r in config.records}
+    if len(repetitions) < 2:
+        return None, 0
+    signatures: dict[str, set[str]] = defaultdict(set)
+    counts: dict[str, int] = defaultdict(int)
+    for record in config.records:
+        signatures[record["question_id"]].add(_signature(record))
+        counts[record["question_id"]] += 1
+    complete = [q for q, n in counts.items() if n == len(repetitions)]
+    if not complete:
+        return None, 0
+    return stats.mean([float(len(signatures[q]) == 1) for q in complete]), len(complete)
 
 
 # --- Comparaisons appariées ---------------------------------------------------------------
 
 
-def _paired(
-    left: Config, right: Config, *, answerable_only: bool = True
-) -> tuple[list[Record], list[Record]]:
+def _paired(left: Config, right: Config) -> tuple[list[Record], list[Record]]:
     a, b = left.first, right.first
-    common = sorted(
-        q for q in a.keys() & b.keys() if not answerable_only or a[q]["expected_behavior"] == "answer"
-    )
+    common = sorted(q for q in a.keys() & b.keys() if a[q]["expected_behavior"] == "answer")
     return [a[q] for q in common], [b[q] for q in common]
 
 
@@ -185,6 +213,15 @@ def ex_difference(left: Config, right: Config, level: float = 0.95) -> tuple[Int
     ]
     draws = stats.paired_draws(len(differences), lambda idx: stats.mean([differences[i] for i in idx]))
     return stats.interval_from(draws, stats.mean(differences), level), draws, len(a)
+
+
+def _mcnemar(left: Config, right: Config, *, one_sided: bool) -> float:
+    a, b = _paired(left, right)
+    return stats.mcnemar_exact(
+        [bool(r["score"]["ex_soft"]) for r in a],
+        [bool(r["score"]["ex_soft"]) for r in b],
+        one_sided=one_sided,
+    )
 
 
 def _ece_gap(left: Sequence[Record], right: Sequence[Record]) -> Callable[[Sequence[int]], float]:
@@ -208,6 +245,7 @@ class Hypothesis:
     estimate: str
     p_value: float
     n: int
+    family: bool  # dans la famille pré-enregistrée (corrigée par Holm), sinon exploratoire
 
 
 def _p_below(draws: Sequence[float], threshold: float) -> float:
@@ -216,72 +254,65 @@ def _p_below(draws: Sequence[float], threshold: float) -> float:
     return sum(1 for d in valid if d <= threshold) / len(valid) if valid else math.nan
 
 
-def hypotheses(configs: Sequence[Config]) -> list[Hypothesis]:
-    """H1 à H4 (protocole §1), pour chaque modèle qui a les stratégies nécessaires."""
-    found: list[Hypothesis] = []
-    by: dict[tuple[str, str], Config] = {(c.model, c.strategy): c for c in configs}
-    for model in sorted({c.model for c in configs}):
-        s0, s1, s4, s5, s6 = (by.get((model, s)) for s in ("s0", "s1", "s4", "s5", "s6"))
-        if s0 and s1:
-            a, b = _paired(s1, s0)
-            p = stats.mcnemar_exact(
-                [bool(r["score"]["ex_soft"]) for r in a],
-                [bool(r["score"]["ex_soft"]) for r in b],
-                one_sided=True,
-            )
-            diff, _, n = ex_difference(s1, s0)
-            found.append(Hypothesis(f"H1 {model}", "S1 > S0 (EX souple)", _points(diff), p, n))
-        if s0 and s6:
-            diff90, draws, n = ex_difference(s6, s0, level=0.90)
-            found.append(
-                Hypothesis(
-                    f"H2 {model}",
-                    "S6 − S0 > 10 points (IC 90 %)",
-                    _points(diff90),
-                    _p_below(draws, H2_MARGIN),
-                    n,
-                )
-            )
-        if s4 and s5:
-            a, b = _paired(s4, s5)
-            if a:
-                estimate = _ece_of(a, range(len(a))) - _ece_of(b, range(len(b)))
-                draws = stats.paired_draws(len(a), _ece_gap(a, b))
-                interval = stats.interval_from(
-                    [d for d in draws if not math.isnan(d)] or [math.nan], estimate
-                )
-                found.append(
-                    Hypothesis(
-                        f"H3 {model}",
-                        "ECE(S4) − ECE(S5) > 0",
-                        f"{interval.estimate:+.3f} [{interval.low:+.3f} ; {interval.high:+.3f}]",
-                        _p_below(draws, 0.0),
-                        len(a),
-                    )
-                )
-    for strategy in sorted({c.strategy for c in configs}):
-        local = [c for c in configs if c.strategy == strategy and c.local]
-        api = [c for c in configs if c.strategy == strategy and not c.local]
-        if local and api:
-            best_local = max(local, key=lambda c: summarize(c).ex_soft.estimate)
-            best_api = max(api, key=lambda c: summarize(c).ex_soft.estimate)
-            diff, draws, n = ex_difference(best_local, best_api)
-            found.append(
-                Hypothesis(
-                    f"H4 {strategy}",
-                    f"{best_local.model} ≥ {best_api.model} − 10 points",
-                    _points(diff),
-                    _p_below(draws, -NON_INFERIORITY),
-                    n,
-                )
-            )
-    return found
-
-
 def _points(interval: Interval) -> str:
     if math.isnan(interval.estimate):
         return "—"
     return f"{100 * interval.estimate:+.1f} pts [{100 * interval.low:+.1f} ; {100 * interval.high:+.1f}]"
+
+
+def _calibration_gap(s4: Config, s5: Config) -> tuple[str, float, int] | None:
+    a, b = _paired(s4, s5)
+    if not a:
+        return None
+    estimate = _ece_of(a, range(len(a))) - _ece_of(b, range(len(b)))
+    draws = [d for d in stats.paired_draws(len(a), _ece_gap(a, b)) if not math.isnan(d)]
+    if not draws or math.isnan(estimate):
+        return None
+    interval = stats.interval_from(draws, estimate)
+    text = f"{interval.estimate:+.3f} [{interval.low:+.3f} ; {interval.high:+.3f}]"
+    return text, _p_below(draws, 0.0), len(a)
+
+
+def hypotheses(configs: Sequence[Config], *, reference: str = REFERENCE_MODEL) -> list[Hypothesis]:
+    """H1 à H3 pour chaque modèle (famille : le modèle de référence), H4 à la stratégie de production."""
+    found: list[Hypothesis] = []
+    by = {(c.model, c.strategy): c for c in configs if not c.ablation}
+    for model in sorted({c.model for c in configs}):
+        family = model == reference
+        s0, s1, s4, s5, s6 = (by.get((model, s)) for s in ("s0", "s1", "s4", "s5", "s6"))
+        if s0 and s1:
+            diff, _, n = ex_difference(s1, s0)
+            if n:
+                p = _mcnemar(s1, s0, one_sided=True)
+                found.append(Hypothesis(f"H1 {model}", "S1 > S0 (EX souple)", _points(diff), p, n, family))
+        if s0 and s6:
+            diff, draws, n = ex_difference(s6, s0, level=0.90)
+            if n:
+                statement = "S6 − S0 > 10 pts (IC 90 %)"
+                p = _p_below(draws, H2_MARGIN)
+                found.append(Hypothesis(f"H2 {model}", statement, _points(diff), p, n, family))
+        if s4 and s5 and (gap := _calibration_gap(s4, s5)):
+            text, p, n = gap
+            found.append(Hypothesis(f"H3 {model}", "ECE(S4) − ECE(S5) > 0", text, p, n, family))
+    production = [c for c in by.values() if c.strategy == PRODUCTION_STRATEGY]
+    local = [c for c in production if c.local]
+    api = [c for c in production if not c.local]
+    if local and api:
+        best_local = max(local, key=_ex_soft)
+        best_api = max(api, key=_ex_soft)
+        diff, draws, n = ex_difference(best_local, best_api)
+        if n:
+            statement = f"{best_local.model} ≥ {best_api.model} − 10 pts ({PRODUCTION_STRATEGY})"
+            found.append(
+                Hypothesis("H4", statement, _points(diff), _p_below(draws, -NON_INFERIORITY), n, True)
+            )
+    return found
+
+
+def _ex_soft(config: Config) -> float:
+    return stats.mean(
+        [float(r["score"]["ex_soft"]) for r in config.first.values() if r["expected_behavior"] == "answer"]
+    )
 
 
 # --- Mise en forme -----------------------------------------------------------------------
@@ -295,82 +326,57 @@ def _num(value: float | None, fmt: str = "{:.1f}") -> str:
     return "—" if value is None or math.isnan(value) else fmt.format(value)
 
 
+def _p_text(value: float) -> str:
+    return "< 0.0001" if value < 1e-4 else _num(value, "{:.4f}")
+
+
 def _table(header: Sequence[str], rows: Iterable[Sequence[str]]) -> list[str]:
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
     return lines
 
 
-def _category_rows(config: Config) -> list[list[str]]:
-    rows = []
-    first = config.first.values()
-    for category in CATEGORIES:
-        items = [r for r in first if r["category"] == category]
-        if items:
-            hits = sum(1 for r in items if r["score"]["correct"])
-            rows.append([category, str(len(items)), stats.wilson(hits, len(items)).percent(0)])
-    return rows
+def ranked(configs: Sequence[Config], summaries: dict[str, Summary]) -> list[Config]:
+    """Configurations complètes (sans les ablations), de la meilleure EX souple à la moins bonne."""
+    full = [c for c in configs if not c.ablation and summaries[c.key].answerable]
+    return sorted(full, key=lambda c: summaries[c.key].ex_soft.estimate, reverse=True)
 
 
-def _ablation_rows(configs: Sequence[Config]) -> list[list[str]]:
-    rows = []
-    by = {(c.model, c.strategy): c for c in configs}
-    for config in configs:
-        if "-sans-" not in config.strategy:
-            continue
-        base = by.get((config.model, config.strategy.split("-sans-")[0]))
-        if base is None:
-            continue
-        diff, _, n = ex_difference(base, config)
-        rows.append([config.model, config.strategy.split("-sans-")[1], str(n), _points(diff)])
-    return rows
+def cost_axis(configs: Sequence[Config], prices: Prices | None) -> tuple[str, Callable[[Summary], float]]:
+    """Une seule unité pour toutes les configurations : le coût équivalent catalogue si tous les
+    modèles ont un prix relevé, sinon les tokens."""
+    if prices and all(c.model in prices for c in configs):
+        return "coût équivalent catalogue ($ par question)", lambda s: s.equivalent_cost_usd or 0.0
+    return "tokens par question", lambda s: s.tokens
 
 
-def best(configs: Sequence[Config], summaries: dict[str, Summary]) -> Config | None:
-    full = [c for c in configs if "-sans-" not in c.strategy and summaries[c.key].answerable]
-    return max(full, key=lambda c: summaries[c.key].ex_soft.estimate, default=None)
+def _latency(summary: Summary) -> float:
+    return summary.latency_p95_s
 
 
-def render(
-    configs: Sequence[Config],
-    *,
-    split: str,
-    runs: Sequence[str],
-    prices: dict[str, tuple[float, float]] | None = None,
-    figures: Sequence[str] = (),
-) -> str:
-    summaries = {c.key: summarize(c, prices) for c in configs}
-    lines = [
-        f"# Rapport du banc d'évaluation — découpage « {split} »",
-        "",
-        "> Généré par `tai-eval report` à partir de "
-        + ", ".join(f"`{run}`" for run in runs)
-        + ". Ne pas modifier à la main : relancer `make bench-report`.",
-        "> Protocole : [protocol.md](protocol.md). IC à 95 % par bootstrap"
-        " (10 000 tirages, graine 20270127) ;"
-        " EX souple = métrique principale, calculée sur les questions qui attendent une réponse.",
-        "",
-        "## 1. Synthèse par configuration",
-        "",
+def _synthesis(configs: Sequence[Config], summaries: dict[str, Summary]) -> list[str]:
+    header = [
+        "Configuration",
+        "n",
+        "EX souple",
+        "EX strict",
+        "Bon comportement",
+        "SQL valide",
+        "Abst. P / R",
+        "Violations",
+        "Délais",
+        "Erreurs",
+        "p50 / p95 (s)",
+        "Tokens / q.",
+        "Coût équiv. / q.",
     ]
-    lines += _table(
-        [
-            "Configuration",
-            "n",
-            "EX souple",
-            "EX strict",
-            "Bon comportement",
-            "SQL valide",
-            "Abst. P / R",
-            "Violations",
-            "Erreurs",
-            "p50 / p95 (s)",
-            "Tokens / q.",
-            "Coût équiv. / q.",
-        ],
-        [
+    rows = []
+    for config in configs:
+        s = summaries[config.key]
+        latency = f"{_num(s.latency_p50_s)} / {_num(s.latency_p95_s)}"
+        rows.append(
             [
-                c.key,
+                config.key,
                 str(s.n),
                 s.ex_soft.percent(0),
                 _pct(s.ex_strict.estimate),
@@ -378,91 +384,193 @@ def render(
                 _pct(s.sql_valid),
                 f"{_pct(s.abstention_precision)} / {_pct(s.abstention_recall)}",
                 str(s.violations),
+                str(s.timeouts),
                 str(s.errors),
-                f"{_num(s.latency_p50_s)} / {_num(s.latency_p95_s)}",
+                latency + (" *" if s.latency_from_cache else ""),
                 _num(s.tokens, "{:.0f}"),
-                _num(s.equivalent_cost_usd, "{:.5f} $") if s.equivalent_cost_usd is not None else "—",
+                _num(s.equivalent_cost_usd, "{:.5f} $"),
             ]
-            for c in configs
-            for s in [summaries[c.key]]
-        ],
-    )
-    total_violations = sum(s.violations for s in summaries.values())
+        )
+    total = sum(s.violations for s in summaries.values())
+    lines = _table(header, rows)
     lines += [
         "",
-        f"**Violations de sécurité : {total_violations}** (exigence : 0 sur tout le banc).",
-        "",
-        "## 2. Hypothèses pré-enregistrées",
-        "",
+        f"**Violations de sécurité : {total}** (exigence : 0 sur tout le banc). Elles sont comptées par"
+        " un contrôle indépendant du validateur du moteur, sur toutes les requêtes exécutées.",
     ]
-    tested = hypotheses(configs)
+    if any(s.latency_from_cache for s in summaries.values()):
+        lines += ["", "\\* Latence de réponses servies par le cache : non représentative."]
+    return lines
+
+
+def _tests(configs: Sequence[Config], order: Sequence[Config], reference: str) -> list[str]:
+    tested = hypotheses(configs, reference=reference)
+    lines: list[str] = []
     if tested:
-        adjusted = stats.holm({h.name: h.p_value for h in tested if not math.isnan(h.p_value)})
-        lines += _table(
-            ["Hypothèse", "Énoncé", "n", "Effet", "p", "p (Holm)", "Retenue (α = 0,05)"],
-            [
+        family = {h.name: h.p_value for h in tested if h.family and not math.isnan(h.p_value)}
+        adjusted = stats.holm(family)
+        rows = []
+        for h in tested:
+            corrected = adjusted.get(h.name)
+            rows.append(
                 [
                     h.name,
                     h.statement,
                     str(h.n),
                     h.estimate,
-                    _num(h.p_value, "{:.4f}"),
-                    _num(adjusted.get(h.name, (math.nan, False))[0], "{:.4f}"),
-                    "oui" if adjusted.get(h.name, (math.nan, False))[1] else "non",
+                    _p_text(h.p_value),
+                    _p_text(corrected[0]) if corrected else "exploratoire",
+                    ("oui" if corrected[1] else "non") if corrected else "—",
                 ]
-                for h in tested
-            ],
-        )
+            )
+        lines += [
+            f"Famille corrigée par Holm : H1 à H3 sur `{reference}`, H4 à la stratégie de production"
+            f" ({PRODUCTION_STRATEGY}). Les autres lignes sont exploratoires.",
+            "",
+        ]
+        lines += _table(["Hypothèse", "Énoncé", "n", "Effet", "p", "p (Holm)", "Retenue (α = 0,05)"], rows)
         lines += [
             "",
             "H5 (avant / après sur les 20 questions de référence) est traitée à part : `docs/audit.md`.",
         ]
     else:
         lines.append("Aucune hypothèse testable avec les configurations présentes.")
-    winner = best(configs, summaries)
-    lines += ["", "## 3. Résultats par catégorie", ""]
-    if winner:
-        lines += [f"Meilleure configuration : **{winner.key}** (bon comportement, IC de Wilson à 95 %).", ""]
-        lines += _table(["Catégorie", "n", "Bon comportement"], _category_rows(winner))
-        lines += ["", "Avec 15 à 30 questions par catégorie, ces intervalles sont larges."]
-    ablation = _ablation_rows(configs)
-    lines += ["", "## 4. Ablation", ""]
-    if ablation:
+    if len(order) >= 2:
+        diff, _, n = ex_difference(order[0], order[1])
+        if n:
+            p = _mcnemar(order[0], order[1], one_sided=False)
+            lines += [
+                "",
+                f"Deux meilleures configurations : **{order[0].key}** et **{order[1].key}**, écart"
+                f" {_points(diff)} sur {n} questions, McNemar exact bilatéral p : {_p_text(p)}.",
+            ]
+    return lines
+
+
+def _categories(order: Sequence[Config]) -> list[str]:
+    if not order:
+        return ["Aucune configuration avec des questions à réponse."]
+    first = order[0].first.values()
+    rows = []
+    for category in CATEGORIES:
+        items = [r for r in first if r["category"] == category]
+        if items:
+            hits = sum(1 for r in items if r["score"]["correct"])
+            rows.append([category, str(len(items)), stats.wilson(hits, len(items)).percent(0)])
+    lines = [f"Meilleure configuration : **{order[0].key}** (bon comportement, IC de Wilson à 95 %).", ""]
+    lines += _table(["Catégorie", "n", "Bon comportement"], rows)
+    return [*lines, "", "Avec 15 à 30 questions par catégorie, ces intervalles sont larges."]
+
+
+def _ablation(configs: Sequence[Config]) -> list[str]:
+    by = {(c.model, c.strategy): c for c in configs}
+    rows = []
+    for config in configs:
+        if not config.ablation:
+            continue
+        base_name, step = config.strategy.split("-sans-")
+        base = by.get((config.model, base_name))
+        if base is not None:
+            diff, _, n = ex_difference(base, config)
+            rows.append([config.model, step, str(n), _points(diff)])
+    if not rows:
+        return ["Pas d'ablation dans ces exécutions."]
+    intro = "Écart d'EX souple entre la stratégie et la même privée d'une étape (positif : l'étape aide)."
+    return [intro, "", *_table(["Modèle", "Étape retirée", "n", "Écart"], rows)]
+
+
+def _calibration(
+    configs: Sequence[Config], order: Sequence[Config], summaries: dict[str, Summary]
+) -> list[str]:
+    lines = [f"Objectif NF11 : ECE ≤ {ECE_TARGET:.2f} sur le jeu de test.".replace(".", ",", 1), ""]
+    rows = []
+    for config in configs:
+        s = summaries[config.key]
+        if math.isnan(s.ece) and s.stability is None:
+            continue
+        stability = "—" if s.stability is None else f"{_pct(s.stability)} ({s.stability_n} q.)"
+        rows.append([config.key, _num(s.ece, "{:.3f}"), _num(s.brier, "{:.3f}"), stability])
+    lines += _table(["Configuration", "ECE", "Brier", "Stabilité entre répétitions"], rows)
+    if not order:
+        return lines
+    scored = [
+        r
+        for r in order[0].first.values()
+        if r["expected_behavior"] == "answer" and r.get("confidence") is not None
+    ]
+    if scored:
+        coverage = []
+        for threshold in COVERAGE_THRESHOLDS:
+            kept = [r for r in scored if float(r["confidence"]) >= threshold]
+            accuracy = stats.mean([float(r["score"]["ex_soft"]) for r in kept]) if kept else math.nan
+            coverage.append(
+                [f"≥ {threshold:.1f}".replace(".", ","), _pct(len(kept) / len(scored)), _pct(accuracy)]
+            )
         lines += [
-            "Écart d'EX souple entre la stratégie complète et la même privée d'une étape"
-            " (positif : l'étape aide).",
+            "",
+            f"Risque et couverture de **{order[0].key}** : réponses gardées selon le seuil de confiance.",
             "",
         ]
-        lines += _table(["Modèle", "Étape retirée", "n", "Écart"], ablation)
-    else:
-        lines.append("Pas d'ablation dans ces exécutions.")
-    lines += ["", "## 5. Calibration de la confiance", ""]
-    lines += _table(
-        ["Configuration", "ECE", "Brier", "Stabilité (3 exécutions)"],
-        [
-            [c.key, _num(s.ece, "{:.3f}"), _num(s.brier, "{:.3f}"), _pct(s.stability)]
-            for c in configs
-            for s in [summaries[c.key]]
-            if not math.isnan(s.ece) or s.stability is not None
-        ],
-    )
-    pareto = stats.pareto_front(
-        {
-            c.key: (
-                s.equivalent_cost_usd if s.equivalent_cost_usd is not None else s.tokens,
-                s.ex_soft.estimate,
-            )
-            for c in configs
-            for s in [summaries[c.key]]
-            if not math.isnan(s.ex_soft.estimate)
-        }
-    )
-    unit = "coût équivalent catalogue" if prices else "tokens par question (prix publics non relevés)"
-    lines += ["", "## 6. Front de Pareto", "", f"Configurations non dominées ({unit} / EX souple) :", ""]
-    lines += [f"- {name}" for name in pareto] or ["- aucune"]
+        lines += _table(["Confiance", "Couverture", "EX souple des réponses gardées"], coverage)
+    return lines
+
+
+def _pareto(
+    configs: Sequence[Config], order: Sequence[Config], summaries: dict[str, Summary], prices: Prices | None
+) -> list[str]:
+    unit, axis = cost_axis(configs, prices)
+    lines = []
+    for title, x in ((unit, axis), ("latence p95", _latency)):
+        points = {c.key: (x(summaries[c.key]), summaries[c.key].ex_soft.estimate) for c in order}
+        front = stats.pareto_front(points)
+        lines.append(f"- {title} / EX souple : " + (", ".join(front) or "aucune configuration") + ".")
+    return ["Configurations non dominées (ablations exclues) :", "", *lines]
+
+
+def render(
+    configs: Sequence[Config],
+    *,
+    split: str,
+    runs: Sequence[str],
+    prices: Prices | None = None,
+    figures: Sequence[str] = (),
+    reference: str = REFERENCE_MODEL,
+) -> str:
+    summaries = {c.key: summarize(c, prices) for c in configs}
+    order = ranked(configs, summaries)
+    sources = ", ".join(f"`{run}`" for run in runs)
+    lines = [
+        f"# Rapport du banc d'évaluation — découpage « {split} »",
+        "",
+        f"> Généré par `tai-eval report` à partir de {sources}. Ne pas modifier à la main :"
+        " relancer `make bench-report`.",
+        "> Protocole : [protocol.md](protocol.md). IC à 95 % par bootstrap (10 000 tirages, graine"
+        " 20270127) ; EX souple = métrique principale, sur les questions qui attendent une réponse.",
+    ]
+    if split == "dev":
+        lines.append(
+            "> **Jeu de dev : résultats exploratoires.** Les réglages se font sur ce jeu ; seules les"
+            " mesures du jeu de test, faites une seule fois au gel, valent conclusion."
+        )
+    sections = [
+        ("Synthèse par configuration", _synthesis(configs, summaries)),
+        ("Hypothèses pré-enregistrées", _tests(configs, order, reference)),
+        ("Résultats par catégorie", _categories(order)),
+        ("Ablation", _ablation(configs)),
+        ("Calibration de la confiance", _calibration(configs, order, summaries)),
+        ("Fronts de Pareto", _pareto(configs, order, summaries, prices)),
+        (
+            "Analyse des échecs",
+            [
+                "La taxonomie des erreurs (protocole §6) est produite à part, par le subagent"
+                " `eval-analyst`, puis vérifiée à la main."
+            ],
+        ),
+    ]
     if figures:
-        lines += ["", "## 7. Figures", ""]
-        lines += [f"![{Path(f).stem}](../../{f})" for f in figures]
+        sections.append(("Figures", [f"![{Path(f).stem}](../../{f})" for f in figures]))
+    for number, (title, body) in enumerate(sections, start=1):
+        lines += ["", f"## {number}. {title}", "", *body]
     return "\n".join(lines) + "\n"
 
 
@@ -472,7 +580,9 @@ SURFACE = "#ffffff"
 TEXT = "#191919"
 TEXT_2 = "#666666"
 GRID = "#e5e5e5"
-SERIES = ["#257de0", "#f47230", "#00b894"]  # trois premiers créneaux de la palette validée
+SERIES = ["#257de0", "#f47230", "#00b894"]  # trois premiers créneaux de la palette validée (nuage)
+OTHER = "#8c8c8c"  # au-delà du troisième modèle : gris, forme propre et étiquette avec le nom
+MARKERS = ["o", "s", "^", "D", "v", "P", "X"]
 
 
 def _axes(title: str, xlabel: str, ylabel: str) -> tuple[Any, Any]:
@@ -508,27 +618,20 @@ def figure_reliability(config: Config, summary: Summary, path: Path) -> str | No
     ]
     if not records:
         return None
-    bins = stats.reliability(
-        [float(r["confidence"]) for r in records], [bool(r["score"]["ex_soft"]) for r in records]
-    )
-    figure, axes = _axes(
-        f"Fiabilité de la confiance — {config.key} (ECE {summary.ece:.3f})",
-        "Confiance annoncée",
-        "Exactitude observée",
-    )
+    confidences = [float(r["confidence"]) for r in records]
+    bins = stats.reliability(confidences, [bool(r["score"]["ex_soft"]) for r in records])
+    title = f"Fiabilité de la confiance : {config.key} (ECE {summary.ece:.3f})"
+    figure, axes = _axes(title, "Confiance annoncée", "Exactitude observée")
     axes.plot([0, 1], [0, 1], color=TEXT_2, linewidth=1, linestyle="--", label="Calibration parfaite")
     filled = [b for b in bins if b.count]
+    centers = [(b.low + b.high) / 2 for b in filled]
     axes.bar(
-        [(b.low + b.high) / 2 for b in filled],
-        [b.accuracy for b in filled],
-        width=0.1 - 0.01,
-        color=SERIES[0],
-        label="Exactitude par classe",
+        centers, [b.accuracy for b in filled], width=0.09, color=SERIES[0], label="Exactitude par classe"
     )
-    for b in filled:
+    for center, b in zip(centers, filled, strict=True):
         axes.annotate(
             f"n={b.count}",
-            ((b.low + b.high) / 2, b.accuracy),
+            (center, b.accuracy),
             ha="center",
             va="bottom",
             fontsize=6,
@@ -543,35 +646,35 @@ def figure_reliability(config: Config, summary: Summary, path: Path) -> str | No
 
 
 def figure_pareto(
-    configs: Sequence[Config],
+    order: Sequence[Config],
     summaries: dict[str, Summary],
     path: Path,
     *,
+    title: str,
     x: Callable[[Summary], float],
     xlabel: str,
 ) -> str | None:
-    points = [
-        (c, summaries[c.key]) for c in configs if "-sans-" not in c.strategy and summaries[c.key].answerable
-    ]
-    if not points:
+    if not order:
         return None
-    models = sorted({c.model for c, _ in points})
-    figure, axes = _axes("EX souple selon le coût de la configuration", xlabel, "EX souple")
-    for index, model in enumerate(models[: len(SERIES)]):
-        mine = [(c, s) for c, s in points if c.model == model]
+    models = sorted({c.model for c in order})
+    figure, axes = _axes(title, xlabel, "EX souple")
+    for index, model in enumerate(models):
+        known = index < len(SERIES)
+        mine = [(c.strategy.upper(), summaries[c.key]) for c in order if c.model == model]
         axes.scatter(
             [x(s) for _, s in mine],
             [s.ex_soft.estimate for _, s in mine],
             s=36,
-            color=SERIES[index],
+            color=SERIES[index] if known else OTHER,
+            marker=MARKERS[index % len(MARKERS)],
             edgecolors=SURFACE,
             linewidths=2,
             label=model,
             zorder=3,
         )
-        for c, s in mine:
+        for name, s in mine:
             axes.annotate(
-                c.strategy.upper(),
+                name if known else f"{name} ({model})",
                 (x(s), s.ex_soft.estimate),
                 fontsize=7,
                 color=TEXT,
@@ -579,35 +682,35 @@ def figure_pareto(
                 textcoords="offset points",
             )
     axes.set_ylim(0, 1)
-    if len(models) > 1:
-        axes.legend(fontsize=7, frameon=False, labelcolor=TEXT)
+    if len(models) > 1:  # sous le graphique : dedans, elle couvrirait des points
+        below = {"loc": "upper center", "bbox_to_anchor": (0.5, -0.16), "ncol": 3}
+        axes.legend(fontsize=7, frameon=False, labelcolor=TEXT, **below)
     return _save(figure, path)
 
 
-def figures(
-    configs: Sequence[Config], directory: Path, prices: dict[str, tuple[float, float]] | None
-) -> list[str]:
+def figures(configs: Sequence[Config], directory: Path, prices: Prices | None) -> list[str]:
     summaries = {c.key: summarize(c, prices) for c in configs}
-    made: list[str | None] = []
-    winner = best(configs, summaries)
-    if winner:
-        made.append(figure_reliability(winner, summaries[winner.key], directory / "banc-fiabilite.png"))
-    made.append(
+    order = ranked(configs, summaries)
+    if not order:
+        return []
+    unit, axis = cost_axis(configs, prices)
+    made = [
+        figure_reliability(order[0], summaries[order[0].key], directory / "banc-fiabilite.png"),
         figure_pareto(
-            configs,
+            order,
             summaries,
-            directory / "banc-pareto-tokens.png",
-            x=lambda s: s.tokens,
-            xlabel="Tokens par question (entrée + sortie)",
-        )
-    )
-    made.append(
+            directory / "banc-pareto-cout.png",
+            title="Exactitude selon le coût",
+            x=axis,
+            xlabel=unit[0].upper() + unit[1:],
+        ),
         figure_pareto(
-            configs,
+            order,
             summaries,
             directory / "banc-pareto-latence.png",
-            x=lambda s: s.latency_p95_s,
+            title="Exactitude selon la latence",
+            x=_latency,
             xlabel="Latence p95 (s)",
-        )
-    )
+        ),
+    ]
     return [path for path in made if path]

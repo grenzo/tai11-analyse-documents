@@ -104,6 +104,12 @@ class Question(_Model):
         return self
 
     @property
+    def double_validated(self) -> bool:
+        """Deux annotateurs différents et une date (protocole §2.4)."""
+        first, second = self.annotator_1.strip().lower(), self.annotator_2.strip().lower()
+        return bool(first and second and first != second and self.validated_on)
+
+    @property
     def answerable(self) -> bool:
         return self.expected_behavior is Behavior.ANSWER
 

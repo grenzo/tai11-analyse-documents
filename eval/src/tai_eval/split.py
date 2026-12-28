@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tai_eval.dataset import DATASET_DIR, Question, dumps, sha256, split_path
+from tai_eval.dataset import DATASET_DIR, DatasetError, Question, dumps, sha256, split_path
 from tai_eval.stats import SEED
 
 DEV_SHARE = 0.6
@@ -68,14 +68,20 @@ def stratified_sample(questions: Sequence[Question], size: int, *, seed: int = S
 
 
 def write_split(
-    questions: Sequence[Question], *, root: Path = DATASET_DIR, seed: int = SEED
+    questions: Sequence[Question], *, root: Path = DATASET_DIR, seed: int = SEED, force: bool = False
 ) -> dict[str, object]:
-    """Écrit dev et test et le registre (effectifs, empreintes) ; rend le registre."""
+    """Écrit dev et test et le registre (effectifs, empreintes) ; rend le registre.
+
+    Un jeu de test déjà écrit n'est remplacé qu'avec `force` : il est gelé avant les mesures."""
+    if split_path("test", root).exists() and not force:
+        msg = "jeu de test déjà écrit : --force pour le remplacer, avant toute mesure seulement"
+        raise DatasetError(msg)
     dev, test = stratified_split(questions, seed=seed)
     manifest: dict[str, object] = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
         "seed": seed,
         "dev_share": DEV_SHARE,
+        "double_validated": sum(1 for q in questions if q.double_validated),
     }
     counts: dict[str, dict[str, int]] = {}
     hashes: dict[str, str] = {}

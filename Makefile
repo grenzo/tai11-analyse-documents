@@ -101,7 +101,7 @@ oracle: sync ## Compare l'extraction au prototype sur tout le corpus (docs/inges
 # --- Banc d'évaluation (protocole : docs/benchmark/protocol.md, eval/README.md) --
 MODELS ?= groq-gpt-oss-20b
 STRATEGIES ?= s0,s2,s4,s6
-RUNS ?= $(sort $(wildcard eval/results/dev-*))
+RUNS ?= $(lastword $(sort $(wildcard eval/results/dev-*)))
 
 bench: sync ## Matrice sur le jeu de dev (MODELS=… STRATEGIES=… ARGS="--sample 60 --ablations all")
 	$(UV) run tai-eval run --models $(MODELS) --strategies $(STRATEGIES) $(ARGS)
@@ -110,7 +110,7 @@ bench: sync ## Matrice sur le jeu de dev (MODELS=… STRATEGIES=… ARGS="--samp
 bench-report: sync ## Régénère docs/benchmark/report.md et rapport/figures/ (RUNS=dossiers de eval/results)
 	$(UV) run tai-eval report --runs $(RUNS)
 
-bench-test: sync ## Évaluation UNIQUE sur le jeu de test, après le gel du 24/01 (agrégats seulement)
+bench-test: sync ## Évaluation UNIQUE par configuration sur le jeu de test, après le gel du 24/01 (agrégats)
 	$(UV) run tai-eval test --models $(MODELS) --strategies $(STRATEGIES) $(ARGS)
 
 e2e: sync frontend/node_modules/.package-lock.json ## Parcours Playwright et audit axe (base jetable tai11_e2e ; make up d'abord)

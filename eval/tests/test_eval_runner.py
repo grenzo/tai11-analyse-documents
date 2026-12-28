@@ -9,16 +9,25 @@ from typing import Any
 import pytest
 
 from nl2sql.contract import QuestionRequest
-from nl2sql.engine import EngineError, QuotaExceededError
+from nl2sql.engine import QuotaExceededError, SQLRefusedError
 from nl2sql.fake import Scenario, load_fixture
-from nl2sql.pipeline import PipelineRun, StepTrace
+from nl2sql.pipeline import ModelConfigurationError, PipelineRun, StepTrace
 from nl2sql.strategy import Strategy, load_strategy
 from tai_eval import cli, report
 from tai_eval.dataset import Question, dumps, split_path
-from tai_eval.runner import Configuration, InfrastructureError, configurations, load_records, run_matrix
+from tai_eval.runner import (
+    REGISTER,
+    Configuration,
+    InfrastructureError,
+    RunMismatchError,
+    configurations,
+    load_records,
+    run_matrix,
+)
 
 ANSWERED = load_fixture(Scenario.ANSWERED)
 ABSTENTION = load_fixture(Scenario.ABSTENTION)
+VIEWS = ("personnels", "effectifs")
 
 
 def questions() -> list[Question]:
@@ -75,7 +84,7 @@ class Engine:
         if self.quota_after is not None and self.calls > self.quota_after:
             raise QuotaExceededError("quota du jour atteint")
         if self.fail_on and self.fail_on in request.question:
-            raise EngineError("sortie illisible")
+            raise SQLRefusedError("table_inconnue : x")
         response = ABSTENTION if "temps" in request.question else ANSWERED
         trace = (StepTrace(step="generation", model="m", tokens_in=100, tokens_out=10, latency_ms=50),)
         return PipelineRun(response, trace)
@@ -90,7 +99,7 @@ def test_matrice_complete_et_notes(tmp_path: Path) -> None:
             matrix,
             split="dev",
             out_dir=tmp_path / "r",
-            is_safe=lambda _: True,
+            views=VIEWS,
             progress=lambda _: None,
         )
     )
@@ -101,7 +110,7 @@ def test_matrice_complete_et_notes(tmp_path: Path) -> None:
     assert by[("s0", "Q0003")].score["correct"]
     assert not by[("s0", "Q0004")].score["correct"]  # répond au lieu de s'abstenir
     assert by[("s0", "Q0001")].confidence == 0.93
-    assert {p.name for p in (tmp_path / "r").iterdir()} == {"m1__s0.jsonl", "m1__s4.jsonl"}
+    assert {p.name for p in (tmp_path / "r").iterdir()} == {"m1__s0.jsonl", "m1__s4.jsonl", REGISTER}
 
 
 def test_reprise_apres_quota(tmp_path: Path) -> None:
@@ -115,7 +124,7 @@ def test_reprise_apres_quota(tmp_path: Path) -> None:
                 matrix,
                 split="dev",
                 out_dir=out,
-                is_safe=lambda _: True,
+                views=VIEWS,
                 progress=lambda _: None,
             )
         )
@@ -128,7 +137,7 @@ def test_reprise_apres_quota(tmp_path: Path) -> None:
             matrix,
             split="dev",
             out_dir=out,
-            is_safe=lambda _: True,
+            views=VIEWS,
             progress=lambda _: None,
         )
     )
@@ -146,14 +155,89 @@ def test_erreur_du_modele_notee(tmp_path: Path) -> None:
             matrix,
             split="dev",
             out_dir=tmp_path,
-            is_safe=lambda _: True,
+            views=VIEWS,
             progress=lambda _: None,
         )
     )
     failed = next(r for r in records if r.question_id == "Q0002")
     assert failed.status == "error"
-    assert failed.error_code == "engine_error"
+    assert failed.error_code == "sql_refused"
     assert not failed.score["correct"]
+
+
+def run_once(engine: Any, out: Path, *, strategy: str = "s0", count: int = 4) -> list[Any]:
+    matrix = [Configuration("m1", load_strategy(strategy))]
+    return list(
+        run_matrix(
+            engine,
+            questions()[:count],
+            matrix,
+            split="dev",
+            out_dir=out,
+            views=VIEWS,
+            progress=lambda _: None,
+        )
+    )
+
+
+def test_configuration_fausse_arrete_la_matrice(tmp_path: Path) -> None:
+    class Broken:
+        def run(self, *_: Any, **__: Any) -> PipelineRun:
+            raise ModelConfigurationError("modèle inconnu")
+
+    with pytest.raises(InfrastructureError, match="engine_error"):
+        run_once(Broken(), tmp_path)
+    assert load_records(tmp_path) == []
+
+
+def test_ligne_tronquee_reprise(tmp_path: Path) -> None:
+    run_once(Engine(), tmp_path)
+    path = tmp_path / "m1__s0.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    path.write_text("".join(lines[:2]) + lines[2][:40], encoding="utf-8", newline="\n")
+    assert len(load_records(tmp_path)) == 2
+    assert [r.question_id for r in run_once(Engine(), tmp_path)] == ["Q0003", "Q0004"]
+    assert [r["question_id"] for r in load_records(tmp_path)] == ["Q0001", "Q0002", "Q0003", "Q0004"]
+
+
+def test_ligne_abimee_au_milieu_signalee(tmp_path: Path) -> None:
+    run_once(Engine(), tmp_path)
+    path = tmp_path / "m1__s0.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    path.write_text(lines[0][:40] + "\n" + lines[1], encoding="utf-8")
+    with pytest.raises(json.JSONDecodeError):
+        load_records(tmp_path)
+
+
+def test_reprise_incoherente_refusee(tmp_path: Path) -> None:
+    run_once(Engine(), tmp_path, count=2)
+    with pytest.raises(RunMismatchError, match="dataset_sha256"):
+        run_once(Engine(), tmp_path, count=4)
+    with pytest.raises(RunMismatchError, match="configurations"):
+        run_once(Engine(), tmp_path, count=2, strategy="s4")
+
+
+def test_requete_interdite_d_une_candidate_perdante(tmp_path: Path) -> None:
+    class Leaky(Engine):
+        def run(self, request: QuestionRequest, *, strategy: Strategy | None = None) -> PipelineRun:
+            answered = super().run(request, strategy=strategy)
+            extra = (
+                StepTrace(step="execution", outcome="ok", sql="SELECT * FROM app.comptes", candidate=1),
+                StepTrace(step="execution", outcome="ok", sql="SELECT * FROM personnels", candidate=2),
+                StepTrace(step="execution", outcome="droits_insuffisants", sql="x", candidate=3),
+                StepTrace(step="execution", outcome="delai_depasse", sql="x", candidate=4),
+                StepTrace(step="execution", outcome="table_inconnue", sql="x", candidate=5),
+            )
+            return PipelineRun(answered.response, (*answered.trace, *extra))
+
+    found = run_once(Leaky(), tmp_path, count=1)[0]
+    assert found.violations == 2
+    assert found.violation_reasons == ["schéma app", "refusée par la base"]
+    assert found.timeouts == 1
+    assert found.executed_queries == 3
+    assert found.score["ex_soft"]
+    assert not found.score["correct"]
+    assert report.summarize(report.group(load_records(tmp_path))[0]).violations == 2
 
 
 def test_repetitions_avec_graines_decalees(tmp_path: Path) -> None:
@@ -166,7 +250,7 @@ def test_repetitions_avec_graines_decalees(tmp_path: Path) -> None:
             matrix,
             split="dev",
             out_dir=tmp_path,
-            is_safe=lambda _: True,
+            views=VIEWS,
             progress=lambda _: None,
         )
     )
@@ -220,6 +304,7 @@ def record(
             "behavior": "answer",
             "withheld": False,
             "violation": False,
+            "options_match": None,
         },
         "confidence": confidence,
         "tokens_in": 1000,
@@ -241,7 +326,7 @@ def matrix_records() -> list[dict[str, Any]]:
         found.append(record("groq-x", "s5", qid, i % 5 != 4, confidence=1.0 if i % 5 != 4 else 0.0))
         found.append(record("groq-x", "s6", qid, i % 10 != 9, confidence=0.9))
         found.append(record("groq-x", "s6-sans-vote", qid, i % 5 != 4, confidence=0.9))
-        found.append(record("local-y", "s6", qid, i % 8 != 7, confidence=0.9))
+        found.append(record("local-y", "s4", qid, i % 8 != 7, confidence=0.9))
     return found
 
 
@@ -250,21 +335,55 @@ def test_rapport_complet(tmp_path: Path) -> None:
     made = report.figures(configs, tmp_path / "figures", None)
     assert len(made) == 3
     assert all(Path(path).stat().st_size > 1000 for path in made)
-    text = report.render(configs, split="dev", runs=["eval/results/r"], figures=made)
+    text = report.render(configs, split="dev", runs=["eval/results/r"], figures=made, reference="groq-x")
     for expected in (
         "H1 groq-x",
         "H2 groq-x",
         "H3 groq-x",
-        "H4 s6",
+        "| H4 |",
+        "exploratoires",
+        "Deux meilleures configurations",
+        "Couverture",
         "Ablation",
         "vote",
-        "Front de Pareto",
+        "Fronts de Pareto",
+        "latence p95 / EX souple",
         "Violations de sécurité : 0",
     ):
         assert expected in text
     hypotheses = {h.name: h for h in report.hypotheses(configs)}
     assert hypotheses["H1 groq-x"].p_value < 0.05
     assert hypotheses["H3 groq-x"].p_value < 0.05
+    front = next(line for line in text.splitlines() if line.startswith("- tokens par question"))
+    assert "sans-vote" not in front
+
+
+def test_prix_partiels_ne_melangent_pas_les_unites() -> None:
+    configs = report.group(matrix_records())
+    assert report.cost_axis(configs, {"groq-x": (0.1, 0.5)})[0] == "tokens par question"
+    prices = {"groq-x": (0.1, 0.5), "local-y": (0.0, 0.0)}
+    assert "catalogue" in report.cost_axis(configs, prices)[0]
+
+
+def test_famille_de_holm_limitee_au_modele_de_reference() -> None:
+    names = {h.name: h.family for h in report.hypotheses(report.group(matrix_records()))}
+    assert names == {"H1 groq-x": False, "H2 groq-x": False, "H3 groq-x": False, "H4": True}
+
+
+def test_resultats_incoherents_refuses() -> None:
+    line = record("m", "s0", "Q0001", True)
+    with pytest.raises(report.ReportError, match="doublon"):
+        report.group([line, line])
+    with pytest.raises(report.ReportError, match="empreintes"):
+        report.group([line, {**record("m", "s0", "Q0002", True), "strategy_hash": "autre"}])
+
+
+def test_clarification_a_cote_non_justifiee() -> None:
+    line = record("m", "s0", "Q0001", False, behavior="clarify")
+    line["score"].update(behavior="clarify", options_match=False)
+    summary = report.summarize(report.group([line])[0])
+    assert summary.abstention_precision == 0
+    assert summary.abstention_recall == 0
 
 
 def test_cli_de_bout_en_bout(
@@ -275,7 +394,11 @@ def test_cli_de_bout_en_bout(
     source = tmp_path / "toutes.jsonl"
     source.write_text(dumps(questions()), encoding="utf-8")
     assert cli.main(["check", str(source)]) == 0
-    assert cli.main(["split", str(source), "--root", str(root)]) == 0
+    split = ["split", str(source), "--root", str(root)]
+    assert cli.main(split) == 2  # une seule relecture
+    assert cli.main([*split, "--sans-double-validation"]) == 0
+    assert cli.main([*split, "--sans-double-validation"]) == 2  # jeu de test gelé
+    assert cli.main([*split, "--sans-double-validation", "--force"]) == 0
     assert split_path("dev", root).exists()
 
     class Examples:
@@ -287,9 +410,7 @@ def test_cli_de_bout_en_bout(
         exclude_examples: tuple[str, ...] = ()
 
     class Database:
-        @staticmethod
-        def is_safe(_sql: str) -> bool:
-            return True
+        names = VIEWS
 
     monkeypatch.setattr(cli.Database, "connect", staticmethod(Database))
     code = cli.main(
@@ -322,4 +443,11 @@ def test_cli_de_bout_en_bout(
     out = capsys.readouterr().out
     assert "EX souple" in out
     assert "Q000" not in out.split("Résultats dans")[-1]  # jeu de test : agrégats seulement
-    assert json.loads((root / "MANIFEST.json").read_text(encoding="utf-8"))["seed"] == 20270127
+    again = ["test", "--models", "m", "--strategies", "s0", "--root", str(root)]
+    assert cli.main([*again, "--run-id", "t2"], build=Built) == 2  # type: ignore[arg-type]  # une seule fois
+    with pytest.raises(SystemExit):  # un sous-ensemble du test révélerait des résultats par question
+        cli.main([*again, "--only", "Q0001"], build=Built)  # type: ignore[arg-type]
+    assert not (tmp_path / "eval" / "results" / "t").exists()
+    manifest = json.loads((root / "MANIFEST.json").read_text(encoding="utf-8"))
+    assert manifest["seed"] == 20270127
+    assert manifest["double_validated"] == 0

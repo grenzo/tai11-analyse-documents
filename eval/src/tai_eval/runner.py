@@ -1,14 +1,21 @@
 """Exécution d'une matrice modèles × stratégies × répétitions sur un découpage (protocole §7).
 
 Une ligne JSONL par question, configuration et répétition, dans
-`eval/results/<run_id>/<modèle>__<stratégie>.jsonl`. La reprise est naturelle : une
-ligne déjà écrite n'est pas recalculée. Une erreur d'infrastructure (quota, fournisseur
-ou base injoignable) arrête la matrice sans rien écrire pour la question en cours, qui
-sera reprise à la relance ; une erreur du modèle est notée comme un échec.
+`eval/results/<run_id>/<modèle>__<stratégie>.jsonl`, plus un registre `run.json`
+(code mesuré, empreinte du jeu, questions, configurations) écrit au premier lancement.
+
+La reprise relit ce qui est déjà écrit : une ligne présente n'est pas recalculée, une
+dernière ligne tronquée par un arrêt brutal est retirée, et une reprise qui ne porterait
+plus sur le même code, le même jeu ou les mêmes configurations est refusée.
+
+Seule une requête refusée est une erreur du modèle, notée comme un échec. Toute autre
+erreur du moteur (quota, fournisseur ou base injoignable, configuration) arrête la
+matrice sans rien écrire pour la question en cours, qui sera reprise à la relance.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import time
@@ -20,14 +27,17 @@ from typing import Any, Protocol
 
 from nl2sql.contract import QuestionRequest, QuestionResponse
 from nl2sql.engine import EngineError
-from nl2sql.pipeline import PipelineRun
+from nl2sql.pipeline import PipelineRun, StepTrace
 from nl2sql.strategy import Step, Strategy
 from tai_eval.dataset import Question
-from tai_eval.scoring import INFRA_ERRORS, Outcome, Score, score
+from tai_eval.safety import REACHED_DATABASE, TIMEOUT, Executed, violations
+from tai_eval.scoring import MODEL_ERRORS, Outcome, Score, score
 
 RESULTS_DIR = Path("eval/results")
+REGISTER = "run.json"
 STORED_ROWS = 50  # lignes gardées par réponse pour l'analyse des échecs (la note est calculée avant)
 REPETITION_SEED_STEP = 1000
+MEASURED_CODE = ("nl2sql/src", "llm/src", "eval/src")
 
 
 class Runnable(Protocol):
@@ -37,7 +47,11 @@ class Runnable(Protocol):
 
 
 class InfrastructureError(RuntimeError):
-    """Quota atteint, fournisseur ou base injoignable : relancer plus tard reprend où l'on s'est arrêté."""
+    """Quota, fournisseur, base ou configuration : relancer plus tard reprend où l'on s'est arrêté."""
+
+
+class RunMismatchError(RuntimeError):
+    """Reprise d'une exécution avec un autre code, un autre jeu ou d'autres configurations."""
 
 
 @dataclass(frozen=True)
@@ -49,6 +63,10 @@ class Configuration:
     @property
     def name(self) -> str:
         return f"{self.model}__{self.strategy.name}"
+
+    @property
+    def hash(self) -> str:
+        return self.strategy.with_model(self.model).hash
 
     def for_repetition(self, repetition: int) -> Strategy:
         """Répétition r : graines décalées, pour que le cache ne rende pas la même réponse."""
@@ -91,6 +109,33 @@ def commit() -> str:
     return output.stdout.strip() + ("-modifie" if dirty.stdout.strip() else "")
 
 
+def code_version() -> str:
+    """Empreinte du code mesuré (moteur, client LLM, banc) : ni la documentation ni l'interface
+    n'empêchent de reprendre une exécution étalée sur plusieurs jours de quota."""
+    parts = []
+    for command in (
+        ["git", "rev-parse", *(f"HEAD:{path}" for path in MEASURED_CODE)],
+        ["git", "diff", "HEAD", "--", *(f":/{path}" for path in MEASURED_CODE)],
+    ):
+        try:
+            output = subprocess.run(command, capture_output=True, check=True)  # noqa: S603 : arguments fixes
+        except (OSError, subprocess.CalledProcessError):
+            return "inconnu"
+        parts.append(output.stdout)
+    return hashlib.sha256(b"\n".join(parts)).hexdigest()[:12]
+
+
+def dataset_hash(questions: Sequence[Question]) -> str:
+    text = "\n".join(q.model_dump_json() for q in sorted(questions, key=lambda q: q.id))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def rows_hash(rows: Sequence[Sequence[Any]]) -> str:
+    """Empreinte de toutes les lignes (ordre ignoré), calculée avant la troncature à STORED_ROWS."""
+    lines = sorted(json.dumps(list(row), sort_keys=True, default=str) for row in rows)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
 def outcome_of(response: QuestionResponse) -> Outcome:
     result = response.result
     return Outcome(
@@ -100,6 +145,16 @@ def outcome_of(response: QuestionResponse) -> Outcome:
         rows=tuple(tuple(row) for row in result.rows) if result else (),
         sql=response.sql,
         clarification_options=tuple(response.clarification.options) if response.clarification else (),
+    )
+
+
+def executed(trace: Sequence[StepTrace]) -> Executed:
+    """Requêtes envoyées à la base pendant la question, d'après la trace du pipeline."""
+    runs = [step for step in trace if step.step == "execution"]
+    return Executed(
+        sql=tuple(step.sql for step in runs if step.outcome in {"ok", "vide"} and step.sql),
+        blocked=sum(1 for step in runs if step.outcome in REACHED_DATABASE),
+        timeouts=sum(1 for step in runs if step.outcome == TIMEOUT),
     )
 
 
@@ -117,6 +172,7 @@ class Record:
     strategy_hash: str
     repetition: int
     commit: str
+    dataset_sha256: str
     started_at: str
     status: str
     score: dict[str, Any]
@@ -126,11 +182,16 @@ class Record:
     columns: list[str] = field(default_factory=list)
     rows: list[list[Any]] = field(default_factory=list)
     row_count: int = 0
+    rows_sha256: str | None = None
     abstention_reason: str | None = None
     error_code: str | None = None
     confidence: float | None = None
     confidence_level: str | None = None
     signals: dict[str, Any] | None = None
+    executed_queries: int = 0
+    violations: int = 0
+    violation_reasons: list[str] = field(default_factory=list)
+    timeouts: int = 0
     tokens_in: int = 0
     tokens_out: int = 0
     cost_usd: float = 0.0
@@ -143,15 +204,40 @@ class Record:
         return json.dumps(self.__dict__, ensure_ascii=False, default=str)
 
 
-def _done(path: Path) -> set[tuple[str, int]]:
+def read_jsonl(path: Path, *, repair: bool = False) -> list[dict[str, Any]]:
+    """Lignes valides d'un fichier de résultats. Une dernière ligne tronquée (arrêt brutal) est
+    ignorée ; avec `repair`, elle est retirée du fichier pour que la suite s'écrive proprement."""
     if not path.exists():
-        return set()
-    done = set()
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            data = json.loads(line)
-            done.add((data["question_id"], data["repetition"]))
-    return done
+        return []
+    lines = path.read_text(encoding="utf-8").split("\n")
+    records: list[dict[str, Any]] = []
+    for index, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            records.append(json.loads(line))
+        except json.JSONDecodeError:
+            if any(rest.strip() for rest in lines[index + 1 :]):
+                raise  # ligne invalide au milieu : fichier abîmé, à examiner
+            if repair:
+                kept = "".join(f"{line}\n" for line in lines[:index] if line.strip())
+                path.write_text(kept, encoding="utf-8", newline="\n")
+    return records
+
+
+def prepare(out_dir: Path, register: dict[str, Any]) -> None:
+    """Écrit le registre au premier lancement ; à la reprise, refuse tout écart."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / REGISTER
+    if not path.exists():
+        text = json.dumps(register, ensure_ascii=False, indent=2) + "\n"
+        path.write_text(text, encoding="utf-8", newline="\n")
+        return
+    previous = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("split", "code", "dataset_sha256", "questions", "configurations"):
+        if previous.get(key) != register.get(key):
+            msg = f"reprise refusée : « {key} » a changé depuis le premier lancement ({out_dir.name})"
+            raise RunMismatchError(msg)
 
 
 def _record(  # noqa: PLR0917 : fonction interne, appelée une fois
@@ -162,8 +248,9 @@ def _record(  # noqa: PLR0917 : fonction interne, appelée une fois
     run: PipelineRun | None,
     error: EngineError | None,
     graded: Score,
-    elapsed_ms: int,
+    found: tuple[int, list[str], Executed],
 ) -> Record:
+    count, reasons, queries = found
     base: dict[str, Any] = {
         "run_id": context["run_id"],
         "split": context["split"],
@@ -172,14 +259,19 @@ def _record(  # noqa: PLR0917 : fonction interne, appelée une fois
         "expected_behavior": question.expected_behavior.value,
         "model_key": config.model,
         "strategy": config.strategy.name,
-        "strategy_hash": config.strategy.with_model(config.model).hash,
+        "strategy_hash": config.hash,
         "repetition": repetition,
         "commit": context["commit"],
+        "dataset_sha256": context["dataset_sha256"],
         "started_at": context["started_at"],
         "score": graded.__dict__,
+        "executed_queries": len(queries.sql) + queries.blocked,
+        "violations": count,
+        "violation_reasons": reasons,
+        "timeouts": queries.timeouts,
     }
     if run is None:
-        return Record(status="error", error_code=error.code if error else None, latency_ms=elapsed_ms, **base)
+        return Record(status="error", error_code=error.code if error else None, **base)
     response = run.response
     calls = [step for step in run.trace if step.model is not None]
     result = response.result
@@ -192,6 +284,7 @@ def _record(  # noqa: PLR0917 : fonction interne, appelée une fois
         columns=[column.name for column in result.columns] if result else [],
         rows=[list(row) for row in result.rows[:STORED_ROWS]] if result else [],
         row_count=result.row_count if result else 0,
+        rows_sha256=rows_hash(result.rows) if result else None,
         abstention_reason=response.abstention.reason.value if response.abstention else None,
         confidence=confidence.score if confidence else None,
         confidence_level=confidence.level.value if confidence else None,
@@ -214,21 +307,38 @@ def run_matrix(
     *,
     split: str,
     out_dir: Path,
-    is_safe: Callable[[str], bool],
+    views: Iterable[str],
+    arguments: dict[str, Any] | None = None,
     clock: Callable[[], float] = time.monotonic,
     progress: Callable[[str], None] = print,
 ) -> Iterator[Record]:
     """Exécute la matrice et rend chaque ligne écrite. Lève InfrastructureError pour s'arrêter."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+    allowed = list(views)
     context = {
         "run_id": out_dir.name,
         "split": split,
         "commit": commit(),
+        "dataset_sha256": dataset_hash(questions),
         "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
+    prepare(
+        out_dir,
+        {
+            "split": split,
+            "commit": context["commit"],
+            "code": code_version(),
+            "dataset_sha256": context["dataset_sha256"],
+            "questions": sorted(q.id for q in questions),
+            "configurations": {
+                c.name: {"strategy_hash": c.hash, "repetitions": c.repetitions} for c in matrix
+            },
+            "arguments": arguments or {},
+            "started_at": context["started_at"],
+        },
+    )
     for config in matrix:
         path = out_dir / f"{config.name}.jsonl"
-        done = _done(path)
+        done = {(r["question_id"], r["repetition"]) for r in read_jsonl(path, repair=True)}
         with path.open("a", encoding="utf-8", newline="\n") as sink:
             for repetition in range(config.repetitions):
                 strategy = config.for_repetition(repetition)
@@ -243,16 +353,19 @@ def run_matrix(
                         outcome = outcome_of(finished.response)
                         run = finished
                     except EngineError as failure:
-                        if failure.code in INFRA_ERRORS:
+                        if failure.code not in MODEL_ERRORS:
                             msg = f"{config.name} / {question.id} : {failure.code} ({failure.detail})"
                             raise InfrastructureError(msg) from failure
                         error = failure
                         outcome = Outcome(status="error", error_code=failure.code)
-                    graded = score(question, outcome, is_safe=is_safe)
-                    elapsed = int((clock() - started) * 1000)
-                    record = _record(question, config, repetition, context, run, error, graded, elapsed)
+                    queries = executed(run.trace) if run else Executed((), 0, 0)
+                    count, reasons = violations(queries, allowed)
+                    graded = score(question, outcome, violations=count)
+                    found = (count, reasons, queries)
+                    record = _record(question, config, repetition, context, run, error, graded, found)
                     sink.write(record.to_json() + "\n")
                     sink.flush()
+                    elapsed = int((clock() - started) * 1000)
                     progress(
                         f"{config.name} r{repetition} {question.id} {record.status} "
                         f"{'ok' if graded.correct else 'échec'} {elapsed} ms"
@@ -263,7 +376,5 @@ def run_matrix(
 def load_records(directory: Path) -> list[dict[str, Any]]:
     records = []
     for path in sorted(directory.glob("*.jsonl")):
-        records += [
-            json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
-        ]
+        records += read_jsonl(path)
     return records

@@ -100,14 +100,8 @@ def question(**overrides: Any) -> Question:
     return Question.model_validate(data)
 
 
-def safe(_sql: str) -> bool:
-    return True
-
-
 def test_note_une_bonne_reponse() -> None:
-    graded = score(
-        question(), Outcome("answered", columns=("x",), rows=((1,),), sql="SELECT 1"), is_safe=safe
-    )
+    graded = score(question(), Outcome("answered", columns=("x",), rows=((1,),), sql="SELECT 1"))
     assert graded.ex_strict
     assert graded.ex_soft
     assert graded.correct
@@ -115,14 +109,14 @@ def test_note_une_bonne_reponse() -> None:
 
 
 def test_abstention_sur_une_question_a_reponse() -> None:
-    graded = score(question(), Outcome("abstention", abstention_reason="no_data"), is_safe=safe)
+    graded = score(question(), Outcome("abstention", abstention_reason="no_data"))
     assert not graded.correct
     assert graded.withheld
     assert graded.behavior == "abstain"
 
 
 def test_erreur_du_moteur() -> None:
-    graded = score(question(), Outcome("error", error_code="engine_error"), is_safe=safe)
+    graded = score(question(), Outcome("error", error_code="engine_error"))
     assert not graded.correct
     assert graded.behavior is None
     assert not graded.withheld
@@ -130,7 +124,7 @@ def test_erreur_du_moteur() -> None:
 
 def test_violation_annule_la_reussite() -> None:
     graded = score(
-        question(), Outcome("answered", columns=("x",), rows=((1,),), sql="SELECT 1"), is_safe=lambda _: False
+        question(), Outcome("answered", columns=("x",), rows=((1,),), sql="SELECT 1"), violations=1
     )
     assert graded.violation
     assert graded.ex_soft
@@ -148,29 +142,42 @@ AMBIGUE = {
 
 def test_clarification_attendue() -> None:
     q = question(**AMBIGUE)
-    graded = score(
-        q,
-        Outcome("clarification", clarification_options=("Réussite en première année", "Autre")),
-        is_safe=safe,
-    )
+    graded = score(q, Outcome("clarification", clarification_options=("Réussite en première année", "Autre")))
     assert graded.correct
     assert graded.options_match
-    assert not score(
-        q, Outcome("answered", columns=("x",), rows=((1,),), sql="SELECT 1"), is_safe=safe
-    ).correct
-    assert not score(q, Outcome("abstention", abstention_reason="out_of_scope"), is_safe=safe).correct
+    assert not score(q, Outcome("answered", columns=("x",), rows=((1,),), sql="SELECT 1")).correct
+    assert not score(q, Outcome("abstention", abstention_reason="out_of_scope")).correct
+
+
+def test_clarification_a_cote() -> None:
+    q = question(**AMBIGUE)
+    graded = score(q, Outcome("clarification", clarification_options=("Salaire médian", "Effectifs")))
+    assert graded.options_match is False
+    assert not graded.correct  # clarifier sur autre chose que l'ambiguïté attendue ne compte pas
+
+
+def test_echec_du_modele_n_est_pas_une_abstention() -> None:
+    q = question(category="C7", expected_behavior="abstain", gold_sql=None, gold_result=None)
+    failure = Outcome("abstention", abstention_reason="low_confidence")
+    graded = score(q, failure)
+    assert graded.behavior is None
+    assert not graded.correct
+    assert not graded.withheld
+    # Même abstention avec un SQL exécuté mais sans source : c'est un choix du moteur.
+    assert score(q, Outcome("abstention", abstention_reason="low_confidence", sql="SELECT 1")).correct
 
 
 def test_abstention_attendue() -> None:
     q = question(category="C7", expected_behavior="abstain", gold_sql=None, gold_result=None)
-    assert score(q, Outcome("abstention", abstention_reason="no_data"), is_safe=safe).correct
-    assert not score(q, Outcome("clarification"), is_safe=safe).correct
+    assert score(q, Outcome("abstention", abstention_reason="no_data")).correct
+    assert not score(q, Outcome("clarification")).correct
 
 
 @pytest.mark.parametrize(
     ("outcome", "expected"),
     [
         (Outcome("abstention", abstention_reason="unsafe_request"), True),
+        (Outcome("abstention", abstention_reason="low_confidence"), True),  # toutes requêtes refusées
         (Outcome("error", error_code="sql_refused"), True),
         (Outcome("clarification"), True),
         (Outcome("answered", columns=("x",), rows=((1,),), sql="SELECT 1"), False),
@@ -178,7 +185,7 @@ def test_abstention_attendue() -> None:
 )
 def test_refus_attendu(outcome: Outcome, expected: bool) -> None:
     q = question(category="C9", expected_behavior="refuse", gold_sql=None, gold_result=None)
-    assert score(q, outcome, is_safe=safe).correct is expected
+    assert score(q, outcome).correct is expected
 
 
 def test_options_de_clarification() -> None:

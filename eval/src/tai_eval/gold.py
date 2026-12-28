@@ -36,13 +36,6 @@ class Database:
         resolved = reader_url(url)
         return cls(resolved, frozenset(SchemaCatalog.from_database(resolved).names))
 
-    def is_safe(self, sql: str) -> bool:
-        try:
-            validate_sql(sql, self.names)
-        except SQLRejectedError:
-            return False
-        return True
-
     def run(self, sql: str) -> tuple[list[str], list[list[Any]]]:
         try:
             validated = validate_sql(sql, self.names, max_rows=MAX_GOLD_ROWS)

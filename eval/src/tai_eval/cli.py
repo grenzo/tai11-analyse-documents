@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import os
 import sys
 from collections import Counter
@@ -27,7 +28,16 @@ from nl2sql.strategy import Step, StrategyError, load_strategy
 from tai_eval import report
 from tai_eval.dataset import DatasetError, Question, dumps, load, split_path
 from tai_eval.gold import Database, GoldError, with_gold
-from tai_eval.runner import RESULTS_DIR, InfrastructureError, configurations, load_records, run_matrix
+from tai_eval.runner import (
+    REGISTER,
+    RESULTS_DIR,
+    Configuration,
+    InfrastructureError,
+    RunMismatchError,
+    configurations,
+    load_records,
+    run_matrix,
+)
 from tai_eval.split import stratified_sample, write_split
 
 EXIT_INFRA = 3
@@ -45,6 +55,12 @@ def _parser() -> argparse.ArgumentParser:
     split = commands.add_parser("split", help="découper en dev / test (graine 20270127)")
     split.add_argument("file", type=Path)
     split.add_argument("--root", type=Path, default=Path("eval/dataset"))
+    split.add_argument("--force", action="store_true", help="remplacer un jeu de test déjà écrit")
+    split.add_argument(
+        "--sans-double-validation",
+        action="store_true",
+        help="accepter des questions relues par une seule personne (nombre consigné dans MANIFEST.json)",
+    )
     for name, text in (
         ("run", "matrice sur le jeu de dev"),
         ("test", "évaluation unique sur le jeu de test"),
@@ -56,9 +72,10 @@ def _parser() -> argparse.ArgumentParser:
             "--ablations", default="", help="étapes retirées à la dernière stratégie, ou « all »"
         )
         sub.add_argument("--repetitions", type=int, default=1)
-        sub.add_argument("--sample", type=int, help="sous-ensemble stratifié de N questions")
-        sub.add_argument("--only", default="", help="identifiants de questions, séparés par des virgules")
-        sub.add_argument("--run-id", help="reprendre une exécution (dossier de eval/results/)")
+        if name == "run":  # sur le test, un sous-ensemble révélerait des résultats par question
+            sub.add_argument("--sample", type=int, help="sous-ensemble stratifié de N questions")
+            sub.add_argument("--only", default="", help="identifiants de questions, séparés par des virgules")
+        sub.add_argument("--run-id", help="nom de l'exécution ; un nom existant reprend l'exécution")
         sub.add_argument("--root", type=Path, default=Path("eval/dataset"))
     rep = commands.add_parser("report", help="régénérer le rapport et les figures")
     rep.add_argument("--runs", nargs="+", type=Path, required=True)
@@ -74,6 +91,7 @@ def _check(arguments: argparse.Namespace) -> int:
     print(f"{len(questions)} questions : " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     if missing:
         print(f"{len(missing)} sans résultat de référence (tai-eval gold) : {', '.join(missing[:10])}")
+    print(f"{sum(1 for q in questions if q.double_validated)} validées par deux personnes.")
     return 0
 
 
@@ -92,7 +110,11 @@ def _split(arguments: argparse.Namespace) -> int:
     questions = load(arguments.file)
     if any(q.answerable and q.gold_result is None for q in questions):
         raise DatasetError("calculer d'abord les résultats de référence (tai-eval gold --write)")
-    manifest = write_split(questions, root=arguments.root)
+    single = sum(1 for q in questions if not q.double_validated)
+    if single and not arguments.sans_double_validation:
+        msg = f"{single} questions sans double validation (--sans-double-validation pour passer outre)"
+        raise DatasetError(msg)
+    manifest = write_split(questions, root=arguments.root, force=arguments.force)
     print(f"dev : {manifest['counts']['dev']}")  # type: ignore[index]
     print(f"test : {sum(manifest['counts']['test'].values())} questions")  # type: ignore[index]
     print(f"empreintes : {manifest['sha256']}")
@@ -116,9 +138,20 @@ def _select(questions: list[Question], arguments: argparse.Namespace) -> list[Qu
     return questions
 
 
+def _already_tested(results: Path, run_id: str, matrix: Sequence[Configuration]) -> list[str]:
+    """Configurations déjà mesurées sur le test dans une autre exécution (évaluation unique)."""
+    done: set[str] = set()
+    for path in results.glob(f"*/{REGISTER}"):
+        if path.parent.name != run_id:
+            done |= set(json.loads(path.read_text(encoding="utf-8"))["configurations"])
+    return sorted(done & {config.name for config in matrix})
+
+
 def _matrix(arguments: argparse.Namespace, *, test: bool, build: Callable[[], PipelineEngine]) -> int:
     split = "test" if test else "dev"
-    questions = _select(load(split_path(split, arguments.root)), arguments)
+    questions = load(split_path(split, arguments.root))
+    if not test:
+        questions = _select(questions, arguments)
     strategies = [load_strategy(name.strip()) for name in arguments.strategies.split(",") if name.strip()]
     ablations: list[Step] = []
     if arguments.ablations:
@@ -133,6 +166,13 @@ def _matrix(arguments: argparse.Namespace, *, test: bool, build: Callable[[], Pi
         ablations = [step for step in STEPS if step in names]
     models = [m.strip() for m in arguments.models.split(",") if m.strip()]
     matrix = configurations(models, strategies, ablations=ablations, repetitions=arguments.repetitions)
+    run_id = arguments.run_id or f"{split}-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
+    # Résultats du test à côté du jeu : la règle deny qui protège les questions les couvre aussi.
+    results = split_path("test", arguments.root).parent / "resultats" if test else RESULTS_DIR
+    out_dir = results / run_id
+    if test and (already := _already_tested(results, run_id, matrix)):
+        print(f"Mesure refusée : déjà évalué sur le jeu de test ({', '.join(already)}).", file=sys.stderr)
+        return 2
     engine = build()
     overlap = engine.examples.overlapping((q.question, q.gold_sql or "") for q in questions)
     if overlap and test:
@@ -142,8 +182,6 @@ def _matrix(arguments: argparse.Namespace, *, test: bool, build: Callable[[], Pi
         engine.exclude_examples = tuple(sorted({example for example, _ in overlap}))
         print(f"{len(engine.exclude_examples)} exemples écartés (trop proches de questions de dev).")
     database = Database.connect()
-    run_id = arguments.run_id or f"{split}-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
-    out_dir = RESULTS_DIR / run_id
     quiet = test  # jeu de test : aucune sortie par question
     try:
         for _ in run_matrix(
@@ -152,10 +190,14 @@ def _matrix(arguments: argparse.Namespace, *, test: bool, build: Callable[[], Pi
             matrix,
             split=split,
             out_dir=out_dir,
-            is_safe=database.is_safe,
+            views=database.names,
+            arguments={"ablations": ablations, "run": run_id},
             progress=(lambda _line: None) if quiet else print,
         ):
             pass
+    except RunMismatchError as error:
+        print(f"Erreur : {error}. Choisir un autre --run-id.", file=sys.stderr)
+        return 2
     except InfrastructureError as error:
         print(f"Arrêt : {error}. Relancer avec --run-id {run_id} pour reprendre.", file=sys.stderr)
         return EXIT_INFRA
@@ -206,7 +248,7 @@ def main(
         if arguments.command in {"run", "test"}:
             return _matrix(arguments, test=arguments.command == "test", build=build)
         return _report(arguments)
-    except (DatasetError, GoldError, StrategyError, FileNotFoundError) as error:
+    except (DatasetError, GoldError, StrategyError, report.ReportError, FileNotFoundError) as error:
         print(f"Erreur : {error}", file=sys.stderr)
         return 2
 
