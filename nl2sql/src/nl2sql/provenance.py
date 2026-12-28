@@ -8,6 +8,9 @@ principale, on en dérive des requêtes de provenance, sans rien demander au LLM
   `page` ;
 - un SELECT sans agrégat garde aussi son tri et sa limite (le « top 5 » cite ses cinq
   lignes) ; un SELECT agrégé cite toutes les lignes qui passent ses filtres ;
+- `personnels` et `recherche_innovation` réunissent sur une ligne des rubriques de pages
+  différentes, et leur colonne `page` n'est que la première : la page citée est celle des
+  rubriques dont la requête utilise les colonnes (`INDICATORS`), lue dans `indicateurs` ;
 - la vue `documents` (sans colonne `page`) cite la page 1, la couverture de la fiche ;
 - seul le niveau le plus externe qui produit des sources est cité : pour « l'école qui a
   le maximum », la ligne retenue, et non toutes celles qu'a parcourues la sous-requête.
@@ -37,7 +40,7 @@ from sqlglot.errors import SqlglotError
 from nl2sql.contract import Source
 from nl2sql.engine import DATABASE_MESSAGE, DatabaseUnavailableError
 from nl2sql.sandbox import INFRASTRUCTURE_CODES, QueryResult, SandboxError
-from nl2sql.schema import SchemaCatalog
+from nl2sql.schema import SCHEMA, SchemaCatalog
 from nl2sql.validator import DIALECT, SQLRejectedError, ValidatedSQL, validate_sql
 
 logger = logging.getLogger(__name__)
@@ -46,6 +49,39 @@ MAX_SOURCES = 20
 MAX_QUERIES = 6
 _DOC = "prov_document_id"
 _PAGE = "prov_page"
+
+_FACT = "prov_fait"
+# Rubriques (source, code) d'où vient chaque colonne des vues à une ligne par fiche dont les
+# rubriques s'étalent sur plusieurs pages. À tenir à jour avec la définition des vues (migrations) ;
+# un test vérifie qu'aucune colonne ne manque.
+INDICATORS: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {
+    "personnels": {
+        "enseignants_chercheurs": (("cti", "I.18.a"),),
+        "enseignants_chercheurs_etp": (("cti", "I.18.b"),),
+        "enseignants_sans_recherche": (("cti", "I.17.a"),),
+        "enseignants_sans_recherche_etp": (("cti", "I.17.b"),),
+        "intervenants_socioeco_moins_64h": (("cti", "I.19"),),
+        "intervenants_socioeco_64h_et_plus": (("cti", "I.19"),),
+        "intervenants_enseignement_moins_64h": (("cti", "I.20"),),
+        "intervenants_enseignement_64h_et_plus": (("cti", "I.20"),),
+        "intervenants_recherche_moins_64h": (("cti", "I.21"),),
+        "intervenants_recherche_64h_et_plus": (("cti", "I.21"),),
+    },
+    "recherche_innovation": {
+        "chercheurs_permanents": (("cti", "III.1"),),
+        "hdr": (("cti", "III.2"),),
+        "doctorants": (("cti", "III.3"),),
+        "doctorants_cotutelle": (("cti", "III.4"),),
+        "theses_soutenues": (("cti", "III.5"),),
+        "unites_recherche": (("cti", "III.6"),),
+        "createurs_entreprise_3_ans": (("cti", "VI.2"), ("defi", "IV.3")),
+        "etudiants_entrepreneurs": (("cti", "VI.4"),),
+        "brevets": (("defi", "II.4"),),
+        "startups": (("defi", "II.5"),),
+        "heures_projet_min": (("defi", "IV.2"),),
+        "ects_projet": (("defi", "IV.2"),),
+    },
+}
 
 Executor = Callable[[ValidatedSQL], QueryResult]
 
@@ -72,8 +108,48 @@ def _aggregated(select: exp.Select) -> bool:
     )
 
 
+def _indicators(select: exp.Select, view: str, alias: str) -> list[tuple[str, str]]:
+    """Rubriques des colonnes de `view` que `select` utilise ; vide si la page de la vue suffit."""
+    columns = INDICATORS.get(view, {})
+    if any(projection.is_star for projection in select.expressions):
+        used = set(columns)
+    else:
+        used = {column.name for column in select.find_all(exp.Column) if column.table in ("", alias)}
+    return sorted({code for name in used & set(columns) for code in columns[name]})
+
+
+def _fact_page(outer: exp.Select, indicators: list[tuple[str, str]]) -> exp.Select:
+    """Remplace la page de la vue par celle de chaque rubrique citée (à défaut, garde la première)."""
+
+    def fact(name: str) -> exp.Column:
+        return exp.column(name, table=_FACT)
+
+    codes = exp.or_(
+        *(
+            exp.and_(
+                fact("source").eq(exp.Literal.string(source)),
+                fact("indicateur_code").eq(exp.Literal.string(code)),
+            )
+            for source, code in indicators
+        )
+    )
+    matching = exp.and_(
+        fact("document_id").eq(exp.column(_DOC)), fact("valeur_num").is_(exp.null()).not_(), codes
+    )
+    page = exp.func("coalesce", fact("page"), exp.column(_PAGE)).as_(_PAGE)
+    return outer.select(exp.column(_DOC), page, append=False).join(
+        exp.table_("indicateurs", db=SCHEMA, alias=_FACT), on=matching, join_type="left"
+    )
+
+
 def _piece(
-    select: exp.Select, alias: str, has_page: bool, with_: exp.With | None, within: exp.Select | None
+    select: exp.Select,
+    alias: str,
+    *,
+    has_page: bool,
+    with_: exp.With | None,
+    within: exp.Select | None,
+    indicators: list[tuple[str, str]],
 ) -> exp.Select:
     document = exp.column("document_id", table=alias).as_(_DOC)
     page = (exp.column("page", table=alias) if has_page else exp.Literal.number(1)).as_(_PAGE)
@@ -93,6 +169,8 @@ def _piece(
         .from_(inner.subquery("provenance"))
         .order_by(exp.column(_DOC), exp.column(_PAGE))
     )
+    if indicators:
+        outer = _fact_page(outer, indicators)
     if within is not None:
         outer = outer.where(exp.In(this=exp.column(_DOC), query=within.copy().subquery()))
     if with_ is not None:
@@ -121,6 +199,7 @@ def provenance_queries(
         return []
     with_ = tree.args.get("with_")
     ctes = {cte.alias_or_name for cte in tree.find_all(exp.CTE)}
+    facts = catalog.view("indicateurs") is not None
     queries: list[tuple[int, str]] = []
     for select in tree.find_all(exp.Select):
         from_ = select.args.get("from_")
@@ -133,7 +212,16 @@ def provenance_queries(
             view = catalog.view(source.name)
             if view is None or view.column("document_id") is None:
                 continue
-            piece = _piece(select, source.alias_or_name, view.column("page") is not None, with_, within)
+            indicators = _indicators(select, view.name, source.alias_or_name) if facts else []
+            has_page = view.column("page") is not None
+            piece = _piece(
+                select,
+                source.alias_or_name,
+                has_page=has_page,
+                with_=with_,
+                within=within,
+                indicators=indicators,
+            )
             entry = (_depth(select), piece.sql(dialect=DIALECT))
             if entry not in queries:
                 queries.append(entry)

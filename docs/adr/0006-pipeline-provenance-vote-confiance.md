@@ -25,6 +25,8 @@ Le pipeline doit enchaîner des étapes activables une à une (F13), décrites p
 
 Pour chaque `SELECT` qui lit une vue munie de `document_id`, une requête garde les mêmes sources, jointures et filtres et rend `document_id` et `page`. Un `SELECT` sans agrégat garde son tri et sa limite (le « top 5 » cite ses cinq lignes) ; un `SELECT` agrégé cite les lignes qui passent ses filtres ; la vue `documents` cite la couverture (page 1). Seul le niveau le plus externe qui produit des sources est retenu. Chaque requête dérivée repasse par le validateur et le bac à sable. Au-delà de 20 couples (document, page), seuls les premiers sont cités et l'avertissement `sources_truncated` le dit.
 
+*(Précisé le 28/12/2026.)* Les vues `personnels` et `recherche_innovation` réunissent sur une ligne des rubriques de pages différentes ; leur colonne `page` ne donne que la première, et 181 cellules sur 548 étaient citées à une mauvaise page (écart de 1 à 7 pages). La page citée est désormais celle des rubriques dont la requête utilise les colonnes, lue dans `indicateurs`. Contrôle : pour 37 questions du banc dont la réponse figure telle quelle dans la fiche, la valeur se trouve bien dans la page citée. Reste 4 cellules de `effectifs` et `international` où un tableau déborde sur une autre page.
+
 ### 2. Vote : signature du résultat exécuté
 
 Les candidates sont groupées par l'empreinte de leur résultat (lignes triées, nombres arrondis à 10⁻⁶), et non par leur texte SQL : deux requêtes différentes qui rendent les mêmes lignes sont d'accord. Le plus grand groupe l'emporte ; à égalité, celui de la première candidate (température 0). Le nombre de candidates d'accord alimente `confidence.signals`.
