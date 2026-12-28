@@ -20,6 +20,7 @@ Définition de « fini » : `SPEC.md` (exigences F1–F53, NF1–NF17). Plan et 
 - Interface, docs, messages d'erreur et docstrings en français ; identifiants en anglais.
 - Toute décision structurante : un ADR court dans `docs/adr/NNNN-titre.md` + ligne dans `docs/adr/README.md`.
 - Toute affirmation de fiabilité s'appuie sur le banc, avec IC 95 %.
+- Toute action qui demande un humain (compte, paiement, contact, décision, geste sur le serveur) va dans `docs/a-faire-par-l-equipe.md`, mis à jour dans la PR qui la fait apparaître ou la règle.
 - Avant une PR : subagent `spec-reviewer` ; pour SQL, prompts, auth, secrets : `security-reviewer`.
 - Le contrat `nl2sql/src/nl2sql/contract.py` est l'interface entre binômes : tout changement met à jour `docs/api/openapi-v1.json` et SPEC §8.1.
 
