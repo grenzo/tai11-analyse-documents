@@ -25,6 +25,7 @@ from llm_fakes import (
 from pydantic import BaseModel
 
 from tai_llm import (
+    HttpRequest,
     HttpResponse,
     LLMOutputError,
     LLMUnavailableError,
@@ -271,6 +272,68 @@ def test_provider_quota_with_a_long_retry_after_is_a_quota_error(tmp_path: Path)
     assert len(transport.requests) == 1
 
 
+def test_a_provider_refusal_is_remembered_until_retry_after(tmp_path: Path) -> None:
+    """Retenu dans le journal : un second processus n'interroge pas non plus le fournisseur."""
+    clock = FakeClock()
+    transport = FakeTransport(error_response(429, headers={"retry-after": "3600"}), openai_response())
+    with pytest.raises(QuotaExceededError):
+        make_client(tmp_path, transport, clock=clock).complete("m", MESSAGES)
+    clock.now += 600
+    other = make_client(tmp_path, transport, clock=clock)
+    with pytest.raises(QuotaExceededError) as info:
+        other.complete("m", MESSAGES)
+    assert (info.value.limit, info.value.retry_after_s) == ("fournisseur", 3000)
+    assert len(transport.requests) == 1
+    clock.now += 3001
+    assert other.complete("m", MESSAGES).text
+    assert len(transport.requests) == 2
+
+
+def test_an_absurd_retry_after_blocks_one_day_at_most(tmp_path: Path) -> None:
+    clock = FakeClock()
+    transport = FakeTransport(error_response(429, headers={"retry-after": "1e12"}), openai_response())
+    client = make_client(tmp_path, transport, clock=clock)
+    with pytest.raises(QuotaExceededError):
+        client.complete("m", MESSAGES)
+    clock.now += 86_401
+    assert client.complete("m", MESSAGES).text
+
+
+def test_all_sends_of_a_call_share_one_deadline(tmp_path: Path) -> None:
+    """timeout_s (60) + max_wait_s (30) : la reprise n'a que le reste, et il n'y en a pas de troisième."""
+    clock = FakeClock()
+    timeouts: list[float] = []
+
+    def slow(request: HttpRequest) -> HttpResponse:
+        timeouts.append(request.timeout_s)
+        clock.now += request.timeout_s
+        raise TransportError("délai dépassé")
+
+    start = clock.now
+    client = make_client(tmp_path, FakeTransport(), clock=clock)
+    client._transport = slow
+    with pytest.raises(LLMUnavailableError, match="échec après 2 envoi"):
+        client.complete("m", MESSAGES)
+    assert timeouts == [60.0, 29.0]
+    assert clock.now - start == 90.0
+
+
+def test_key_is_masked_in_local_variables(tmp_path: Path) -> None:
+    client = make_client(tmp_path, FakeTransport())
+    provider = client.config.providers["test"]
+    assert SECRET not in repr(client._api_key("test", provider))
+
+    client._env = {KEY_ENV: SECRET + "\u00e9"}
+    with pytest.raises(LLMUnavailableError) as info:
+        client.complete("m", MESSAGES)
+    frame = info.value.__traceback__
+    while frame is not None:
+        if "tai_llm" in frame.tb_frame.f_code.co_filename:
+            shown = {name: repr(value) for name, value in frame.tb_frame.f_locals.items()}
+            assert SECRET not in str(shown), frame.tb_frame.f_code.co_name
+        frame = frame.tb_next
+
+
 def test_rejected_key_is_not_retried(tmp_path: Path) -> None:
     transport = FakeTransport(error_response(401, "Invalid API Key"))
     with pytest.raises(LLMUnavailableError) as info:
@@ -441,6 +504,8 @@ def test_extra_body_is_sent_but_cannot_override_the_request(tmp_path: Path) -> N
     assert transport.body()["reasoning_effort"] == "low"
     with pytest.raises(ValueError, match="extra_body"):
         make_config(extra_body={"messages": []})
+    with pytest.raises(ValueError, match="service_tier"):  # champ inconnu : refusé d'office
+        make_config(extra_body={"service_tier": "flex"})
 
 
 # --- API Messages d'Anthropic ----------------------------------------------------------------

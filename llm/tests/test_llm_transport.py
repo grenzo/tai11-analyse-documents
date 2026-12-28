@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import socket
 import threading
+import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, ClassVar
@@ -26,6 +28,15 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "100")
             self.end_headers()
             self.wfile.write(b"0123456789")
+            return
+        if self.path == "/goutte":
+            self.send_response(200)
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            with contextlib.suppress(OSError):
+                for _ in range(40):
+                    self.wfile.write(b"x")
+                    time.sleep(0.1)
             return
         if self.path == "/redirection":
             self.send_response(307)
@@ -121,6 +132,15 @@ def test_badly_encoded_header_never_exposes_the_key(server: str) -> None:
     assert "sk-test" not in repr(info.value)
     assert info.value.__cause__ is None
     assert info.value.__context__ is None
+
+
+def test_a_trickling_response_is_cut_at_the_deadline(server: str) -> None:
+    """Chaque octet arrive bien avant le délai d'urllib : seul le délai total arrête la lecture."""
+    request = HttpRequest(url=f"{server}/goutte", headers={}, body=b"{}", timeout_s=0.5)
+    started = time.monotonic()
+    with pytest.raises(TransportError, match="trop lente"):
+        urllib_transport(request)
+    assert time.monotonic() - started < 2
 
 
 def test_environment_proxy_is_ignored_on_request(server: str, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -7,20 +7,24 @@
   (une clé mal encodée apparaît en entier dans une `UnicodeEncodeError`).
 - Sans `use_proxy`, le mandataire de l'environnement est ignoré : les prompts d'un
   modèle local ne partent pas vers un proxy.
+- `timeout_s` borne aussi la lecture entière du corps : le délai d'urllib vaut pour chaque
+  lecture, et un serveur qui envoie un octet de temps en temps tiendrait l'appel ouvert.
 """
 
 from __future__ import annotations
 
 import http.client
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from email.message import Message as HeaderMessage
-from typing import IO
+from typing import IO, Any
 from urllib.parse import urlsplit
 
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+_CHUNK_BYTES = 64 * 1024
 
 
 class TransportError(Exception):
@@ -79,21 +83,27 @@ def _headers(raw: HeaderMessage | None) -> dict[str, str]:
     return {name.lower(): value for name, value in raw.items()} if raw is not None else {}
 
 
-def _read(stream: IO[bytes]) -> bytes:
-    body = stream.read(MAX_RESPONSE_BYTES + 1)
-    if len(body) > MAX_RESPONSE_BYTES:
-        msg = f"réponse de plus de {MAX_RESPONSE_BYTES} octets"
-        raise TransportError(msg, retryable=False)
+def _read(stream: Any, deadline: float) -> bytes:
+    """Corps entier, par morceaux (`read1` rend la main à chaque réception) jusqu'à l'échéance."""
+    body = bytearray()
+    while chunk := stream.read1(_CHUNK_BYTES):
+        body += chunk
+        if len(body) > MAX_RESPONSE_BYTES:
+            msg = f"réponse de plus de {MAX_RESPONSE_BYTES} octets"
+            raise TransportError(msg, retryable=False)
+        if time.monotonic() > deadline:
+            raise TransportError("réponse trop lente : délai dépassé pendant la lecture")
     remaining = getattr(stream, "length", None)  # http.client : octets annoncés et non reçus
     if isinstance(remaining, int) and remaining > 0:
         raise TransportError("réponse tronquée : connexion fermée avant la fin")
-    return body
+    return bytes(body)
 
 
 def urllib_transport(request: HttpRequest) -> HttpResponse:
     """Envoie un POST ; toute réponse HTTP, erreur comprise, est renvoyée, jamais levée."""
     if urlsplit(request.url).scheme not in {"http", "https"}:
         raise TransportError("schéma d'URL non autorisé", retryable=False)
+    deadline = time.monotonic() + request.timeout_s
     try:
         prepared = urllib.request.Request(  # noqa: S310 — schéma vérifié juste au-dessus
             request.url, data=request.body, headers=dict(request.headers), method="POST"
@@ -101,10 +111,10 @@ def urllib_transport(request: HttpRequest) -> HttpResponse:
         if not prepared.has_header("User-agent"):  # urllib normalise ainsi la casse
             prepared.add_header("User-Agent", USER_AGENT)
         with _opener(request.use_proxy).open(prepared, timeout=request.timeout_s) as response:
-            return HttpResponse(response.status, _headers(response.headers), _read(response))
+            return HttpResponse(response.status, _headers(response.headers), _read(response, deadline))
     except urllib.error.HTTPError as error:
         with error:
-            return HttpResponse(error.code, _headers(error.headers), _read(error))
+            return HttpResponse(error.code, _headers(error.headers), _read(error, deadline))
     except TransportError:
         raise
     except (OSError, http.client.HTTPException) as error:  # URLError, délai, connexion, réponse tronquée

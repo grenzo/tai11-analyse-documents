@@ -44,6 +44,10 @@ CREATE TABLE IF NOT EXISTS calls (
 );
 CREATE INDEX IF NOT EXISTS calls_model_ts ON calls (model_key, ts);
 CREATE INDEX IF NOT EXISTS calls_provider_ts ON calls (provider, ts);
+CREATE TABLE IF NOT EXISTS blocks (
+    model_key TEXT PRIMARY KEY,
+    until REAL NOT NULL
+);
 """
 
 
@@ -92,6 +96,13 @@ class LedgerTransaction:
                 (since, provider),
             ).fetchone()
         return float(row[0])
+
+    def blocked_until(self, model_key: str) -> float | None:
+        """Fin du refus annoncé par le fournisseur (`Retry-After`), ou None."""
+        row = self._connection.execute(
+            "SELECT until FROM blocks WHERE model_key = ?", (model_key,)
+        ).fetchone()
+        return None if row is None else float(row[0])
 
     def insert(
         self,
@@ -190,6 +201,15 @@ class UsageLedger:
                     detail,
                     row_id,
                 ),
+            )
+
+    def block(self, model_key: str, until: float) -> None:
+        """Retient un 429 du fournisseur, pour tous les processus : inutile de le réinterroger avant."""
+        with self._connect() as connection:
+            connection.execute(
+                "INSERT INTO blocks (model_key, until) VALUES (?, ?) "
+                "ON CONFLICT (model_key) DO UPDATE SET until = excluded.until",
+                (model_key, until),
             )
 
     def purge(self, before: float) -> int:

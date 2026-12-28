@@ -39,6 +39,7 @@ Le fichier [`src/tai_llm/models.toml`](src/tai_llm/models.toml) décrit les four
 
 - **Ajouter un modèle** chez un fournisseur déjà décrit : une table `[models.<clé>]` avec `provider`, `model`, les limites et les prix. Les prix sont **obligatoires** : une offre gratuite écrit `0`. Sans cela, un modèle payant passerait sous un plafond à 0 $.
 - **Ajouter un fournisseur** compatible OpenAI : une table `[providers.<nom>]` (`base_url`, `api_key_env`), puis la clé dans `.env`.
+- **Régler un modèle** : `extra_body` n'admet que des paramètres d'échantillonnage et de raisonnement (liste blanche dans `config.py`).
 
 | Variable | Rôle | Défaut |
 |---|---|---|
@@ -71,7 +72,11 @@ Le plafond n'est donc pas dépassé tant que le fournisseur respecte `max_tokens
 | `requests_per_day`, `tokens_per_day` | 24 h glissantes | refus immédiat (`QuotaExceededError`) |
 | `daily_budget_usd` du fournisseur, puis plafond global | 24 h glissantes | refus immédiat, **avant tout envoi** |
 | `requests_per_minute`, `tokens_per_minute` | 60 s glissantes | attente, puis refus si elle dépasse `max_wait_s` |
-| HTTP 429 du fournisseur | — | reprise si `Retry-After` ≤ `max_wait_s`, sinon refus |
+| HTTP 429 du fournisseur | — | reprise si `Retry-After` ≤ `max_wait_s`, sinon refus, retenu dans le journal : aucun processus ne réinterroge ce modèle avant l'échéance (24 h au plus) |
+
+**Durée d'un appel** : tous les envois tiennent dans `timeout_s` + `max_wait_s` (90 s par défaut), lecture du corps comprise. L'attente du limiteur avant le premier envoi (`max_wait_s` au plus) s'y ajoute. Reste possible : un serveur qui distille ses en-têtes octet par octet.
+
+**Un journal par système** : ne pas partager `usage.sqlite3` entre l'hôte Windows et un conteneur (montage `.:/workspace`), car le verrouillage de SQLite n'y est pas fiable et le plafond pourrait être dépassé. Garder `TAI_LLM_STATE_DIR` hors du dépôt, ce que fait la valeur par défaut ; chaque côté a alors son propre journal, donc son propre plafond.
 
 Comment le plafond s'applique :
 

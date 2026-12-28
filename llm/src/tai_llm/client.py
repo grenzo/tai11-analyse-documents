@@ -29,12 +29,12 @@ import logging
 import os
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, SecretStr, ValidationError
 
 from tai_llm.adapters import (
     Parsed,
@@ -93,6 +93,19 @@ def _retry_after(headers: Mapping[str, str]) -> float | None:
 
 def _usable(completion: Completion) -> bool:
     return bool(completion.text.strip()) and completion.finish_reason not in TRUNCATED
+
+
+def _printable(secret: SecretStr) -> bool:
+    return all(0x21 <= ord(char) <= 0x7E for char in secret.get_secret_value())
+
+
+def _blocked(tx: LedgerTransaction, model_key: str, now: float) -> QuotaExceededError | None:
+    """Refus 429 du fournisseur encore en vigueur, retenu par un appel précédent."""
+    until = tx.blocked_until(model_key)
+    if until is None or until <= now:
+        return None
+    detail = f"{model_key} : le fournisseur a refusé (HTTP 429), réessayer dans {until - now:.0f} s"
+    return QuotaExceededError(detail, limit="fournisseur", retry_after_s=until - now)
 
 
 @dataclass
@@ -300,8 +313,8 @@ class LLMClient:
                 cost_usd=reserved_cost * sends.billable,
                 detail=getattr(error, "code", type(error).__name__),
             )
-            if refused:
-                logger.warning("appel refusé par le fournisseur (%s) : %s", model_key, error)
+            if isinstance(error, QuotaExceededError):
+                self._remember_refusal(model_key, error)
             raise
         latency_ms = round((self._monotonic() - started) * 1000)
         tokens_in = bound_in if parsed.tokens_in is None else parsed.tokens_in
@@ -344,14 +357,15 @@ class LLMClient:
             self.cache.put(key, self._to_cache(completion))
         return completion, key
 
-    def _api_key(self, provider_name: str, provider: ProviderConfig) -> str | None:
+    def _api_key(self, provider_name: str, provider: ProviderConfig) -> SecretStr | None:
+        """Clé enveloppée : une trace d'erreur qui affiche les variables locales la montre masquée."""
         if provider.api_key_env is None:
             return None
-        value = self._env.get(provider.api_key_env, "").strip()
+        value = SecretStr(self._env.get(provider.api_key_env, "").strip())
         if not value:
             msg = f"clé absente pour {provider_name} : définir {provider.api_key_env} dans .env"
             raise LLMUnavailableError(msg)
-        if not all(0x21 <= ord(char) <= 0x7E for char in value):
+        if not _printable(value):
             msg = (
                 f"clé invalide dans {provider.api_key_env} : seuls les caractères ASCII imprimables "
                 "sont admis (espace ou caractère invisible collé avec la clé ?)"
@@ -369,7 +383,7 @@ class LLMClient:
             now = self._clock()
             wait, limit = 0.0, ""
             with self.ledger.transaction() as tx:
-                refusal = self._refusal(
+                refusal = _blocked(tx, model_key, now) or self._refusal(
                     tx, now=now, model_key=model_key, model=model, provider=provider, tokens=tokens, cost=cost
                 )
                 if refusal is None:
@@ -465,6 +479,11 @@ class LLMClient:
         wait = _until(minute.oldest, MINUTE, now) or 0.0
         return wait + 0.001, ", ".join(limits)
 
+    def _remember_refusal(self, model_key: str, error: QuotaExceededError) -> None:
+        logger.warning("appel refusé par le fournisseur (%s) : %s", model_key, error)
+        if error.retry_after_s:
+            self.ledger.block(model_key, self._clock() + min(error.retry_after_s, DAY))
+
     def _pause(self, seconds: float) -> None:
         self._sleep(seconds)
         self.waited_s += seconds
@@ -480,17 +499,23 @@ class LLMClient:
         *,
         structured: bool,
     ) -> HttpResponse:
-        """Réponse 2xx, ou 400 portant une sortie structurée refusée (`rejected_output`)."""
+        """Réponse 2xx, ou 400 portant une sortie structurée refusée (`rejected_output`).
+
+        L'ensemble des envois tient dans `timeout_s` + `max_wait_s` : chaque reprise n'a que le reste.
+        """
         attempt = 0
+        deadline = self._monotonic() + provider.timeout_s + self.config.max_wait_s
         while True:
             try:
-                response = self._transport(request)
+                left = deadline - self._monotonic()
+                response = self._transport(replace(request, timeout_s=min(provider.timeout_s, left)))
             except TransportError as error:
                 sends.billable += 1  # le fournisseur a pu générer avant l'interruption
-                if not error.retryable or attempt >= provider.max_retries:
+                delay = float(2**attempt)
+                late = self._monotonic() + delay >= deadline
+                if not error.retryable or attempt >= provider.max_retries or late:
                     msg = f"{provider_name} : échec après {attempt + 1} envoi(s) : {error}"
                     raise LLMUnavailableError(msg) from None
-                delay = float(2**attempt)
             else:
                 if 200 <= response.status < 300:
                     return response
@@ -499,10 +524,10 @@ class LLMClient:
                 if response.status >= 500:
                     sends.billable += 1
                 retry_after = _retry_after(response.headers)
-                too_long = retry_after is not None and retry_after > self.config.max_wait_s
+                delay = retry_after if retry_after is not None else float(2**attempt)
+                too_long = delay > self.config.max_wait_s or self._monotonic() + delay >= deadline
                 if response.status not in _RETRYABLE or attempt >= provider.max_retries or too_long:
                     raise self._http_error(provider_name, provider, response, retry_after)
-                delay = retry_after if retry_after is not None else float(2**attempt)
             self._pause(delay)
             attempt += 1
 
