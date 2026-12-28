@@ -1,0 +1,27 @@
+{
+  "description": "Notation des 20 réponses du prototype (mesure « avant »), selon la règle de baseline_questions.json. Le protocole (§8) demande deux annotateurs : seule la première notation est faite ; la seconde, par un membre de l'équipe, reste à faire (docs/reste-a-faire.md).",
+  "annotateur_1": "Claude Code, 28/12/2026, pré-notation",
+  "annotateur_2": null,
+  "notes": {
+    "B01": {"note": "correct", "motif": "124, la valeur attendue."},
+    "B02": {"note": "faux", "motif": "Annonce 212 → 218 (+6) au lieu de 86 → 84 (−2) : mauvais indicateur."},
+    "B03": {"note": "faux", "motif": "Nice, Lille, Nantes avec 218, 154, 131 au lieu de Sorbonne 159, Lille 137, Marseille 124."},
+    "B04": {"note": "partiel", "motif": "Lyon 6 est juste ; Nice (32) et Montpellier (10) déclarés absents à tort."},
+    "B05": {"note": "correct", "motif": "32,77 %."},
+    "B06": {"note": "échec", "motif": "Erreur : un validateur du prototype refuse une requête pourtant correcte sur 4 écoles."},
+    "B07": {"note": "correct", "motif": "Marseille, 1 520 étudiants ; le piège des fichiers mal nommés n'a pas joué."},
+    "B08": {"note": "échec", "motif": "Erreur : aucun SQL accepté après 3 tentatives (famille de tables D*)."},
+    "B09": {"note": "correct", "motif": "50 apprenants."},
+    "B10": {"note": "correct", "motif": "Baisse de 90,85 % à 88,20 %."},
+    "B11": {"note": "échec", "motif": "Erreur : même validateur que B06, qui refuse une somme sur 3 écoles."},
+    "B12": {"note": "correct", "motif": "420 heures."},
+    "B13": {"note": "échec", "motif": "Erreur : même validateur que B06."},
+    "B14": {"note": "échec", "motif": "Erreur : la requête générée commence par un commentaire, refusé par le garde-fou."},
+    "B15": {"note": "faux", "motif": "Valeurs justes (4 et 4) mais conclut « a changé » à partir d'une soustraction sans objet qui donne des effectifs négatifs."},
+    "B16": {"note": "correct", "motif": "22 doctorants."},
+    "B17": {"note": "partiel", "motif": "Donne 5,13 ans mais dit ne pas pouvoir l'attribuer à Nantes (requête sans filtre d'école)."},
+    "B18": {"note": "échec", "motif": "Erreur : un validateur impose les 16 écoles du réseau et refuse l'ENSIM, pourtant nommée."},
+    "B19": {"note": "échec", "motif": "Erreur sans message à l'usager ; l'absence de fiche 2025 n'est pas signalée."},
+    "B20": {"note": "faux", "motif": "Invente 95,4 % pour une question hors périmètre (le chiffre est un taux de réussite en 5e année)."}
+  }
+}
