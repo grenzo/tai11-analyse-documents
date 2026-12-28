@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 CONFIG_ENV = "TAI_LLM_CONFIG"
+MAX_WAIT_ENV = "TAI_LLM_MAX_WAIT_S"  # remplace max_wait_s : le banc patiente plus qu'un usager
 _ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 # Champs que `extra_body` ne peut pas fixer : ils déterminent ce qui est envoyé, facturé,
 # conservé chez le fournisseur ou mis en cache.
@@ -195,7 +196,10 @@ def load_config(path: Path | None = None, env: Mapping[str, str] | None = None) 
             text = resources.files("tai_llm").joinpath("models.toml").read_text(encoding="utf-8")
         else:
             text = path.read_text(encoding="utf-8")
-        return LLMConfig.model_validate(tomllib.loads(text))
+        values = tomllib.loads(text)
+        if env.get(MAX_WAIT_ENV):
+            values["max_wait_s"] = env[MAX_WAIT_ENV]
+        return LLMConfig.model_validate(values)
     except (OSError, tomllib.TOMLDecodeError, ValidationError) as error:
         msg = f"configuration LLM invalide ({source}) : {error}"
         raise ConfigError(msg) from error

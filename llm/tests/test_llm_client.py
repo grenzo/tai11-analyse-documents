@@ -205,6 +205,7 @@ def test_minute_limit_waits_then_proceeds(tmp_path: Path) -> None:
         client.complete("m", question(index))
     assert len(transport.requests) == 3
     assert sum(clock.sleeps) == pytest.approx(60, abs=0.01)
+    assert client.waited_s == pytest.approx(60, abs=0.01)  # déductible de la latence par le banc
 
 
 def test_minute_limit_refuses_when_the_wait_is_too_long(tmp_path: Path) -> None:

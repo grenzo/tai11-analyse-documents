@@ -190,7 +190,8 @@ class Record:
     tokens_in: int = 0
     tokens_out: int = 0
     cost_usd: float = 0.0
-    latency_ms: int = 0
+    latency_ms: int = 0  # attentes du limiteur déduites
+    waited_ms: int = 0  # attentes des limites de débit et des reprises
     llm_calls: int = 0
     cached_calls: int = 0
     system_fingerprints: list[str] = field(default_factory=list)
@@ -245,6 +246,7 @@ def _record(  # noqa: PLR0917 : fonction interne, appelée une fois
     graded: Score,
     reasons: list[str],
     queries: Sequence[Executed],
+    waited_ms: int,
 ) -> Record:
     base: dict[str, Any] = {
         "run_id": context["run_id"],
@@ -287,7 +289,8 @@ def _record(  # noqa: PLR0917 : fonction interne, appelée une fois
         tokens_in=response.meta.tokens_in,
         tokens_out=response.meta.tokens_out,
         cost_usd=response.meta.cost_usd,
-        latency_ms=response.meta.latency_ms,
+        latency_ms=max(0, response.meta.latency_ms - waited_ms),
+        waited_ms=waited_ms,
         llm_calls=len(calls),
         cached_calls=sum(1 for step in calls if step.cached),
         system_fingerprints=sorted({step.system_fingerprint for step in calls if step.system_fingerprint}),
@@ -305,6 +308,7 @@ def run_matrix(
     views: Iterable[str],
     arguments: dict[str, Any] | None = None,
     clock: Callable[[], float] = time.monotonic,
+    waited: Callable[[], float] = lambda: 0.0,
     progress: Callable[[str], None] = print,
 ) -> Iterator[Record]:
     """Exécute la matrice et rend chaque ligne écrite. Lève InfrastructureError pour s'arrêter."""
@@ -340,7 +344,7 @@ def run_matrix(
                 for question in questions:
                     if (question.id, repetition) in done:
                         continue
-                    started = clock()
+                    started, waited_before = clock(), waited()
                     run: PipelineRun | None = None
                     error: EngineError | None = None
                     try:
@@ -356,8 +360,9 @@ def run_matrix(
                     queries = executed(run.trace) if run else ()
                     reasons = violations(queries, allowed)
                     graded = score(question, outcome, violations=len(reasons))
+                    waited_ms = round((waited() - waited_before) * 1000)
                     record = _record(
-                        question, config, repetition, context, run, error, graded, reasons, queries
+                        question, config, repetition, context, run, error, graded, reasons, queries, waited_ms
                     )
                     sink.write(record.to_json() + "\n")
                     sink.flush()

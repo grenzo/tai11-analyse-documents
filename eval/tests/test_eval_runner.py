@@ -146,6 +146,25 @@ def test_reprise_apres_quota(tmp_path: Path) -> None:
     assert len(load_records(out)) == 4
 
 
+def test_attente_du_limiteur_deduite_de_la_latence(tmp_path: Path) -> None:
+    waits = iter([0.0, 0.002, 0.002, 60.0])  # avant et après chaque question
+    records = list(
+        run_matrix(
+            Engine(),
+            questions()[:2],
+            [Configuration("m1", load_strategy("s0"))],
+            split="dev",
+            out_dir=tmp_path / "r",
+            views=VIEWS,
+            progress=lambda _: None,
+            waited=lambda: next(waits),
+        )
+    )
+    full = ANSWERED.meta.latency_ms
+    assert [r.waited_ms for r in records] == [2, 59998]
+    assert [r.latency_ms for r in records] == [full - 2, 0]
+
+
 def test_erreur_du_modele_notee(tmp_path: Path) -> None:
     matrix = [Configuration("m1", load_strategy("s0"))]
     records = list(

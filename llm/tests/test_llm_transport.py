@@ -16,6 +16,7 @@ from tai_llm import HttpRequest, TransportError, urllib_transport
 
 class _Handler(BaseHTTPRequestHandler):
     paths: ClassVar[list[str]] = []
+    agents: ClassVar[list[str | None]] = []
 
     def do_POST(self) -> None:
         type(self).paths.append(self.path)
@@ -33,6 +34,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         payload = json.dumps({"recu": body.decode(), "auth": self.headers.get("authorization")}).encode()
+        type(self).agents.append(self.headers.get("user-agent"))
         self.send_response(503 if self.path == "/erreur" else 200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Retry-After", "3")
@@ -47,6 +49,7 @@ class _Handler(BaseHTTPRequestHandler):
 @pytest.fixture
 def server() -> Iterator[str]:
     _Handler.paths.clear()
+    _Handler.agents.clear()
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
@@ -64,6 +67,14 @@ def test_post_and_response(server: str) -> None:
     assert response.status == 200
     assert json.loads(response.body) == {"recu": '{"a": 1}', "auth": "Bearer secret"}
     assert response.headers["content-type"] == "application/json"
+
+
+def test_client_identifies_itself(server: str) -> None:
+    """Groq refuse la signature par défaut d'urllib (403) : le client envoie la sienne."""
+    urllib_transport(_request(f"{server}/ok"))
+    custom = HttpRequest(url=f"{server}/ok", headers={"user-agent": "autre/1"}, body=b"{}", timeout_s=5)
+    urllib_transport(custom)
+    assert _Handler.agents == ["tai-llm/0.1", "autre/1"]
 
 
 def test_http_errors_are_returned_not_raised(server: str) -> None:

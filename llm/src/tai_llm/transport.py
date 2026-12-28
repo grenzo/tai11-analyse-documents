@@ -50,6 +50,10 @@ class HttpResponse:
 Transport = Callable[[HttpRequest], HttpResponse]
 
 
+# Le pare-feu de Groq refuse la signature par défaut d'urllib (HTTP 403, « error code: 1010 »).
+USER_AGENT = "tai-llm/0.1"
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(  # noqa: PLR0917 — signature imposée par urllib
         self,
@@ -94,6 +98,8 @@ def urllib_transport(request: HttpRequest) -> HttpResponse:
         prepared = urllib.request.Request(  # noqa: S310 — schéma vérifié juste au-dessus
             request.url, data=request.body, headers=dict(request.headers), method="POST"
         )
+        if not prepared.has_header("User-agent"):  # urllib normalise ainsi la casse
+            prepared.add_header("User-Agent", USER_AGENT)
         with _opener(request.use_proxy).open(prepared, timeout=request.timeout_s) as response:
             return HttpResponse(response.status, _headers(response.headers), _read(response))
     except urllib.error.HTTPError as error:

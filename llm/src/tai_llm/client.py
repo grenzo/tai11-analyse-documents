@@ -121,6 +121,7 @@ class LLMClient:
         self._clock = clock
         self._monotonic = monotonic
         self._sleep = sleep
+        self.waited_s = 0.0  # attentes cumulées (limites de débit, reprises), à ne pas compter comme latence
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> LLMClient:
@@ -387,7 +388,7 @@ class LLMClient:
             if refusal is not None:
                 logger.warning("appel refusé (%s, %s) : %s", model_key, refusal.limit, refusal.detail)
                 raise refusal
-            self._sleep(wait)
+            self._pause(wait)
 
     def _refusal(
         self,
@@ -449,6 +450,10 @@ class LLMClient:
         wait = _until(minute.oldest, MINUTE, now) or 0.0
         return wait + 0.001, ", ".join(limits)
 
+    def _pause(self, seconds: float) -> None:
+        self._sleep(seconds)
+        self.waited_s += seconds
+
     # --- Envoi et reprise -----------------------------------------------------------------
 
     def _send(
@@ -474,7 +479,7 @@ class LLMClient:
                 if response.status not in _RETRYABLE or attempt >= provider.max_retries or too_long:
                     raise self._http_error(provider_name, provider, response, retry_after)
                 delay = retry_after if retry_after is not None else float(2**attempt)
-            self._sleep(delay)
+            self._pause(delay)
             attempt += 1
 
     @staticmethod
