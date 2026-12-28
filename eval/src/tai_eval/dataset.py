@@ -83,7 +83,7 @@ class Question(_Model):
     numeric_tolerance: Tolerance = Tolerance()
     clarification_options: list[str] | None = None
     sources: list[SourceRef] = Field(default_factory=list)
-    origin: Annotated[str, Field(description="« equipe », « catalogue » ou « reelle »")] = "equipe"
+    origin: Annotated[str, Field(description="« equipe » (inventée), « catalogue » ou « reelle »")] = "equipe"
     annotator_1: str = ""
     annotator_2: str = ""
     validated_on: str | None = None
