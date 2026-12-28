@@ -333,6 +333,28 @@ def test_a_ledger_from_an_older_version_gets_the_missing_table(tmp_path: Path) -
         assert tx.blocked_until("m") == 5.0
 
 
+def test_a_shorter_refusal_does_not_shorten_a_longer_one(tmp_path: Path) -> None:
+    ledger = UsageLedger(tmp_path / "usage.sqlite3")
+    ledger.block("m", 3600.0)
+    ledger.block("m", 40.0)
+    with ledger.transaction() as tx:
+        assert tx.blocked_until("m") == 3600.0
+
+
+def test_nothing_is_sent_nor_billed_when_a_pause_overruns_the_deadline(tmp_path: Path) -> None:
+    clock = FakeClock()
+    transport = FakeTransport(error_response(429), openai_response())
+    client = make_client(
+        tmp_path, transport, make_config(price_out=1.0, budget=1, provider_budget=1), clock=clock
+    )
+    client._sleep = lambda seconds: clock.sleep(seconds + 500)
+    with pytest.raises(LLMUnavailableError, match="échéance dépassée après 1 envoi"):
+        client.complete("m", MESSAGES)
+    assert len(transport.requests) == 1
+    (row,) = client.ledger.summary(0.0)
+    assert row.cost_usd == 0
+
+
 def test_an_absurd_retry_after_blocks_one_day_at_most(tmp_path: Path) -> None:
     clock = FakeClock()
     transport = FakeTransport(error_response(429, headers={"retry-after": "1e12"}), openai_response())

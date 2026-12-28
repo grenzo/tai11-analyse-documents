@@ -72,11 +72,11 @@ Le plafond n'est donc pas dépassé tant que le fournisseur respecte `max_tokens
 | `requests_per_day`, `tokens_per_day` | 24 h glissantes | refus immédiat (`QuotaExceededError`) |
 | `daily_budget_usd` du fournisseur, puis plafond global | 24 h glissantes | refus immédiat, **avant tout envoi** |
 | `requests_per_minute`, `tokens_per_minute` | 60 s glissantes | attente, puis refus si elle dépasse `max_wait_s` |
-| HTTP 429 du fournisseur | — | reprise si `Retry-After` ≤ `max_wait_s`, sinon refus, retenu dans le journal : aucun processus ne réinterroge ce modèle avant l'échéance (24 h au plus). Sans délai en secondes dans la réponse, rien n'est retenu |
+| HTTP 429 du fournisseur | — | reprise si `Retry-After` ≤ `max_wait_s`, sinon refus, retenu dans le journal : aucun processus ne réinterroge ce modèle avant l'échéance (24 h au plus). Sans délai en secondes dans la réponse, rien n'est retenu. Le refus vaut même après un changement de clé ; pour le lever : `DELETE FROM blocks` dans `usage.sqlite3` |
 
-**Durée d'un appel** : tous les envois tiennent dans `timeout_s` + `max_wait_s` (90 s par défaut, 330 s pour le modèle local), réception entière comprise (en-têtes, corps). L'attente du limiteur avant le premier envoi (`max_wait_s` au plus) s'y ajoute.
+**Durée d'un appel** : tous les envois tiennent dans `timeout_s` + `max_wait_s` (90 s par défaut, 330 s pour le modèle local), réception entière comprise (en-têtes, corps). La résolution DNS et l'ouverture de la connexion (un délai par adresse IP) peuvent s'y ajouter. L'attente du limiteur avant le premier envoi (`max_wait_s` au plus) s'y ajoute.
 
-**Un journal par système** : ne pas partager `usage.sqlite3` entre l'hôte Windows et un conteneur (montage `.:/workspace`), car le verrouillage de SQLite n'y est pas fiable et le plafond pourrait être dépassé. Garder `TAI_LLM_STATE_DIR` hors du dépôt, ce que fait la valeur par défaut ; chaque côté a alors son propre journal, donc son propre plafond.
+**Un journal par système** : ne pas partager `usage.sqlite3` entre l'hôte Windows et un conteneur (montage `.:/workspace`), car le verrouillage de SQLite n'y est pas fiable et le plafond pourrait être dépassé. Garder `TAI_LLM_STATE_DIR` hors du dépôt, ce que fait la valeur par défaut (et non `.cache/llm`, qui est dans le montage) ; chaque côté a alors son propre journal, donc son propre plafond.
 
 Comment le plafond s'applique :
 
@@ -85,6 +85,8 @@ Comment le plafond s'applique :
 - chaque refus est journalisé au niveau WARNING (`tai_llm`) et inscrit au journal ;
 - `UsageLedger.summary(depuis)` donne les appels, les tokens et le coût par modèle et par statut (`ok`, `cache`, `refused`, `error`) ;
 - `LLMClient.from_env()` purge au démarrage les réponses en cache de plus de 30 jours et le journal de plus de 365 jours (NF9 ; réglable : `cache_retention_days`, `usage_retention_days`).
+
+**Clé et variables locales** : le client l'enveloppe (`SecretStr`), mais l'environnement complet reste une variable locale de quelques fonctions (`load_config`, `resolved_base_url`, commande du banc). Ne pas activer l'affichage des variables locales dans les traces du serveur.
 
 Dans une erreur, `code` peut être montré à l'usager. `detail` reste dans les journaux du serveur : il peut citer le message du fournisseur, expurgé (caractères de contrôle retirés, mots qui ressemblent à une clé masqués).
 

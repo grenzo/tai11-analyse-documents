@@ -204,11 +204,12 @@ class UsageLedger:
             )
 
     def block(self, model_key: str, until: float) -> None:
-        """Retient un 429 du fournisseur, pour tous les processus : inutile de le réinterroger avant."""
+        """Retient un 429 du fournisseur, pour tous les processus : inutile de le réinterroger avant.
+        L'échéance la plus lointaine l'emporte (réponses simultanées)."""
         with self._connect() as connection:
             connection.execute(
                 "INSERT INTO blocks (model_key, until) VALUES (?, ?) "
-                "ON CONFLICT (model_key) DO UPDATE SET until = excluded.until",
+                "ON CONFLICT (model_key) DO UPDATE SET until = max(until, excluded.until)",
                 (model_key, until),
             )
 

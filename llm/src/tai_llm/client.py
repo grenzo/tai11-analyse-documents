@@ -507,8 +507,10 @@ class LLMClient:
         attempt = 0
         deadline = self._monotonic() + provider.timeout_s + self.config.max_wait_s
         while True:
+            left = deadline - self._monotonic()
+            if left <= 0:  # la pause a débordé : rien n'est envoyé, donc rien n'est compté
+                raise LLMUnavailableError(f"{provider_name} : échéance dépassée après {attempt} envoi(s)")
             try:
-                left = deadline - self._monotonic()
                 response = self._transport(replace(request, timeout_s=min(provider.timeout_s, left)))
             except TransportError as error:
                 sends.billable += 1  # le fournisseur a pu générer avant l'interruption
