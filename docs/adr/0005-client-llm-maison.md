@@ -48,7 +48,10 @@ Le paquet `llm/` (`tai_llm`) implémente lui-même les deux formats, sur `urllib
   - un usage absent ou aberrant est remplacé par la borne haute ;
   - les prix sont obligatoires dans la configuration.
 - **Conservation bornée** (NF9) : le cache est purgé après 30 jours, le journal après 365 jours.
-- **Reprise** des erreurs passagères (408, 429, 5xx, réseau) avec attente exponentielle ; l'en-tête `Retry-After` est respecté.
+- **Reprise** des erreurs passagères (408, 429, 5xx, réseau) avec attente exponentielle ; l'en-tête `Retry-After` est respecté. *Complété le 29/12/2026 (issue #33) :*
+  - tous les envois d'un appel tiennent dans `timeout_s` + `max_wait_s`, et l'échéance s'applique à chaque réception du socket (en-têtes compris) ;
+  - un 429 dont le `Retry-After` dépasse `max_wait_s` est retenu dans le journal, pour tous les processus, 24 h au plus ;
+  - `extra_body` suit une liste blanche (échantillonnage et raisonnement).
 - **Sécurité des clés (T11)** :
   - clé limitée aux caractères ASCII imprimables ;
   - toute exception de la pile HTTP convertie en erreur générique, sans contexte : une clé mal encodée apparaissait en entier dans une `UnicodeEncodeError` ;

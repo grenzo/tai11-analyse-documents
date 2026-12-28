@@ -481,7 +481,8 @@ class LLMClient:
 
     def _remember_refusal(self, model_key: str, error: QuotaExceededError) -> None:
         logger.warning("appel refusé par le fournisseur (%s) : %s", model_key, error)
-        if error.retry_after_s:
+        # Un délai court s'attend (ou se retente) au lieu de refuser les appels suivants.
+        if error.retry_after_s is not None and error.retry_after_s > self.config.max_wait_s:
             self.ledger.block(model_key, self._clock() + min(error.retry_after_s, DAY))
 
     def _pause(self, seconds: float) -> None:
@@ -525,7 +526,8 @@ class LLMClient:
                     sends.billable += 1
                 retry_after = _retry_after(response.headers)
                 delay = retry_after if retry_after is not None else float(2**attempt)
-                too_long = delay > self.config.max_wait_s or self._monotonic() + delay >= deadline
+                too_long = retry_after is not None and retry_after > self.config.max_wait_s
+                too_long = too_long or self._monotonic() + delay >= deadline
                 if response.status not in _RETRYABLE or attempt >= provider.max_retries or too_long:
                     raise self._http_error(provider_name, provider, response, retry_after)
             self._pause(delay)
