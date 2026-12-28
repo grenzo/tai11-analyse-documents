@@ -107,7 +107,7 @@ flowchart LR
 │   └── tests/              dont le corpus adversarial (77 requêtes hostiles)
 ├── ingestion/              PDF → PostgreSQL : extracteurs en plugins, migrations (dont schéma app et rôles), catalogue
 ├── llm/                    fournisseurs LLM (paquet tai11-llm) : configuration, cache, limiteur, coût, plafond
-├── eval/                   (phase 5) banc d'évaluation
+├── eval/                   banc d'évaluation (paquet tai11-eval) : jeu de questions, matrices, métriques, rapport
 ├── frontend/               interface React + TypeScript + Vite + ECharts (connexion, pages Question, Tableaux de bord, Documents et Administration)
 │   └── src/api/            client typé, types générés depuis l'instantané OpenAPI
 ├── deploy/                 production : Compose, Caddy, installation, sauvegarde, restauration, recette
@@ -219,7 +219,9 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `deploy/recette.sh --machine-jetable` | Recette du déploiement sur une machine Linux jetable (celle de la CI) : installation, cloisonnement, pannes, restauration. **Efface** l'installation présente |
 | `deploy/charge/charge.sh --machine-jetable` | Test de charge k6 : 20 utilisateurs, modèle de langage simulé ([résultats](deploy/charge/README.md)) |
 | `make zip NOMS=NOM1_NOM2` | Archive de rendu `TAI_11_code_NOM1_NOM2.zip`, sans PDF, contrôlée (secrets, artefacts, contacts) |
-| `make bench`, `bench-test` | Réservées à la phase 5 (elles l'indiquent) |
+| `make bench MODELS=… STRATEGIES=…` | Matrice du banc sur le jeu de dev, puis rapport ([eval/README.md](eval/README.md)) |
+| `make bench-report` | Régénère `docs/benchmark/report.md` et les figures à partir des résultats |
+| `make bench-test` | Jeu de test, **une seule fois** au gel du 24/01, métriques agrégées seulement |
 | `bash scripts/check-fast.sh` | Vérification rapide sur l'hôte (quelques secondes), aussi lancée automatiquement par Claude Code |
 
 ## 8. Qualité et sécurité
@@ -247,6 +249,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | [docs/adr/](docs/adr/README.md) | Décisions d'architecture |
 | [docs/threat-model.md](docs/threat-model.md) | Menaces (injection de prompt, SQL destructeur, exfiltration…), parades, vérifications |
 | [docs/benchmark/protocol.md](docs/benchmark/protocol.md) | Protocole du banc d'évaluation (pré-enregistré avant les mesures) |
+| [eval/README.md](eval/README.md) | Banc : commandes `tai-eval`, règles de notation, reprise après quota |
 | [docs/api/openapi-v1.json](docs/api/openapi-v1.json) | Contrat de l'API, version 1 |
 | [legacy/README.md](legacy/README.md) | Faire tourner le prototype d'origine |
 | [CLAUDE.md](CLAUDE.md) | Consignes pour Claude Code (commandes, conventions, pièges) |

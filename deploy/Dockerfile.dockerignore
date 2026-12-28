@@ -6,6 +6,7 @@
 !backend
 !ingestion
 !llm
+!eval/pyproject.toml
 !frontend
 !deploy/Caddyfile
 **/.env

@@ -101,6 +101,7 @@ def test_s0_repond_avec_source_meta_et_contrat() -> None:
     assert response.confidence is not None
     assert response.confidence.signals.candidates_total == 1
     assert [step.step for step in run.trace] == ["generation", "execution", "provenance"]
+    assert [step.executed for step in run.trace] == [False, True, False]
 
 
 def test_s0_prompt_ddl_brut_question_en_dernier_sans_exemples() -> None:
@@ -159,6 +160,7 @@ def test_s0_sans_auto_correction_s_abstient_apres_un_echec() -> None:
     assert response.abstention.reason is AbstentionReason.LOW_CONFIDENCE
     assert response.sql is None  # un SQL refusé n'est jamais présenté comme une réponse
     assert [step.sql for step in run.trace if step.step == "execution"] == [REFUSED]
+    assert not any(step.executed for step in run.trace)  # refusée par le validateur : jamais envoyée
     assert len(llm.calls) == 1
 
 
