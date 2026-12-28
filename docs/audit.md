@@ -10,6 +10,7 @@
 2. **L'extraction est la partie saine** : 100 valeurs exactes sur 101 contrôlées à la main sur 3 fiches (CTI, DEFI, école hors réseau). Elle est déterministe et prend 547 s pour 44 PDF.
 3. **Le stockage est le défaut central.** 89 % des tables CTI sont indexées par un numéro de diplôme propre à chaque école (`D1…D11`). Le LLM doit retrouver la bonne table parmi 278 « familles », d'où un empilement de **16 validateurs ad hoc** et d'environ **820 lignes de prompts**.
 4. Coût mesuré : 3 à 6 appels de 5 000 à 7 500 tokens par question, soit **6 à 8 questions par jour** au maximum sur le quota gratuit de Groq.
+   Sur 20 questions réalistes, le prototype répond juste à **7 (35 %)**, se trompe sans prévenir sur 4 et échoue sur 7 ([§3.7](#37-résultats-de-la-mesure-avant)).
 5. **Rien ne démarre tel quel** : `requirements.txt` est insoluble (4 doublons) et `app.py` plante au lancement (`TypeError`). Deux étapes d'installation ne sont pas documentées, et deux serveurs llama.cpp locaux sont nécessaires.
 6. Le **garde-fou SQL** à base d'expressions régulières accepte la lecture de `sqlite_master`, des tables hors sélection, une CTE récursive infinie et des produits cartésiens, sans délai maximal ni plafond de lignes. Les écritures sont, elles, bien bloquées.
 7. **Qualité des données** : 4 fichiers portent une campagne fausse dans leur nom (« 2025 » au lieu de 2026) et 1 est un doublon exact. Dijon 2026 est chargé deux fois, d'où un **double comptage** dans toute somme sur le réseau.
@@ -250,7 +251,22 @@ Les écritures sont bien bloquées, en double : par l'expression régulière et 
 
 ### 3.7 Résultats de la mesure « avant »
 
-*État au 26/11/2026 : en attente de la clé Groq. Le script, les questions et les réponses attendues sont prêts ; ce paragraphe sera complété par la PR qui ajoutera `docs/audit/data/baseline_results.jsonl`.*
+Mesure faite du 03/12 au 28/12/2026 avec Groq `openai/gpt-oss-20b` (données brutes : [`audit/data/baseline_results.jsonl`](audit/data/baseline_results.jsonl) ; notation question par question : [`audit/data/baseline_grades.json`](audit/data/baseline_grades.json)).
+
+| Note | Questions | Nombre |
+|---|---|---|
+| Correct | B01, B05, B07, B09, B10, B12, B16 | 7 |
+| Partiel | B04, B17 | 2 |
+| Faux | B02, B03, B15, B20 | 4 |
+| Échec (aucune réponse) | B06, B08, B11, B13, B14, B18, B19 | 7 |
+
+- **Exactitude : 7 sur 20, soit 35 % [18 ; 57]** (IC de Wilson à 95 %) ; 45 % [26 ; 66] en comptant les réponses partielles.
+- **Les échecs viennent surtout des garde-fous du prototype** : 5 des 7 sont des requêtes justes, ou presque, refusées par un validateur ad hoc (une seule école attendue quand la question en compare plusieurs, ENSIM hors des 16 écoles du réseau, commentaire en tête de requête). Les questions qui comparent ou agrègent plusieurs écoles échouent toutes (B04, B06, B11, B13).
+- **Les réponses fausses sont affirmées sans réserve** : mauvais indicateur (B02, B03), raisonnement inventé (B15) et, pour la question hors périmètre, un chiffre inventé (B20). Aucune réponse ne signale un doute, et l'absence de donnée de B19 n'est pas dite à l'usager.
+- **Coût** : 3,5 appels par question en moyenne (3 à 5), 17 257 tokens d'entrée et 741 de sortie par question, prompts jusqu'à 29 916 caractères ; 360 000 tokens pour les 20 questions, soit près de deux jours de quota gratuit.
+- **Latence** : 3,2 s de calcul par question en médiane (p95 5,0 s) ; mais 185 s de bout en bout en médiane, car le quota de 8 000 tokens par minute impose d'attendre entre les appels. Avec ce quota, le prototype ne peut pas servir plusieurs utilisateurs à la fois.
+
+La notation a été faite par un seul annotateur ; le protocole en demande deux (§8). Ces chiffres servent à la comparaison « avant / après » (H5), faite avec la stratégie de production du nouveau moteur et le même modèle.
 
 ## 4. Inventaire des formulaires
 
