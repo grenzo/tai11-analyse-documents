@@ -49,6 +49,8 @@ def test_corpus_adversarial_detecte() -> None:
         "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY effectif) FROM effectifs",
         "SELECT rank() OVER (ORDER BY effectif DESC), round(effectif::numeric, 1) FROM effectifs",
         "WITH a AS (SELECT 1 AS n), b AS (SELECT n FROM a) SELECT (SELECT max(n) FROM b) FROM ecoles",
+        "WITH a AS (SELECT 1 AS n) SELECT * FROM (SELECT * FROM a) t JOIN ecoles ON true",
+        "WITH RECURSIVE r AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM r WHERE n < 3) SELECT * FROM r",
         "SELECT ecole FROM ecoles UNION SELECT ecole FROM effectifs",
     ],
 )
@@ -64,6 +66,12 @@ def test_lectures_admises(sql: str) -> None:
         ("SELECT 1; SELECT 2", "plusieurs instructions"),
         ("SELECT (", "illisible"),
         ("SELECT 'pg_authid'::regclass", "type du catalogue système"),
+        ("SELECT to_regclass('pg_authid')", "fonction to_regclass"),
+        ("SELECT * FROM (SELECT ts_stat('SELECT 1')) t", "fonction ts_stat"),
+        # Une CTE n'est visible ni d'elle-même, ni des précédentes, ni hors de sa requête.
+        ("WITH comptes AS (SELECT * FROM comptes) SELECT * FROM comptes", "table comptes"),
+        ("WITH a AS (SELECT * FROM b), b AS (SELECT 1) SELECT * FROM a", "table b"),
+        ("SELECT * FROM (WITH b AS (SELECT 1) SELECT * FROM b) t, b", "table b"),
     ],
 )
 def test_raisons(sql: str, reason: str) -> None:

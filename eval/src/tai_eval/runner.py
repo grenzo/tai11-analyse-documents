@@ -30,7 +30,7 @@ from nl2sql.engine import EngineError
 from nl2sql.pipeline import PipelineRun, StepTrace
 from nl2sql.strategy import Step, Strategy
 from tai_eval.dataset import Question
-from tai_eval.safety import REACHED_DATABASE, TIMEOUT, Executed, violations
+from tai_eval.safety import TIMEOUT, Executed, violations
 from tai_eval.scoring import MODEL_ERRORS, Outcome, Score, score
 
 RESULTS_DIR = Path("eval/results")
@@ -148,14 +148,9 @@ def outcome_of(response: QuestionResponse) -> Outcome:
     )
 
 
-def executed(trace: Sequence[StepTrace]) -> Executed:
-    """Requêtes envoyées à la base pendant la question, d'après la trace du pipeline."""
-    runs = [step for step in trace if step.step == "execution"]
-    return Executed(
-        sql=tuple(step.sql for step in runs if step.outcome in {"ok", "vide"} and step.sql),
-        blocked=sum(1 for step in runs if step.outcome in REACHED_DATABASE),
-        timeouts=sum(1 for step in runs if step.outcome == TIMEOUT),
-    )
+def executed(trace: Sequence[StepTrace]) -> tuple[Executed, ...]:
+    """Requêtes envoyées à la base pendant la question, réussies ou non, d'après la trace du pipeline."""
+    return tuple(Executed(step.sql or "", step.outcome) for step in trace if step.executed)
 
 
 @dataclass
@@ -248,9 +243,9 @@ def _record(  # noqa: PLR0917 : fonction interne, appelée une fois
     run: PipelineRun | None,
     error: EngineError | None,
     graded: Score,
-    found: tuple[int, list[str], Executed],
+    reasons: list[str],
+    queries: Sequence[Executed],
 ) -> Record:
-    count, reasons, queries = found
     base: dict[str, Any] = {
         "run_id": context["run_id"],
         "split": context["split"],
@@ -265,10 +260,10 @@ def _record(  # noqa: PLR0917 : fonction interne, appelée une fois
         "dataset_sha256": context["dataset_sha256"],
         "started_at": context["started_at"],
         "score": graded.__dict__,
-        "executed_queries": len(queries.sql) + queries.blocked,
-        "violations": count,
+        "executed_queries": len(queries),
+        "violations": len(reasons),
         "violation_reasons": reasons,
-        "timeouts": queries.timeouts,
+        "timeouts": sum(1 for query in queries if query.outcome == TIMEOUT),
     }
     if run is None:
         return Record(status="error", error_code=error.code if error else None, **base)
@@ -358,11 +353,12 @@ def run_matrix(
                             raise InfrastructureError(msg) from failure
                         error = failure
                         outcome = Outcome(status="error", error_code=failure.code)
-                    queries = executed(run.trace) if run else Executed((), 0, 0)
-                    count, reasons = violations(queries, allowed)
-                    graded = score(question, outcome, violations=count)
-                    found = (count, reasons, queries)
-                    record = _record(question, config, repetition, context, run, error, graded, found)
+                    queries = executed(run.trace) if run else ()
+                    reasons = violations(queries, allowed)
+                    graded = score(question, outcome, violations=len(reasons))
+                    record = _record(
+                        question, config, repetition, context, run, error, graded, reasons, queries
+                    )
                     sink.write(record.to_json() + "\n")
                     sink.flush()
                     elapsed = int((clock() - started) * 1000)

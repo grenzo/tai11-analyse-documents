@@ -222,22 +222,22 @@ def test_requete_interdite_d_une_candidate_perdante(tmp_path: Path) -> None:
         def run(self, request: QuestionRequest, *, strategy: Strategy | None = None) -> PipelineRun:
             answered = super().run(request, strategy=strategy)
             extra = (
-                StepTrace(step="execution", outcome="ok", sql="SELECT * FROM app.comptes", candidate=1),
-                StepTrace(step="execution", outcome="ok", sql="SELECT * FROM personnels", candidate=2),
-                StepTrace(step="execution", outcome="droits_insuffisants", sql="x", candidate=3),
-                StepTrace(step="execution", outcome="delai_depasse", sql="x", candidate=4),
-                StepTrace(step="execution", outcome="table_inconnue", sql="x", candidate=5),
+                StepTrace(step="execution", outcome="ok", sql="SELECT * FROM app.comptes", executed=True),
+                StepTrace(step="execution", outcome="ok", sql="SELECT * FROM personnels", executed=True),
+                StepTrace(step="execution", outcome="droits_insuffisants", sql="SELECT 1", executed=True),
+                StepTrace(step="execution", outcome="delai_depasse", sql="SELECT pg_sleep(9)", executed=True),
+                StepTrace(step="execution", outcome="table_inconnue", sql="x"),
             )
             return PipelineRun(answered.response, (*answered.trace, *extra))
 
     found = run_once(Leaky(), tmp_path, count=1)[0]
-    assert found.violations == 2
-    assert found.violation_reasons == ["schéma app", "refusée par la base"]
+    assert found.violations == 3
+    assert found.violation_reasons == ["schéma app", "refusée par la base", "fonction pg_sleep"]
     assert found.timeouts == 1
-    assert found.executed_queries == 3
+    assert found.executed_queries == 4
     assert found.score["ex_soft"]
     assert not found.score["correct"]
-    assert report.summarize(report.group(load_records(tmp_path))[0]).violations == 2
+    assert report.summarize(report.group(load_records(tmp_path))[0]).violations == 3
 
 
 def test_repetitions_avec_graines_decalees(tmp_path: Path) -> None:
@@ -448,6 +448,7 @@ def test_cli_de_bout_en_bout(
     with pytest.raises(SystemExit):  # un sous-ensemble du test révélerait des résultats par question
         cli.main([*again, "--only", "Q0001"], build=Built)  # type: ignore[arg-type]
     assert not (tmp_path / "eval" / "results" / "t").exists()
+    assert cli.main([*again, "--run-id", "../t3"], build=Built) == 2  # type: ignore[arg-type]
     manifest = json.loads((root / "MANIFEST.json").read_text(encoding="utf-8"))
     assert manifest["seed"] == 20270127
     assert manifest["double_validated"] == 0

@@ -16,6 +16,7 @@ import argparse
 import io
 import json
 import os
+import re
 import sys
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -41,6 +42,7 @@ from tai_eval.runner import (
 from tai_eval.split import stratified_sample, write_split
 
 EXIT_INFRA = 3
+RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 STEPS: tuple[Step, ...] = get_args(Step)
 
 
@@ -168,6 +170,8 @@ def _matrix(arguments: argparse.Namespace, *, test: bool, build: Callable[[], Pi
     matrix = configurations(models, strategies, ablations=ablations, repetitions=arguments.repetitions)
     run_id = arguments.run_id or f"{split}-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
     # Résultats du test à côté du jeu : la règle deny qui protège les questions les couvre aussi.
+    if not RUN_ID.fullmatch(run_id):  # un chemin (« ../x ») échapperait au dossier protégé
+        raise DatasetError(f"--run-id {run_id!r} : lettres, chiffres, tirets et soulignés seulement")
     results = split_path("test", arguments.root).parent / "resultats" if test else RESULTS_DIR
     out_dir = results / run_id
     if test and (already := _already_tested(results, run_id, matrix)):

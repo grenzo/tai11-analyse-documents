@@ -146,6 +146,7 @@ class StepTrace:
     latency_ms: int = 0
     cached: bool = False
     sql: str | None = None
+    executed: bool = False  # requête envoyée à la base (admise par le validateur), même en échec
     temperature: float | None = None
     seed: int | None = None
     system_fingerprint: str | None = None
@@ -188,8 +189,18 @@ class _Run:
             )
         )
 
-    def note(self, step: str, outcome: str, *, candidate: int | None = None, sql: str | None = None) -> None:
-        self.trace.append(StepTrace(step=step, candidate=candidate, outcome=outcome, sql=sql))
+    def note(
+        self,
+        step: str,
+        outcome: str,
+        *,
+        candidate: int | None = None,
+        sql: str | None = None,
+        executed: bool = False,
+    ) -> None:
+        self.trace.append(
+            StepTrace(step=step, candidate=candidate, outcome=outcome, sql=sql, executed=executed)
+        )
 
 
 @dataclass(frozen=True)
@@ -219,10 +230,11 @@ class PipelineRun:
 
 
 class _Fixable(Exception):
-    def __init__(self, code: str, detail: str) -> None:
+    def __init__(self, code: str, detail: str, *, executed: str | None = None) -> None:
         super().__init__(code)
         self.code = code
         self.detail = detail
+        self.executed = executed  # SQL envoyé à la base, None si le validateur l'a refusé
 
 
 def _normalized(value: Any) -> Any:
@@ -570,7 +582,7 @@ class PipelineEngine:
             if error.code in INFRASTRUCTURE_CODES:
                 logger.error("bac à sable inutilisable : %s", error.code)
                 raise DatabaseUnavailableError(DATABASE_MESSAGE) from None
-            raise _Fixable(error.code, error.detail) from None
+            raise _Fixable(error.code, error.detail, executed=validated.sql) from None
 
     def _candidate(self, run: _Run, index: int, messages: list[Message]) -> Candidate:
         budget = run.strategy.steps.self_correction
@@ -592,12 +604,22 @@ class PipelineEngine:
                 try:
                     validated, result = self._execute(output.sql or "")
                 except _Fixable as error:
-                    run.note("execution", error.code, candidate=index, sql=output.sql)
+                    run.note(
+                        "execution",
+                        error.code,
+                        candidate=index,
+                        sql=error.executed or output.sql,
+                        executed=error.executed is not None,
+                    )
                     feedback = prompts.ERROR_FEEDBACK.format(code=error.code, detail=error.detail)
                     last_error = error.code
                 else:
                     run.note(
-                        "execution", "ok" if result.row_count else "vide", candidate=index, sql=validated.sql
+                        "execution",
+                        "ok" if result.row_count else "vide",
+                        candidate=index,
+                        sql=validated.sql,
+                        executed=True,
                     )
                     found = Candidate(index, output, validated, result, corrections)
                     if result.row_count or empty is not None or attempt == budget:
