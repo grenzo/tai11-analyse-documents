@@ -12,7 +12,7 @@ Pour chaque PDF :
    retenté au prochain passage, les autres ne sont pas affectés.
 
 Après une correction de l'extracteur, `reextract_paths` relit les documents déjà
-importés avec une version plus ancienne, sans changer leur statut.
+importés avec une version plus ancienne.
 """
 
 from __future__ import annotations
@@ -23,18 +23,28 @@ import logging
 import shutil
 import tempfile
 import time
+from collections import deque
 from collections.abc import Callable, Iterable, Sequence
-from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Connection, Engine, delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from ingestion.db import cellules, dim_campagne, dim_ecole, documents, extraction_issues, fait_valeur
+from ingestion.db import (
+    cellules,
+    dim_campagne,
+    dim_ecole,
+    documents,
+    extraction_issues,
+    fait_valeur,
+    formation_indice,
+)
 from ingestion.model import Cell, Extraction, ImportRefusedError, Issue, Severity
 from ingestion.plugins import (
     ExtractorPlugin,
@@ -221,8 +231,8 @@ def _register(engine: Engine, path: Path, digest: str) -> tuple[int | None, Inge
         return int(doc_id), None
 
 
-def _store(
-    engine: Engine,
+def _store_in(
+    conn: Connection,
     document_id: int,
     *,
     plugin_version: str,
@@ -230,70 +240,68 @@ def _store(
     duree_s: float,
     facts: FactLoader | None,
 ) -> tuple[Outcome, int, str]:
+    """Enregistre une extraction et décide du statut, dans la transaction de l'appelant."""
     meta = extraction.meta
-    with engine.begin() as conn:
-        conn.execute(insert(cellules), cell_rows(document_id, extraction.cells))
-        add_issues(conn, document_id, extraction.issues)
-        identified = meta.ecole is not None and meta.campagne is not None
-        competitor = None
-        if identified:
-            competitor = conn.execute(
-                select(documents.c.id, documents.c.nom_fichier)
-                .where(
-                    documents.c.actif,
-                    documents.c.ecole == meta.ecole,
-                    documents.c.source == meta.source,
-                    documents.c.campagne == meta.campagne,
-                    documents.c.id != document_id,
-                )
-                .with_for_update()
-            ).first()
-        if not identified:
-            outcome, detail = (
-                Outcome.PENDING_DECISION,
-                "école ou campagne non reconnue : document à rattacher",
+    conn.execute(insert(cellules), cell_rows(document_id, extraction.cells))
+    add_issues(conn, document_id, extraction.issues)
+    identified = meta.ecole is not None and meta.campagne is not None
+    competitor = None
+    if identified:
+        competitor = conn.execute(
+            select(documents.c.id, documents.c.nom_fichier)
+            .where(
+                documents.c.actif,
+                documents.c.ecole == meta.ecole,
+                documents.c.source == meta.source,
+                documents.c.campagne == meta.campagne,
+                documents.c.id != document_id,
             )
-        elif competitor is not None:
-            outcome = Outcome.PENDING_DECISION
-            detail = (
-                f"{meta.ecole} {meta.source.upper()} {meta.campagne} déjà couvert par "
-                f"{competitor.nom_fichier} (document {competitor.id}) : à départager, aucune valeur chargée"
-            )
-            add_issues(conn, document_id, [Issue("document_concurrent", detail, Severity.WARNING)])
-        else:
-            outcome, detail = Outcome.EXTRACTED, ""
-        actif = outcome is Outcome.EXTRACTED
-        if meta.campagne is not None:
-            conn.execute(
-                pg_insert(dim_campagne)
-                .values(annee=meta.campagne, libelle=f"Campagne {meta.campagne}")
-                .on_conflict_do_nothing()
-            )
-        conn.execute(
-            update(documents)
-            .where(documents.c.id == document_id)
-            .values(
-                source=meta.source,
-                ecole=meta.ecole,
-                campagne=meta.campagne,
-                campagne_nom_fichier=meta.campagne_nom_fichier,
-                etablissement=meta.etablissement,
-                nb_pages=meta.nb_pages,
-                statut=str(outcome),
-                statut_detail=detail,
-                actif=actif,
-                version_extracteur=plugin_version,
-                nb_cellules=len(extraction.cells),
-                duree_extraction_s=round(duree_s, 3),
-                extrait_le=func.now(),
-            )
+            .with_for_update()
+        ).first()
+    if not identified:
+        outcome, detail = (
+            Outcome.PENDING_DECISION,
+            "école ou campagne non reconnue : document à rattacher",
         )
-        # Une copie enregistrée avant la fin de cette extraction (import parallèle)
-        # porte encore la source « inconnue ».
-        conn.execute(
-            update(documents).where(documents.c.doublon_de == document_id).values(source=meta.source)
+    elif competitor is not None:
+        outcome = Outcome.PENDING_DECISION
+        detail = (
+            f"{meta.ecole} {meta.source.upper()} {meta.campagne} déjà couvert par "
+            f"{competitor.nom_fichier} (document {competitor.id}) : à départager, aucune valeur chargée"
         )
-        nb_faits = facts(conn, document_id) if actif and facts is not None else 0
+        add_issues(conn, document_id, [Issue("document_concurrent", detail, Severity.WARNING)])
+    else:
+        outcome, detail = Outcome.EXTRACTED, ""
+    actif = outcome is Outcome.EXTRACTED
+    if meta.campagne is not None:
+        conn.execute(
+            pg_insert(dim_campagne)
+            .values(annee=meta.campagne, libelle=f"Campagne {meta.campagne}")
+            .on_conflict_do_nothing()
+        )
+    conn.execute(
+        update(documents)
+        .where(documents.c.id == document_id)
+        .values(
+            source=meta.source,
+            ecole=meta.ecole,
+            campagne=meta.campagne,
+            campagne_nom_fichier=meta.campagne_nom_fichier,
+            etablissement=meta.etablissement,
+            nb_pages=meta.nb_pages,
+            statut=str(outcome),
+            statut_detail=detail,
+            actif=actif,
+            version_extracteur=plugin_version,
+            nb_cellules=len(extraction.cells),
+            duree_extraction_s=round(duree_s, 3),
+            extrait_le=func.now(),
+        )
+    )
+    # Une copie enregistrée avant la fin de cette extraction (import parallèle)
+    # porte encore la source « inconnue ».
+    conn.execute(update(documents).where(documents.c.doublon_de == document_id).values(source=meta.source))
+    nb_faits = facts(conn, document_id) if actif and facts is not None else 0
     return outcome, nb_faits, detail
 
 
@@ -397,9 +405,10 @@ def _complete(
     try:
         plugin_name, extraction, duree = run()
         version = next(p.version for p in plugins if p.name == plugin_name)
-        outcome, nb_faits, detail = _store(
-            engine, document_id, plugin_version=version, extraction=extraction, duree_s=duree, facts=facts
-        )
+        with engine.begin() as conn:
+            outcome, nb_faits, detail = _store_in(
+                conn, document_id, plugin_version=version, extraction=extraction, duree_s=duree, facts=facts
+            )
     except Exception as exc:
         log.exception("Échec de l'import de %s", path.name)
         # Lu par tous les comptes (F5) : ni SQL, ni chemin, ni valeur ; le détail est dans le journal.
@@ -540,23 +549,31 @@ def ingest_paths(
     return results
 
 
-def extract_named(
+def _extract_copy(
     path: Path,
     name: str,
+    digest: str,
     plugins: Sequence[ExtractorPlugin],
-    extractor: Callable[[Path, Sequence[ExtractorPlugin]], Extracted] = extract_timed,
+    extractor: Callable[[Path, Sequence[ExtractorPlugin]], Extracted],
 ) -> Extracted:
-    """Extraction sous le nom d'origine : un PDF conservé s'appelle `<sha256>.pdf`, or le nom est contrôlé."""
-    if path.name == name:
-        return extractor(path, plugins)
+    """Extrait une copie contrôlée, sous le nom d'origine.
+
+    Un PDF conservé s'appelle `<sha256>.pdf`, or les plugins lisent aussi le nom ; et le fichier
+    peut avoir changé depuis sa mise en file.
+    """
     with tempfile.TemporaryDirectory(prefix="tai-relecture-") as folder:
         copy = Path(folder) / Path(name).name
         shutil.copyfile(path, copy)
+        if sha256_file(copy) != digest:
+            raise ReextractionRefusedError("le PDF a changé pendant la relecture")
         return extractor(copy, plugins)
 
 
-class IdentityChangedError(ValueError):
-    """La nouvelle lecture ne donne plus la même fiche ; le message s'adresse à l'administrateur."""
+class ReextractionRefusedError(ValueError):
+    """Nouvelle lecture écartée ; le message s'adresse à l'administrateur."""
+
+
+MIN_CELLS_RATIO = 0.5  # une correction ne fait pas disparaître la moitié d'une fiche
 
 
 def _replace_extraction(
@@ -568,29 +585,52 @@ def _replace_extraction(
     duree_s: float,
     facts: FactLoader,
 ) -> tuple[Outcome, int]:
-    """Remplace cellules, anomalies et faits d'un document en une transaction, statut inchangé."""
+    """Remplace cellules, anomalies et faits d'un document en une transaction.
+
+    Le statut et le choix du document actif ne changent pas, sauf si l'école ou la campagne,
+    jusque-là inconnue, est enfin reconnue : la fiche suit alors les règles d'un import.
+    """
     meta = extraction.meta
     with engine.begin() as conn:
         doc = conn.execute(select(documents).where(documents.c.id == document_id).with_for_update()).one()
-        if (doc.source, doc.ecole, doc.campagne) != (meta.source, meta.ecole, meta.campagne):
-            raise IdentityChangedError(
-                f"lue comme {meta.ecole} {meta.source} {meta.campagne}, enregistrée comme "
-                f"{doc.ecole} {doc.source} {doc.campagne} : anciennes valeurs conservées"
+        identified = doc.ecole is not None and doc.campagne is not None
+        if identified and (doc.source, doc.ecole, doc.campagne) != (meta.source, meta.ecole, meta.campagne):
+            read = f"{meta.ecole!s:.40} {meta.source!s:.20} {meta.campagne}"
+            raise ReextractionRefusedError(
+                f"lue comme {read!r}, enregistrée comme {doc.ecole} {doc.source} {doc.campagne}"
+            )
+        if len(extraction.cells) < MIN_CELLS_RATIO * (doc.nb_cellules or 0):
+            raise ReextractionRefusedError(
+                f"{len(extraction.cells)} cellules lues contre {doc.nb_cellules} auparavant"
             )
         conn.execute(delete(fait_valeur).where(fait_valeur.c.document_id == document_id))
         conn.execute(delete(cellules).where(cellules.c.document_id == document_id))
+        conn.execute(delete(formation_indice).where(formation_indice.c.document_id == document_id))
         conn.execute(
             delete(extraction_issues).where(
                 extraction_issues.c.document_id == document_id,
                 extraction_issues.c.code != "document_concurrent",
             )
         )
+        if not identified:
+            outcome, nb_faits, _ = _store_in(
+                conn,
+                document_id,
+                plugin_version=plugin_version,
+                extraction=extraction,
+                duree_s=duree_s,
+                facts=facts,
+            )
+            return outcome, nb_faits
         conn.execute(insert(cellules), cell_rows(document_id, extraction.cells))
         add_issues(conn, document_id, extraction.issues)
         conn.execute(
             update(documents)
             .where(documents.c.id == document_id)
             .values(
+                campagne_nom_fichier=meta.campagne_nom_fichier,
+                etablissement=meta.etablissement,
+                nb_pages=meta.nb_pages,
                 version_extracteur=plugin_version,
                 nb_cellules=len(extraction.cells),
                 duree_extraction_s=round(duree_s, 3),
@@ -598,6 +638,20 @@ def _replace_extraction(
             )
         )
         return Outcome(doc.statut), facts(conn, document_id)
+
+
+def stale_documents(
+    engine: Engine, plugins: Sequence[ExtractorPlugin] | None = None
+) -> dict[str, tuple[int, str]]:
+    """Fiches dont les valeurs viennent d'une autre version de l'extracteur : empreinte → (id, nom)."""
+    versions = {p.name: p.version for p in (plugins if plugins is not None else discover_plugins())}
+    with engine.connect() as conn:
+        rows = conn.execute(
+            select(documents)
+            .where(documents.c.statut.in_([Outcome.EXTRACTED, Outcome.PENDING_DECISION]))
+            .order_by(documents.c.id)
+        ).all()
+    return {r.sha256: (r.id, r.nom_fichier) for r in rows if r.version_extracteur != versions.get(r.source)}
 
 
 def reextract_paths(
@@ -610,82 +664,76 @@ def reextract_paths(
     workers: int = 1,
     extractor: Callable[[Path, Sequence[ExtractorPlugin]], Extracted] | None = None,
 ) -> list[IngestResult]:
-    """Relit les documents déjà importés par une autre version de l'extracteur.
+    """Relit, parmi `paths`, les fiches importées par une autre version de l'extracteur.
 
-    Un échec laisse les anciennes valeurs en place. Un PDF jamais importé, ou déjà lu par la
-    version actuelle, est laissé tel quel. `extractor` remplace l'extraction en processus parallèles :
-    le worker y passe la sienne, isolée, et lit une fiche à la fois.
+    Un échec laisse les anciennes valeurs en place. Les autres PDF sont laissés de côté, sans
+    résultat ; `stale_documents` donne ensuite les fiches restées anciennes. `extractor` remplace
+    l'extraction en processus parallèles : le worker y passe la sienne, isolée, et chaque fiche
+    est alors lue puis enregistrée avant la suivante.
     """
     active_plugins = list(plugins) if plugins is not None else discover_plugins()
     versions = {p.name: p.version for p in active_plugins}
+    stale = stale_documents(engine, active_plugins)
     results: list[IngestResult] = []
-    seen: set[int] = set()
 
-    def emit(result: IngestResult) -> None:
+    def save(path: Path, document_id: int, name: str, read: Callable[[], Extracted]) -> None:
+        shown = path.with_name(name)  # le nom de la fiche, pas l'empreinte du PDF conservé
+        try:
+            plugin, extraction, duree = read()
+            outcome, nb_faits = _replace_extraction(
+                engine,
+                document_id,
+                plugin_version=versions[plugin],
+                extraction=extraction,
+                duree_s=duree,
+                facts=facts,
+            )
+        except Exception as exc:
+            log.exception("Échec de la réextraction du document %s", document_id)
+            known = isinstance(exc, ReextractionRefusedError | ImportRefusedError | UnknownDocumentError)
+            detail = str(exc) if known else type(exc).__name__
+            result = IngestResult(
+                shown, Outcome.ERROR, document_id, message=f"anciennes valeurs conservées : {detail}"
+            )
+        else:
+            result = IngestResult(
+                shown,
+                outcome,
+                document_id,
+                nb_cellules=len(extraction.cells),
+                nb_faits=nb_faits,
+                duree_s=duree,
+            )
         results.append(result)
         if on_result is not None:
             on_result(result)
 
-    executor = (
-        ProcessPoolExecutor(max_workers=max(1, workers)) if extractor is None else ThreadPoolExecutor(1)
-    )
-    with executor as pool:
-        queue: list[tuple[Path, int, Future[Extracted]]] = []
-        for path in paths:
-            with engine.connect() as conn:
-                doc = conn.execute(
-                    select(documents).where(
-                        documents.c.sha256 == sha256_file(path),
-                        documents.c.statut.in_([Outcome.EXTRACTED, Outcome.PENDING_DECISION]),
-                    )
-                ).first()
-            if doc is None:
-                emit(IngestResult(path, Outcome.ALREADY_DONE, message="jamais importé : rien à relire"))
-            elif doc.id in seen or doc.version_extracteur == versions.get(doc.source):
-                emit(IngestResult(path, Outcome.ALREADY_DONE, doc.id, message="déjà à jour"))
-            else:
-                seen.add(doc.id)
-                queue.append(
-                    (
-                        path,
-                        doc.id,
-                        pool.submit(
-                            extract_named, path, doc.nom_fichier, active_plugins, extractor or extract_timed
-                        ),
-                    )
-                )
-        for path, document_id, future in queue:
-            try:
-                name, extraction, duree = future.result()
-                outcome, nb_faits = _replace_extraction(
-                    engine,
-                    document_id,
-                    plugin_version=versions[name],
-                    extraction=extraction,
-                    duree_s=duree,
-                    facts=facts,
-                )
-            except Exception as exc:
-                log.exception("Échec de la réextraction de %s", path.name)
-                detail = (
-                    str(exc)
-                    if isinstance(exc, IdentityChangedError | ImportRefusedError)
-                    else type(exc).__name__
-                )
-                emit(
-                    IngestResult(
-                        path, Outcome.ERROR, document_id, message=f"réextraction impossible ({detail})"
-                    )
-                )
-                continue
-            emit(
-                IngestResult(
-                    path,
-                    outcome,
-                    document_id,
-                    nb_cellules=len(extraction.cells),
-                    nb_faits=nb_faits,
-                    duree_s=duree,
-                )
+    selected: list[tuple[Path, int, str, str]] = []
+    for path in paths:
+        digest = sha256_file(path)
+        if digest in stale:
+            selected.append((path, *stale.pop(digest), digest))
+
+    if extractor is not None:
+        for path, document_id, name, digest in selected:
+            read = partial(_extract_copy, path, name, digest, active_plugins, extractor)
+            save(path, document_id, name, read)
+        return results
+
+    pool = ProcessPoolExecutor(max_workers=max(1, workers))
+    try:
+        queue = deque(
+            (
+                path,
+                document_id,
+                name,
+                pool.submit(_extract_copy, path, name, digest, active_plugins, extract_timed),
             )
+            for path, document_id, name, digest in selected
+        )
+        while queue:
+            path, document_id, name, future = queue.popleft()
+            save(path, document_id, name, future.result)
+    finally:
+        pool.shutdown(cancel_futures=True)
     return results

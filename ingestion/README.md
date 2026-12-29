@@ -99,7 +99,8 @@ effet est listé cellule par cellule dans le rapport, avec la raison.
 Le chargement écarte aussi les colonnes où l'extracteur note comment il a lu une
 période (`TRACE_COLUMNS`, `facts.py`) : elles restent dans `raw.cellules`.
 
-Une base existante ne profite d'une correction qu'après `make ingest-reextract` : les fiches
+Une base existante ne profite d'une correction qu'après `make ingest-reextract` (corpus local) ou
+`tai-ingest-worker --reextraire` (PDF déposés, lus dans un processus isolé) : les fiches
 dont `version_extracteur` a changé sont relues, une transaction par fiche ; en cas d'échec,
 les anciennes valeurs restent.
 

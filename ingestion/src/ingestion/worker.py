@@ -26,7 +26,6 @@ import shutil
 import sys
 import tempfile
 import time
-from collections import Counter
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -46,6 +45,7 @@ from ingestion.pipeline import (
     ingest_file,
     reextract_paths,
     sha256_file,
+    stale_documents,
     sync_reference_data,
 )
 from ingestion.plugins import ExtractorPlugin, discover_plugins
@@ -336,30 +336,37 @@ def prepare(engine: Engine, settings: Settings) -> None:
     sweep(engine, settings)
 
 
-def reextract_stored(engine: Engine, settings: Settings, *, extractor: Extractor | None = None) -> int:
-    """Relit les PDF conservés dont l'extracteur a changé ; renvoie le nombre d'échecs."""
+def reextract_stored(
+    engine: Engine,
+    settings: Settings,
+    *,
+    check_lock: Callable[[], None] = lambda: None,
+    extractor: Extractor | None = None,
+) -> int:
+    """Relit les PDF conservés dont l'extracteur a changé ; renvoie le nombre de fiches restées anciennes."""
 
-    def isolated(path: Path, _: Sequence[ExtractorPlugin]) -> Extracted:
+    def isolated(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
+        check_lock()  # verrou perdu : la fiche échoue, rien n'est écrit
+        if extractor is not None:
+            return extractor(path, plugins)
         return extract_isolated(path, timeout_s=settings.timeout_s)
 
     def report(result: IngestResult) -> None:
-        log.info("document %s : %s %s", result.document_id, result.outcome.value, result.message)
+        log.info("%s : %s %s", result.path.name, result.outcome.value, result.message)
 
     results = reextract_paths(
         engine,
         sorted(settings.storage_dir.glob("*.pdf")),
         facts=load_document_facts,
         on_result=report,
-        extractor=extractor or isolated,
+        extractor=isolated,
     )
-    counts = Counter(r.outcome for r in results)
-    log.info(
-        "%s fiches relues, %s déjà à jour, %s en échec",
-        counts[Outcome.EXTRACTED] + counts[Outcome.PENDING_DECISION],
-        counts[Outcome.ALREADY_DONE],
-        counts[Outcome.ERROR],
-    )
-    return counts[Outcome.ERROR]
+    log.info("%s fiches relues", sum(r.outcome is not Outcome.ERROR for r in results))
+    # En échec, ou PDF conservé absent ou abîmé : à dire, sinon la base passerait pour à jour.
+    stale = stale_documents(engine)
+    for document_id, name in stale.values():
+        log.warning("document %s (%s) : toujours lu par une autre version de l'extracteur", document_id, name)
+    return len(stale)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -386,7 +393,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     with single_worker(engine) as check_lock:
         prepare(engine, settings)
         if args.reextraire:
-            return 1 if reextract_stored(engine, settings) else 0
+            return 1 if reextract_stored(engine, settings, check_lock=check_lock) else 0
         swept = time.monotonic()
         log.info("worker d'import prêt")
         while True:

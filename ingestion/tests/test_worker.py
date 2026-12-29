@@ -213,9 +213,21 @@ def test_les_pdf_conserves_sont_relus_apres_une_correction(
     # Extraction isolée par défaut : ce faux PDF est illisible.
     assert worker.reextract_stored(ingest_rw, settings) == 1
     assert facts() == before
+
+    def lost() -> None:
+        raise RuntimeError("verrou perdu")
+
+    assert worker.reextract_stored(ingest_rw, settings, extractor=extractor, check_lock=lost) == 1
+    assert names == ["Fiche ENSIM.pdf"]
     assert worker.reextract_stored(ingest_rw, settings, extractor=extractor) == 0
     assert names == ["Fiche ENSIM.pdf"] * 2  # nom d'origine, pas l'empreinte
     assert facts() == before
+
+    # PDF conservé abîmé : la fiche est signalée, pas passée sous silence.
+    with empty_db.begin() as conn:
+        conn.execute(text("UPDATE raw.documents SET version_extracteur = 'cti-1.0.0'"))
+    next(settings.storage_dir.glob("*.pdf")).write_bytes(b"abime")
+    assert worker.reextract_stored(ingest_rw, settings, extractor=extractor) == 1
 
 
 @pytest.mark.integration

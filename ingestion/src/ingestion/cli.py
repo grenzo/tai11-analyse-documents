@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import re
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -22,7 +23,7 @@ from alembic.config import Config
 
 from ingestion.db import ROLE_PASSWORDS, configure_role, database_url, make_engine
 from ingestion.facts import load_document_facts, reload_all_facts, sync_catalogue
-from ingestion.pipeline import IngestResult, Outcome, ingest_paths, reextract_paths
+from ingestion.pipeline import IngestResult, Outcome, ingest_paths, reextract_paths, stale_documents
 
 
 def alembic_config(url: str | None = None) -> Config:
@@ -56,6 +57,15 @@ def collect_pdfs(inputs: Sequence[str]) -> list[Path]:
             msg = f"{item} : ni un PDF ni un dossier"
             raise SystemExit(msg)
     return paths
+
+
+def is_deposited(path: Path, storage: Path | None) -> bool:
+    """PDF non fiable (T9) : dossier de dépôt ou de conservation, ou nommé par son empreinte."""
+    folders = [storage, os.environ.get("TAI_STORAGE_DIR"), os.environ.get("TAI_DEPOSIT_DIR")]
+    real = path.resolve()
+    return bool(re.fullmatch(r"[0-9a-f]{64}\.pdf", real.name, re.IGNORECASE)) or any(
+        real.is_relative_to(Path(folder).resolve()) for folder in folders if folder
+    )
 
 
 def _print(result: IngestResult) -> None:
@@ -99,8 +109,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "(PDF déposés par l'interface : tai-ingest-worker --reextraire)",
     )
     args = parser.parse_args(argv)
-    if args.reextraire and args.sans_faits:
-        parser.error("--reextraire recharge toujours les faits : retirez --sans-faits")
+    if args.reextraire and (args.sans_faits or args.recharger_faits):
+        parser.error("--reextraire recharge déjà les faits : utilisez cette option seule")
+    if args.reextraire and any(is_deposited(p, args.stockage) for p in collect_pdfs(args.entrees)):
+        parser.error("PDF déposés par l'interface : utilisez tai-ingest-worker --reextraire, qui les isole")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
 
     migrate(args.database_url)
@@ -123,6 +135,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             on_result=_print,
             workers=args.processus,
         )
+        if stale := stale_documents(engine):
+            names = ", ".join(name for _, name in stale.values())
+            print(f"Encore lues par une autre version de l'extracteur ({len(stale)}) : {names}")
         return _summary(results)
     facts = None
     if not args.sans_faits:

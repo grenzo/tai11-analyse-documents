@@ -96,7 +96,9 @@ tai run --rm worker tai-ingest-worker --reextraire
 tai start worker
 ```
 
-Seules les fiches lues par une version plus ancienne sont relues (10 à 30 s chacune). Si une fiche échoue, ses anciennes valeurs restent. Des réponses déjà données peuvent changer.
+Seules les fiches lues par une version plus ancienne sont relues, 10 à 30 s chacune ; les imports demandés pendant ce temps attendent. Une fiche en échec garde ses anciennes valeurs : elle est nommée à la fin, et la commande peut être relancée. Si son PDF n'est plus sur le serveur, le redéposer depuis la page Documents, puis relancer. Des réponses déjà données peuvent changer.
+
+Ne pas utiliser `tai-ingest --reextraire` ici : il est réservé à un dossier de confiance et refuse les PDF déposés.
 
 **Revenir en arrière** : `git checkout <version précédente>`, puis `deploy/installer.sh`. Si l'installation s'arrête sur « Can't locate revision », la base avait changé de version : c'est attendu, il faut alors [restaurer](#restaurer) la sauvegarde faite avant la mise à jour.
 
