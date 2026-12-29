@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+SHOWN = {("DIJON-defi-2025", 5), ("SACLAY-defi-2025", 20), ("ANGERS-cti-2025", 29), ("ANNECY-CHAMBERY-cti-2026", 17), ("MARSEILLE-cti-2026", 67), ("NANTES-cti-2026", 51), ("LYON-defi-2024", 44)}
 CODE = re.compile(r"\b([IVX]+(?:[.\-][A-Za-z0-9]+)+)\b")
 
 
@@ -91,7 +92,7 @@ def main() -> int:
     converter = DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
     result: list[dict[str, Any]] = []
     start = time.monotonic()
-    for fiche, page in annotated_pages():
+    for fiche, page in sorted(SHOWN):
         pdf = ROOT / "documents_brut" / f"{fiche}.pdf"
         document = converter.convert(pdf, page_range=(page, page)).document
         code, title, tables = "", "", 0
@@ -99,9 +100,15 @@ def main() -> int:
         for item, _ in document.iterate_items():
             if hasattr(item, "data") and hasattr(item.data, "table_cells"):
                 tables += 1
+                if (fiche, page) in SHOWN:
+                    for c in item.data.table_cells:
+                        flags = "".join("CRS"[i] for i, f in enumerate((c.column_header, c.row_header, c.row_section)) if f)
+                        print(f"  CELL t{tables} r{c.start_row_offset_idx} c{c.start_col_offset_idx}-{c.end_col_offset_idx} {flags} {c.text[:60]!r}")
                 found, code = table_values(item.data.table_cells, code, title)
                 values += found
             elif text := clean(getattr(item, "text", "")):
+                if (fiche, page) in SHOWN:
+                    print(f"  TEXT {item.label} {text[:70]!r}")
                 if match := CODE.search(text):
                     code, title = match[1], text
                 fragment = {"code": code, "row": "", "column": "Valeur", "context": title, "kind": "texte"}
