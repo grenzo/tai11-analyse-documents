@@ -129,6 +129,16 @@ La matrice complète, avec 3 répétitions sur 90 questions de dev, représente 
 | **Locaux** | Matrice complète + ablation ; stabilité (3 exécutions) sur S0, S4 et S6 | S0, S2, meilleure stratégie, stratégie de production |
 | **API gratuites** | 60 questions stratifiées × {S0, S2, S4, S6} ; stabilité sur 20 questions × 3 exécutions (S6) | S0, S2, stratégie de production ; exécution répartie du 22 au 24/01 |
 
+**Coûts constatés** (29/12/2026, `gpt-oss-20b` ; l'estimation ci-dessus est gardée telle qu'elle a été pré-enregistrée) :
+
+| Stratégie | Tokens par question (entrée + sortie) | Mesuré sur |
+|---|---|---|
+| S0 | ≈ 3 200 (1 900 + 1 300) | 42 questions |
+| S2 | ≈ 6 600, le double de l'estimation | essai de 9 questions |
+| S4, S6 | pas encore mesuré | — |
+
+Avec 200 000 tokens par jour, les 60 questions demandent donc un jour en S0 et deux en S2. S2 dépasse sans doute l'objectif NF4 (2 500 tokens par appel) : à trancher avec les mesures complètes, qui remplaceront ce tableau.
+
 Toutes les exécutions passent par le cache disque, avec reprise après interruption et un limiteur propre à chaque fournisseur. Le coût « équivalent catalogue », calculé avec le prix public de chaque modèle, est rapporté même quand la dépense réelle est nulle : il alimente le front de Pareto.
 
 ## 4. Métriques
