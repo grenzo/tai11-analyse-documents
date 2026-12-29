@@ -1,0 +1,58 @@
+"""Traduction des tableaux de Docling pour la comparaison (F11), sans Docling."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import docling_comparer
+import docling_lire
+import qualite
+
+
+def _cell(text: str, row: int, column: int, span: int = 1, *, header: bool = False) -> SimpleNamespace:
+    return SimpleNamespace(
+        text=text,
+        start_row_index=row,
+        start_col_index=column,
+        end_col_index=column + span,
+        column_header=header,
+        row_header=False,
+    )
+
+
+CELLS = [
+    _cell("FISE", 0, 1, 2, header=True),
+    _cell("H", 1, 1, header=True),
+    _cell("F", 1, 2, header=True),
+    _cell("Nb.", 2, 0),
+    _cell("3", 2, 1),
+    _cell("50", 2, 2),
+]
+
+
+def test_table_becomes_labelled_values() -> None:
+    values, code = docling_lire.table_values(CELLS, "VIII-D2-4", "VIII-D2-4 - Emploi")
+    assert code == "VIII-D2-4"
+    assert [(v["row"], v["column"], v["text"]) for v in values] == [
+        ("Nb.", "FISE > H", "3"),
+        ("Nb.", "FISE > F", "50"),
+    ]
+
+
+def test_comparison_uses_the_same_rules_and_skips_personal_data() -> None:
+    def item(**changes: str) -> dict[str, str]:
+        base = {"fiche": "X-cti-2026", "page": "4", "code": "VIII-D2-4", "row": "Nb.", "column": "FISE > H"}
+        return {**base, "text": "3", "context": "", "kind": "tableau", **changes}
+
+    expected = [qualite.Value("X-cti-2026", 4, "VIII-D2-4", "Nb.", "FISE > H", "3")]
+    raw = [item(), item(code="I.10", text="Nom"), item(kind="texte", text="Consigne"), item(page="5")]
+    found = docling_comparer.docling_values(raw, expected)
+    assert len(found) == 1
+    scores, _ = qualite.compare(expected, found)
+    assert scores["CTI VIII"].fields == 1
+    moved = docling_comparer.docling_values([item(code="VIII-D1-1")], expected)
+    assert docling_comparer.without_code(expected, moved).fields == 1
