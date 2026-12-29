@@ -61,6 +61,34 @@ def recall(hits: int, score: Score) -> str:
     return f"{hits / score.expected:.0%}" if score.expected else "—"
 
 
+def total(scores: dict[str, Score]) -> Score:
+    result = Score()
+    for score in scores.values():
+        result.add(score)
+    return result
+
+
+def row(name: str, score: Score) -> str:
+    return (
+        f"| {name} | {recall(score.values, score)} | {recall(score.fields, score)} "
+        f"| {score.f1(score.fields):.3f} |"
+    )
+
+
+def by_section(ours: dict[str, Score], theirs: dict[str, Score]) -> tuple[list[str], list[str]]:
+    """Lignes du tableau par section, et sections où Docling fait mieux."""
+    lines, better = [], []
+    for name in sorted(s for s, score in ours.items() if score.expected):
+        a, b = ours[name], theirs.get(name, Score())
+        if b.f1(b.fields) > a.f1(a.fields):
+            better.append(name)
+        lines.append(
+            f"| {name} | {a.expected} | {a.f1(a.fields):.3f} | {b.f1(b.fields):.3f} "
+            f"| {recall(b.values, b)} | {'Docling' if name in better else 'projet'} |"
+        )
+    return lines, better
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -70,22 +98,27 @@ def main() -> int:
     parser.add_argument("--sortie", type=Path, default=OUTPUT)
     args = parser.parse_args()
     data = json.loads(args.valeurs.read_text(encoding="utf-8"))
-    expected = [
-        value
-        for file in SAMPLES.values()
-        for value in qualite.read_annotations((qualite.ANNOTATIONS / file).read_text(encoding="utf-8"))
-    ]
+    samples = {
+        name: qualite.read_annotations((qualite.ANNOTATIONS / file).read_text(encoding="utf-8"))
+        for name, file in SAMPLES.items()
+    }
+    expected = [value for values in samples.values() for value in values]
+    control = samples["Contrôle"]
     pages: dict[str, set[int]] = defaultdict(set)
     for value in expected:
         pages[value.fiche].add(value.page)
-    ours = qualite.evaluate(expected, qualite.load_cells(pages, args.cellules), True)
+    cells = qualite.load_cells(pages, args.cellules)
+    ours = qualite.evaluate(expected, cells, True)
     found = docling_values(data["valeurs"], expected)
-    theirs, gaps = qualite.compare(expected, found)
-    total = Score()
-    for score in theirs.values():
-        total.add(score)
+    theirs, _ = qualite.compare(expected, found)
+    control_theirs, _ = qualite.compare(control, docling_values(data["valeurs"], control))
     free = without_code(expected, found)
     nb_pages = sum(len(p) for p in pages.values())
+    nb_control = len({(v.fiche, v.page) for v in control})
+    abandoned = {(fiche, page) for fiche, page in data["abandons"]}
+    lost = sum((v.fiche, v.page) in abandoned for v in expected)
+    sections, better = by_section(ours.scores, theirs)
+    choice = f"sauf {', '.join(better)}, où Docling fait mieux" if better else "pour toutes les sections"
 
     lines = [
         "# Comparaison avec Docling (F11)",
@@ -96,53 +129,43 @@ def main() -> int:
         "que [qualite.md](qualite.md).",
         "Les annotations sont un brouillon rédigé par un assistant IA, non relu : scores indicatifs.",
         "",
+        f"**Conclusion** : l'extracteur du projet est gardé, {choice}. Le score de Docling est un "
+        "**minimum** : il mesure aussi notre traduction de ses tableaux, qui est simple.",
+        "",
         "| Lecture | Valeurs retrouvées | … avec leurs libellés | F1 par champ |",
         "|---|---|---|---|",
-        f"| Extracteur du projet | {recall(ours.total.values, ours.total)} "
-        f"| {recall(ours.total.fields, ours.total)} | **{ours.total.f1(ours.total.fields):.3f}** |",
-        f"| Docling | {recall(total.values, total)} | {recall(total.fields, total)} "
-        f"| **{total.f1(total.fields):.3f}** |",
-        f"| Docling, sans exiger la rubrique | {recall(free.values, free)} | {recall(free.fields, free)} "
-        f"| {free.f1(free.fields):.3f} |",
+        row("Extracteur du projet", ours.total),
+        row("Docling, traduit", total(theirs)),
+        row("Docling, traduit, sans exiger la rubrique", free),
+        row(f"Projet, {nb_control} pages de contrôle", qualite.evaluate(control, cells, True).total),
+        row(f"Docling, {nb_control} pages de contrôle", total(control_theirs)),
+        "",
+        f"Les {nb_control} pages de contrôle n'ont pas servi à corriger l'extracteur du projet, "
+        f"contrairement aux {nb_pages - nb_control} autres : c'est la comparaison la plus équitable.",
         "",
         "## Par type de section",
         "",
         "| Section | Valeurs | F1 projet | F1 Docling | Valeurs retrouvées par Docling | Retenu |",
         "|---|---|---|---|---|---|",
-    ]
-    for name in sorted(s for s, score in ours.scores.items() if score.expected):
-        a, b = ours.scores[name], theirs.get(name, Score())
-        best = "projet" if a.f1(a.fields) >= b.f1(b.fields) else "Docling"
-        lines.append(
-            f"| {name} | {a.expected} | {a.f1(a.fields):.3f} | {b.f1(b.fields):.3f} "
-            f"| {recall(b.values, b)} | {best} |"
-        )
-    lines += [
-        "",
-        "**Conclusion** : l'extracteur du projet est gardé pour toutes les sections. Même sans regarder ni "
-        f"libellés ni rubrique, Docling ne retrouve que {recall(free.values, free)} des valeurs.",
+        *sections,
         "",
         "## Lire ces chiffres",
         "",
-        f"- Docling {data.get('version', '')} : sans OCR, tableaux en mode précis, réglages d'origine ; "
+        f"- Docling {data['version']} : sans OCR, tableaux en mode précis, réglages d'origine ; "
         f"{data['secondes']} s pour {nb_pages} pages sur une machine GitHub sans GPU.",
-        "- Il ne connaît pas le formulaire. Ses tableaux sont traduits par des règles simples (texte avant "
-        "les nombres = ligne, en-têtes = colonne, dernier code lu = rubrique) ; une traduction plus poussée "
-        "ferait sans doute mieux.",
-        "- Ses erreurs propres : tableaux non reconnus, dont les valeurs deviennent des textes sans "
-        "libellé ; valeurs de colonnes voisines fusionnées (« 9 1 ») ; codes coupés en deux.",
-        "- Choix en sa faveur : un texte hors tableau ne compte que s'il est égal à une valeur attendue.",
-        "- Choix en faveur du projet : 36 de ces pages ont servi à corriger son extracteur "
-        "(les 11 pages de contrôle sont notées à part dans [qualite.md](qualite.md)).",
+        f"- Dans ces réglages, il abandonne la structure des grands tableaux (limite de 1 024 étapes) : "
+        f"{len(abandoned)} pages, qui portent {lost} valeurs. Il fusionne aussi des colonnes voisines "
+        "(« 9 1 ») et coupe des codes en deux.",
+        "- Il ne connaît pas le formulaire. Notre traduction suit des règles simples : texte avant les "
+        "nombres = ligne, en-têtes = colonne, dernier code lu = rubrique. Au milieu d'un tableau, elle ne "
+        "reconnaît comme en-têtes que « H, F, Total » : une partie des erreurs de libellés vient de là.",
+        "- En faveur de Docling : un texte isolé ne compte que s'il est égal à une valeur attendue.",
+        f"- En faveur du projet : {ours.derived} valeurs calculées, et non lues, sont mises à part.",
         "",
     ]
     args.sortie.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    # Rien d'autre à l'écran : le journal est public, et un texte lu peut citer une personne (F9).
     print("\n".join(lines))
-    # Seulement des valeurs annotées, donc relues sans donnée personnelle (F9).
-    for value in gaps.missed[:40]:
-        print("manquée :", value)
-    for value, other in gaps.mislabelled[:60]:
-        print("libellés :", value, "| lu sous", (other.code, other.row[:60], other.column[:80]))
     return 0
 
 

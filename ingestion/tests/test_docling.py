@@ -62,11 +62,28 @@ def test_code_in_two_cells_and_inner_headers() -> None:
         _cell("22", 7, 2),
     ]
     values, _ = docling_lire.table_values(cells, "", "")
-    assert [(v["code"], v["row"], v["column"], v["text"]) for v in values] == [
+    cells_read = [v for v in values if v["kind"] == "tableau"]
+    assert [(v["code"], v["row"], v["column"], v["text"]) for v in cells_read] == [
         ("VIII-D6-4", "Nb.", "FISE > H", "3"),
         ("VIII-D6-4", "Nb.", "FISE > F", "8"),
         ("VIII-D6-4", "Nb. rép.", "FISE", "9"),
         ("VIII-D3-11", "Diplômés ayant un emploi", "FISE", "22"),
+    ]
+
+
+def test_written_answers_between_numbers_are_not_lost() -> None:
+    """ENSIBS DEFI 2025, page 17 : une ligne mêle réponses en toutes lettres et nombres."""
+    cells = [
+        *(_cell(text, 0, i, header=True) for i, text in enumerate(("École", "Diplôme", "Nombre", "Pays"))),
+        *(_cell(text, 1, i) for i, text in enumerate(("ENSA", "Architecte", "4", "France"))),
+        _cell("Titre seul sur sa ligne", 2, 0),
+    ]
+    values, _ = docling_lire.table_values(cells, "VI.5", "")
+    assert [(v["row"], v["column"], v["text"], v["kind"]) for v in values] == [
+        ("ENSA", "Diplôme", "Architecte", "texte"),
+        ("ENSA", "Nombre", "4", "tableau"),
+        ("ENSA", "Pays", "France", "texte"),
+        ("", "École", "Titre seul sur sa ligne", "texte"),
     ]
 
 

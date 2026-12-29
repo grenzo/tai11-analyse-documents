@@ -8,6 +8,10 @@ on:
       - .github/workflows/docling.yml
       - ingestion/scripts/docling_*.py
 
+concurrency:
+  group: docling-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

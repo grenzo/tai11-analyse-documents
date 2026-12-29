@@ -13,6 +13,7 @@ Total » compris), et la rubrique est le dernier code (« VIII-D2-4 ») rencontr
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sys
 import time
@@ -99,26 +100,40 @@ def table_values(cells: list[Any], code: str, title: str) -> tuple[list[dict[str
             description = " ".join(text for _, text in texts if text not in SUBHEADERS)
             continue
         numeric = any(has_number(text) for _, text in texts)
+        first = texts[0][1] if texts else ""
         labels: list[str] = []
         for position, (cell, text) in enumerate(texts):
+            column = cell.start_col_offset_idx
+            path = [*headers.get(column, []), *([below[column]] if column in below else [])]
+            value = {"code": code, "column": " > ".join(path) or "Valeur", "text": text}
             if cell.row_header or (not has_number(text) if numeric else position == 0 and len(texts) > 1):
                 # Un libellé placé après des valeurs (« Nb. rép. ») remplace le précédent.
                 follows = position > 0 and has_number(texts[position - 1][1])
                 labels = [text] if follows else [*labels, text]
+                if position:  # réponse en toutes lettres, peut-être : au comparateur de trancher
+                    context = " > ".join(filter(None, (title, group, description, first)))
+                    values.append({**value, "row": first, "context": context, "kind": "texte"})
                 continue
-            column = cell.start_col_offset_idx
-            path = [*headers.get(column, []), *([below[column]] if column in below else [])]
-            values.append(
-                {
-                    "code": code,
-                    "row": labels[-1] if labels else "",
-                    "column": " > ".join(path) or "Valeur",
-                    "text": text,
-                    "context": " > ".join(filter(None, (title, group, description, *labels))),
-                    "kind": "tableau",
-                }
-            )
+            # Une réponse en toutes lettres (sous un en-tête) ne nomme pas la ligne des nombres suivants.
+            row = labels[-1] if labels else ""
+            if len(labels) > 1 and any(
+                text == row and c.start_col_offset_idx in headers for c, text in texts
+            ):
+                row = row if below or row.startswith("Nb") else first
+            context = " > ".join(filter(None, (title, group, description, *labels)))
+            # Seul sur sa ligne et sans nombre : sans doute un titre.
+            kind = "tableau" if numeric or len(texts) > 1 else "texte"
+            values.append({**value, "row": row, "context": context, "kind": kind})
     return values, code
+
+
+class Abandoned(logging.Handler):
+    """Compte les tableaux dont Docling abandonne la structure (il le dit seulement dans son journal)."""
+
+    count = 0
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.count += "decode limit" in record.getMessage()
 
 
 def main() -> int:
@@ -130,10 +145,16 @@ def main() -> int:
     options.table_structure_options.mode = TableFormerMode.ACCURATE
     converter = DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
     result: list[dict[str, Any]] = []
+    watcher = Abandoned()
+    logging.getLogger().addHandler(watcher)
+    abandoned: list[tuple[str, int]] = []
     start = time.monotonic()
     for fiche, page in annotated_pages():
         pdf = ROOT / "documents_brut" / f"{fiche}.pdf"
+        before = watcher.count
         document = converter.convert(pdf, page_range=(page, page)).document
+        if watcher.count > before:
+            abandoned.append((fiche, page))
         code, title, tables = "", "", 0
         values: list[dict[str, str]] = []
         for item, _ in document.iterate_items():
@@ -153,7 +174,12 @@ def main() -> int:
         result += [{"fiche": fiche, "page": page, **value} for value in values]
         print(f"{fiche} p. {page} : {tables} tableaux, {len(values)} textes ou cellules", flush=True)
     seconds = time.monotonic() - start
-    output = {"version": version("docling"), "secondes": round(seconds), "valeurs": result}
+    output = {
+        "version": version("docling"),
+        "secondes": round(seconds),
+        "abandons": abandoned,
+        "valeurs": result,
+    }
     Path(sys.argv[1]).write_text(json.dumps(output, ensure_ascii=False), encoding="utf-8")
     return 0
 
