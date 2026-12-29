@@ -89,10 +89,18 @@ effet est listé cellule par cellule dans le rapport, avec la raison.
 | Correction | Option | Défaut corrigé |
 |---|---|---|
 | DT14 (audit §3.3) | `extract_pdf(..., ruled_rows=False)` pour la désactiver | Cellule sur plusieurs lignes (« 5 ans » / « (Maximale) ») coupée entre deux rubriques : les valeurs des rubriques à colonnes de voies sont lues entre les filets du formulaire |
+| En-têtes de voies (CTI, II.1) | même option | L'en-tête d'un diplôme servait aussi au suivant, dont l'intitulé anglais était découpé ; celui d'une formation à voie unique ou FISEA n'était pas reconnu ; celui d'un diplôme coupé par un saut de page n'était pas repris |
+| Lignes sur plusieurs hauteurs de texte (CTI, II.1) | même option | Libellés et valeurs d'une ligne de formulaire sont lus d'un bloc entre deux filets (`banded_rows`) : une phrase sur cinq lignes donnait cinq valeurs |
+| Textes longs (CTI, I.5, I.7, I.11…) | même option | Un nombre ou une date en fin de ligne passait pour le début de la valeur, qui était tronquée |
+| Doctorants (DEFI, I.2) | `extract_pdf(..., fixes=False)` | Leurs effectifs et le total général étaient rangés dans « Autres diplômes nationaux » |
+| Lignes de texte (DEFI, V.4, VI.5, VII.8) | même option | Une ligne sans nombre était ignorée dans un tableau de nombres ; l'en-tête « Semaines de stages obligatoires » manquait ; « 1ère année… : » passait pour une valeur |
+
+Le chargement écarte aussi les colonnes où l'extracteur note comment il a lu une
+période (`TRACE_COLUMNS`, `facts.py`) : elles restent dans `raw.cellules`.
 
 Pour une nouvelle correction : un paramètre désactivable, un test dans
 `tests/test_extractors.py`, une entrée dans `EXPLANATIONS` (`scripts/oracle.py`),
-puis `make oracle`.
+puis `make oracle` et `make qualite`.
 
 ## Vérifications
 
@@ -101,3 +109,4 @@ puis `make oracle`.
 - `test_roles.py` (intégration) : schéma `app`, extension pgvector rangée dans `app`, droits exacts des trois rôles de connexion, retour arrière.
 - `test_analytics.py` (intégration) : importe 27 fiches et vérifie les réponses aux questions de référence B01–B19 sur les vues `analytics`, les commentaires de toutes les colonnes et l'absence de données personnelles.
 - `make oracle` : rapport complet sur les 44 PDF, [docs/ingestion/oracle.md](../docs/ingestion/oracle.md) (fidélité du portage, puis effet des corrections ; 3 processus, `ORACLE_PROCESSUS` pour changer).
+- `make qualite` : précision, rappel et F1 sur des pages annotées dans `tests/annotations/`, [docs/ingestion/qualite.md](../docs/ingestion/qualite.md). Trois échantillons : `pages.txt` et `pages-2.txt` (mise au point des corrections), `controle.txt` (autres fiches, tiré après). Annotations en texte (plus simples à relire que du JSON), rédigées par un assistant IA. Une correction trouvée sur `controle.txt` impose d'en tirer un nouveau.

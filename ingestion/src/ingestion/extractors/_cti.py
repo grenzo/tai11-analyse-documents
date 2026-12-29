@@ -3,7 +3,7 @@
 Cœur d'extraction porté du prototype (`legacy/cti_extractor.py`, lignes 1 à 2080
 et deux fonctions utilitaires) sans la partie stockage SQLite. Son comportement
 est figé par le test oracle (`ingestion/tests/test_oracle.py`). Chaque correction
-est désactivable (`ruled_rows=False` pour DT14) : désactivée, le portage reproduit
+est désactivable (`ruled_rows=False`) : désactivée, le portage reproduit
 le prototype à l'identique ; activée, son effet est listé cellule par cellule dans
 `docs/ingestion/oracle.md`.
 """
@@ -22,11 +22,22 @@ from typing import Any
 
 import pdfplumber
 
+from ingestion.extractors._pages import read_pages
+
 CODE_RE = re.compile(r"^([IVX]+(?:[.\-][A-Za-z0-9]+)+)")
 CODE_ANY_RE = re.compile(r"\b([IVX]+(?:[.\-][A-Za-z0-9]+)+)\b")
 MAJOR_SECTION_RE = re.compile(r"^([IVX]+)\.\s+(.+)$")
 SUBSECTION_RE = re.compile(r"^([IVX]+(?:\.\d+|\.D\d+)+)\s*[-–]\s*(.+)$")
 DIPLOMA_TITLE_RE = re.compile(r"II\.1-D\d+-1")
+DIPLOMA_RE = re.compile(r"II\.1[.-](D\d+)")
+VOIE_CODE_RE = re.compile(r"II\.1-D\d+-6")
+VOIE_LABELS = {
+    "formation initiale sous statut d'étudiant",
+    "formation initiale sous statut d'apprenti",
+    "formation continue",
+    "fisea",
+}
+VALUE_COLUMN_X0 = 258.9  # colonne des valeurs simples du formulaire
 
 ROW_LABELS = {
     "hommes",
@@ -541,6 +552,56 @@ def merge_ruled_rows(
     return sorted(merged, key=lambda v: float(v["y"]))
 
 
+def language_test_x0(words: Sequence[dict[str, Any]], data_x0: float) -> float | None:
+    """Début de la zone « Nom du(des) test(s) » / « Niveau requis » (sur une ligne ou deux)."""
+    left = [w for w in words if float(w["x0"]) < data_x0 - 5]
+    levels = [w for w in left if w["text"] == "Niveau"]
+    for level in levels:
+        for word in left:
+            below = abs(float(word["x0"]) - float(level["x0"])) <= 1.5 and 0 < word["top"] - level["top"] < 16
+            beside = abs(word["top"] - level["top"]) <= 2 and 0 < word["x0"] - level["x1"] < 8
+            if word["text"] == "requis" and (below or beside):
+                return float(level["x0"]) - 2.0
+    return None
+
+
+def has_row_rules(page: pdfplumber.page.Page, data_x0: float, region: tuple[float, float]) -> bool:
+    """Filet au bord (la région a pu être recalée dessus) ou à l'intérieur de la rubrique."""
+    low, high = region
+    return any(low - 1 <= y <= high + 1 for y in horizontal_rule_ys(page, data_x0, data_x0 + 30))
+
+
+def banded_rows(
+    page: pdfplumber.page.Page,
+    words: Sequence[dict[str, Any]],
+    spans: Sequence[HeaderSpan],
+    sub_split: float,
+    region: tuple[float, float],
+) -> list[dict[str, Any]]:
+    """Lignes d'une rubrique à colonnes de voies : une par bande entre deux filets.
+
+    Dans ces rubriques, chaque ligne du formulaire est bornée par un filet. Tout le texte de
+    la bande lui appartient, libellé et valeurs, quel que soit le nombre de lignes de texte.
+    """
+    data_x0 = min(s.x0 for s in spans)
+    rules = [y for y in horizontal_rule_ys(page, data_x0, data_x0 + 30) if region[0] < y < region[1]]
+    rows: list[dict[str, Any]] = []
+    for low, high in itertools.pairwise([region[0], *rules, region[1]]):
+        band = [w for w in words if low <= (float(w["top"]) + float(w["bottom"])) / 2 < high]
+
+        def text(x0: float, x1: float, band: list[dict[str, Any]] = band) -> str:
+            zone = [w for w in band if x0 <= (float(w["x0"]) + float(w["x1"])) / 2 < x1]
+            return clean_text(" ".join(line_text(group) for group in group_words_by_line(zone)))
+
+        values = [text(s.x0, s.x1) for s in spans]
+        if any(values):
+            main = re.sub(r"^[IVX]+(?:[.\-][A-Za-z0-9]+)+\s*", "", text(52, sub_split)).strip()
+            rows.append(
+                {"y": (low + high) / 2, "main": main, "sub": text(sub_split, data_x0), "values": values}
+            )
+    return rows
+
+
 ACADEMIC_YEAR_RE = re.compile(r"^(?:19|20)\d{2}\s*[-–]\s*(?:19|20)\d{2}$")
 
 
@@ -552,8 +613,20 @@ def is_academic_year_marker(value: Any) -> bool:
 def scalar_value_split_x(
     words: Sequence[dict[str, Any]],
     default_split: float = 250.0,
+    aligned: bool = False,
 ) -> float:
-    """Détecte géométriquement le début d'une valeur scalaire simple."""
+    """Détecte géométriquement le début d'une valeur scalaire simple.
+
+    ``aligned`` : si un texte commence sur la colonne des valeurs, c'est elle qui fait foi ;
+    une date en fin de ligne dans un texte long passait sinon pour la valeur.
+    """
+    if aligned:
+        for group in group_words_by_line(words):
+            ordered = sorted(group, key=lambda w: float(w["x0"]))
+            for i, word in enumerate(ordered):
+                apart = i == 0 or float(word["x0"]) - float(ordered[i - 1]["x1"]) >= 10.0
+                if apart and abs(float(word["x0"]) - VALUE_COLUMN_X0) <= 1.5:
+                    return default_split
     candidates: list[float] = []
 
     for group in group_words_by_line(words):
@@ -613,6 +686,51 @@ def context_for_anchor(anchor: Anchor, contexts: Sequence[HeaderContext]) -> Hea
         return min(specific, key=lambda c: abs(anchor.center - c.y_start))
     generic = [c for c in contexts if not c.prefix and c.y_start <= anchor.center <= c.y_end]
     return generic[-1] if generic else None
+
+
+def diploma_of(code: str) -> str:
+    """Diplôme d'une rubrique II.1 (« II.1-D3-7-1 » → « D3 »), ou une chaîne vide."""
+    match = DIPLOMA_RE.match(code)
+    return match.group(1) if match else ""
+
+
+def is_voie_label(value: Any) -> bool:
+    return clean_text(value).casefold().replace("’", "'") in VOIE_LABELS
+
+
+def single_voie_context(page: pdfplumber.page.Page, anchor: Anchor, y1: float) -> HeaderContext | None:
+    """En-tête d'une formation à voie unique : une seule case, que pdfplumber ne voit pas comme un tableau."""
+    words = words_in_box(page, 250, anchor.top - 12, page.width - 3, min(y1, anchor.bottom + 12))
+    label = clean_text(" ".join(line_text(group) for group in group_words_by_line(words)))
+    if not is_voie_label(label):
+        return None
+    span = HeaderSpan(min(float(w["x0"]) for w in words) - 2.0, float(page.width), (label,))
+    return HeaderContext(anchor.bottom, float(page.height), (span,), "", anchor.code)
+
+
+@dataclass
+class VoieContexts:
+    """En-têtes de voies, chacun réservé aux rubriques de son diplôme placées dessous.
+
+    Sans cela, l'en-tête d'un diplôme s'appliquait au suivant : son intitulé anglais
+    était découpé entre les colonnes de voies. Un en-tête vaut aussi pour la suite du
+    même diplôme en haut de la page suivante.
+    """
+
+    current: dict[str, HeaderContext]
+    carried: dict[str, HeaderContext]
+
+    def next_page(self) -> None:
+        self.carried = {d: replace(c, y_start=0.0) for d, c in {**self.carried, **self.current}.items()}
+        self.current = {}
+
+    def for_anchor(self, anchor: Anchor) -> HeaderContext | None:
+        diploma = diploma_of(anchor.code)
+        context = self.current.get(diploma)
+        if context is None:
+            # Le haut du diplôme (rubriques 1 à 5) précède toujours son en-tête de voies.
+            return self.carried.get(diploma)
+        return context if anchor.center > context.y_start else None
 
 
 def population_context_for_anchor(
@@ -1734,6 +1852,7 @@ def parse_context_layout(
     region: tuple[float, float],
     context: HeaderContext,
     ruled_rows: bool = True,
+    voies: bool = False,
 ) -> list[Record]:
     """Extrait une rubrique placée sous un en-tête de colonnes partagé.
 
@@ -1759,6 +1878,9 @@ def parse_context_layout(
 
     # Une zone intermédiaire existe dans les mini-tableaux II.1 (Nom du test / Niveau requis).
     sub_split = 200.0 if data_x0 > 300 else data_x0
+    if ruled:
+        # « Niveau requis » donne le vrai début de cette zone ; à défaut, elle coupe les libellés longs.
+        sub_split = language_test_x0(words, data_x0) or sub_split
     all_main: list[str] = []
 
     for group in groups:
@@ -1783,7 +1905,12 @@ def parse_context_layout(
         if any(vals):
             value_lines.append({"y": y, "main": main, "sub": sub, "values": vals})
 
-    if ruled:
+    # Sans filet entre les lignes, tout serait réuni en une seule : on garde alors une ligne par texte.
+    banded = ruled and voies and has_row_rules(page, data_x0, rows_region)
+    if banded:
+        value_lines = banded_rows(page, words, context.spans, sub_split, rows_region)
+        region = rows_region
+    elif ruled:
         value_lines = merge_ruled_rows(page, value_lines, data_x0, rows_region)
 
     if not value_lines:
@@ -1830,7 +1957,7 @@ def parse_context_layout(
         if main or sub:
             all_line_data.append((y, main, sub))
 
-    for y, main, sub in all_line_data:
+    for y, main, sub in [] if banded else all_line_data:
         nearest = min(range(len(value_lines)), key=lambda i: abs(value_lines[i]["y"] - y))
         if abs(value_lines[nearest]["y"] - y) <= 18:
             if main and main not in value_lines[nearest]["main"]:
@@ -1926,6 +2053,7 @@ def parse_scalar_layout(
     lines: Sequence[dict[str, Any]],
     anchor: Anchor,
     region: tuple[float, float],
+    ruled_rows: bool = True,
 ) -> list[Record]:
     words = words_in_box(page, 52, region[0], page.width - 3, region[1])
     if not words:
@@ -1954,7 +2082,11 @@ def parse_scalar_layout(
 
     # Pour une valeur scalaire simple, la séparation n'est plus figée à x=250 :
     # on utilise la position réelle du segment de valeur lorsqu'il est détectable.
-    split_x = nested_split if has_nested_fields else scalar_value_split_x(words, default_split=250.0)
+    split_x = (
+        nested_split
+        if has_nested_fields
+        else scalar_value_split_x(words, default_split=250.0, aligned=ruled_rows)
+    )
 
     right = [w for w in words if (float(w["x0"]) + float(w["x1"])) / 2 >= split_x]
 
@@ -2051,12 +2183,15 @@ def parse_scalar_layout(
 def extract_pdf(source: Path, include_empty: bool = False, *, ruled_rows: bool = True) -> list[Record]:
     """Cellules d'une fiche CTI.
 
-    ``ruled_rows=False`` désactive la correction DT14 (lecture entre les filets) et
+    ``ruled_rows=False`` désactive les corrections (lecture entre les filets, en-têtes de
+    voies propres à chaque diplôme, colonne des valeurs) et
     reproduit exactement le prototype : c'est ce que vérifie l'oracle.
     """
     records: list[Record] = []
+    voies = VoieContexts({}, {})
     with pdfplumber.open(source) as pdf:
-        for page_idx, page in enumerate(pdf.pages, start=1):
+        for page_idx, page in read_pages(pdf):
+            voies.next_page()
             anchors, lines = extract_anchors(page)
             regions = anchor_regions(anchors, page.height)
             tables = valid_tables(page)
@@ -2106,7 +2241,25 @@ def extract_pdf(source: Path, include_empty: bool = False, *, ruled_rows: bool =
                 if anchor and any("voie" in clean_text(c).casefold() for row in matrix for c in row):
                     pref = code_prefix(anchor.code)
                     source_code = anchor.code
-                contexts.append(header_context_from_table(table, matrix, next_y, pref, source_code))
+                shared = header_context_from_table(table, matrix, next_y, pref, source_code)
+                labels = [c for row in matrix for c in row if clean_text(c)]
+                if (
+                    ruled_rows
+                    and anchor
+                    and diploma_of(anchor.code)
+                    and labels
+                    and all(is_voie_label(c) for c in labels)
+                ):
+                    voies.current[diploma_of(anchor.code)] = shared
+                else:
+                    contexts.append(shared)
+            single_voies: dict[str, str] = {}
+            for anchor in anchors if ruled_rows else []:
+                if VOIE_CODE_RE.fullmatch(anchor.code) and diploma_of(anchor.code) not in voies.current:
+                    single = single_voie_context(page, anchor, regions[anchor.code][1])
+                    if single:
+                        voies.current[diploma_of(anchor.code)] = single
+                        single_voies[anchor.code] = single.spans[0].headers[0]
 
             assigned_codes: set[str] = set()
             # Tableaux avec données.
@@ -2174,20 +2327,51 @@ def extract_pdf(source: Path, include_empty: bool = False, *, ruled_rows: bool =
                     )
                 assigned_codes.add(anchor.code)
 
+            for anchor in anchors:
+                if anchor.code not in single_voies or anchor.code in assigned_codes:
+                    continue
+                records.append(
+                    Record(
+                        **record_base(source, page_idx, lines, anchor.center, anchor.code, "Voie"),
+                        row_name="1",
+                        column_name="Voie",
+                        column_path="Voie",
+                        column_headers_json='["Voie"]',
+                        value_text=single_voies[anchor.code],
+                        value_type="text",
+                        extraction_method="pdfplumber_header_values",
+                        confidence=0.93,
+                    )
+                )
+                assigned_codes.add(anchor.code)
+
             # Questions simples et tableaux sans bordures.
             for anchor in anchors:
                 if anchor.code in assigned_codes:
                     continue
                 region = regions[anchor.code]
-                context = context_for_anchor(anchor, contexts)
+                own_header = voies.for_anchor(anchor)
+                header = own_header or context_for_anchor(anchor, contexts)
                 recs = (
-                    parse_context_layout(source, page_idx, page, lines, anchor, region, context, ruled_rows)
-                    if context
+                    parse_context_layout(
+                        source,
+                        page_idx,
+                        page,
+                        lines,
+                        anchor,
+                        region,
+                        header,
+                        ruled_rows,
+                        own_header is not None,
+                    )
+                    if header
                     else []
                 )
                 if not recs:
                     scalar_region = scalar_region_from_edges(page, anchor, region)
-                    recs = parse_scalar_layout(source, page_idx, page, lines, anchor, scalar_region)
+                    recs = parse_scalar_layout(
+                        source, page_idx, page, lines, anchor, scalar_region, ruled_rows
+                    )
                 records.extend(recs)
 
     return records

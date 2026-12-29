@@ -1,0 +1,420 @@
+# Annotations de référence de l'extraction (F10, NF13) : 24 pages, 2 par fiche, 12 fiches.
+#
+# STATUT : brouillon rédigé par un assistant IA en lisant l'image des pages, sans voir la sortie de
+# l'extracteur. AUCUNE RELECTURE HUMAINE à ce jour : les scores qui en découlent sont indicatifs.
+#
+# Pages tirées au sort (graine 20270127) parmi celles qui portent au moins 25 nombres.
+# Seules les valeurs écrites sont annotées (une case vide n'est pas une valeur).
+#
+# Format
+#   @ FICHE page                              page du fichier PDF, comptée à partir de 1
+#   rubrique | ligne | colonne | valeur       une valeur ; « > » sépare les niveaux d'en-tête
+#   [rubrique] colonne ; colonne ; …          grille, puis une rangée par ligne :
+#   ligne :: valeur ; ; valeur                case vide = rien d'écrit
+# « [Annexe …] » : tableau sans numéro de rubrique, comparé sans tenir compte du code.
+# I.10, I.11 et I.12 (directeur, téléphone, messagerie : données personnelles F9) ne sont ni annotées ni
+# notées.
+@ ANGERS-cti-2026 7
+II.1-D2-1 | Intitulé exact du diplôme d'ingénieur | | Ingénieur diplômé de l'école polytechnique universitaire d'Angers de l'université d'Angers, spécialité Génie biologique et Santé
+II.1-D2-2 | Intitulé de ce diplôme en anglais | | Biological engineering and health systems
+II.1-D2-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | | Santé , Qualité , Innovation - conception , R&D - production , Risques - Sécurité - Environnement
+II.1-D2-4 | Objectif de la formation : lien vers la fiche RNCP de cette formation | | https://www.francecompetences.fr/recherche/rncp/35705/
+II.1-D2-6 | | | Formation initiale sous statut d'étudiant
+II.1-D2-6 | | | Formation continue
+II.1-D2-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 6 ans (Maximale)
+II.1-D2-7-1 | Durée d'accréditation CTI | Formation continue | 6 ans (Maximale)
+II.1-D2-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2026
+II.1-D2-7-1 | Dernière rentrée universitaire accréditée | Formation continue | 2026
+II.1-D2-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Angers
+II.1-D2-7-1 | Site(s) où s'effectue la formation | Formation continue | Angers
+II.1-D2-8.a | Nom du(des) test(s) | | TOEIC
+II.1-D2-8.a | Niveau requis | | 785 ou B2
+II.1-D2-8.b | 2ème langue obligatoire | | Oui
+II.1-D2-9 | Pourcentage d'apprenants ingénieurs effectuant une césure, quelle qu'en soit la durée | | 0.58
+II.1-D2-10.a | Montant maximum annuel obligatoire dû à l'école par l'apprenant communautaire pour la préparation du diplôme (hors CVEC) - euros | | 628
+II.1-D2-10.b | Montant annuel non obligatoire à la préparation du diplôme versé à l'école par l'apprenant (hors CVEC - euros) | | 0
+II.1-D2-11 | Formation labellisée EUR-ACE® | Formation initiale sous statut d'étudiant | Oui
+II.1-D2-11 | Formation labellisée EUR-ACE® | Formation continue | Oui
+II.1-D3-1 | Intitulé exact du diplôme d'ingénieur | | Ingénieur diplômé de l'école polytechnique universitaire d'Angers de l'université d'Angers, spécialité Génie industriel
+II.1-D3-2 | Intitulé de ce diplôme en anglais | | Industrial Engineering
+@ ANGERS-cti-2026 33
+VIII-D2-1 | | FISE > Nombre | 37
+VIII-D2-1 | | FISE > Nombre de réponses | 53
+VIII-D2-2 | | FISE > Nombre | 33
+VIII-D2-2 | | FISE > Nombre de réponses | 37
+VIII-D2-3 | | FISE > Nombre | 8
+VIII-D2-3 | | FISE > Nombre de réponses | 53
+VIII-D2-4 | Nb. | FISE > F | 22
+VIII-D2-4 | Nb. | FISE > Total | 22
+VIII-D2-4 | Nb. | FISE > Nombre de réponses > H | 3
+VIII-D2-4 | Nb. | FISE > Nombre de réponses > F | 50
+VIII-D2-5 | Nb. | FISE > H | 1
+VIII-D2-5 | Nb. | FISE > F | 18
+VIII-D2-5 | Nb. | FISE > Total | 19
+VIII-D2-5 | Nb. | FISE > Nombre de réponses > H | 3
+VIII-D2-5 | Nb. | FISE > Nombre de réponses > F | 50
+VIII-D2-6 | | FISE > Nombre | 0
+VIII-D2-6 | | FISE > Nombre de réponses | 53
+VIII-D2-7 | Avec prime | FISE > H | 30000
+VIII-D2-7 | Avec prime | FISE > F | 35685
+VIII-D2-7 | Avec prime | FISE > Total | 35496
+VIII-D2-7 | Avec prime  | FISE > Nombre de réponses > H | 1
+VIII-D2-7 | Avec prime  | FISE > Nombre de réponses > F | 29
+VIII-D2-7 | Sans prime | FISE > H | 30000
+VIII-D2-7 | Sans prime | FISE > F | 34799
+VIII-D2-7 | Sans prime | FISE > Total | 34639
+VIII-D2-7 | Sans prime  | FISE > Nombre de réponses > H | 1
+VIII-D2-7 | Sans prime  | FISE > Nombre de réponses > F | 29
+VIII-D2-8 | | FISE > Nombre | 3
+VIII-D2-8 | | FISE > Nombre de réponses | 53
+VIII-D2-9 | | FISE > Nombre de réponses | 3
+VIII-D2-10 | | FISE > Nombre | 6
+VIII-D2-10 | | FISE > Nombre de réponses | 53
+@ ENSIBS-cti-2025 16
+II.2.D5-1 | Hommes | Statut étudiant (FISE) > diplôme d'ingénieur (grade de master) | 13
+II.2.D5-1 | Hommes | Statut étudiant (FISE) > Dont contrat de professionnalisation (2) | 8
+II.2.D5-1 | Hommes | Total | 13
+II.2.D5-1 | Femmes | Statut étudiant (FISE) > diplôme d'ingénieur (grade de master) | 2
+II.2.D5-1 | Femmes | Total | 2
+II.2.D5-1 | Total | Statut étudiant (FISE) > diplôme d'ingénieur (grade de master) | 15
+II.2.D5-1 | Total | Statut étudiant (FISE) > Dont contrat de professionnalisation (2) | 8
+II.2.D5-1 | Total | Total | 15
+@ LYON-defi-2024 20
+VII.2 | Arts, spectacles et activités récréatives | Nombre à 6 mois > Hommes | 0
+VII.2 | Arts, spectacles et activités récréatives | Nombre à 6 mois > Femmes | 0
+VII.2 | Industrie des Technologies de l'Information et de la Communication (TIC) | Nombre à 6 mois > Hommes | 13
+VII.2 | Industrie des Technologies de l'Information et de la Communication (TIC) | Nombre à 6 mois > Femmes | 1
+VII.2 | Industrie des Technologies de l'Information et de la Communication (TIC) | Total | 14
+VII.2 | Autres secteurs : Société de conseil et bureau d'études | Nombre à 6 mois > Hommes | 7
+VII.2 | Autres secteurs : Société de conseil et bureau d'études | Nombre à 6 mois > Femmes | 4
+VII.2 | Autres secteurs : Société de conseil et bureau d'études | Total | 11
+VII.2 | Total de répondants | Nombre à 6 mois > Hommes | 77
+VII.2 | Total de répondants | Nombre à 6 mois > Femmes | 38
+VII.2 | Total de répondants | Total | 115
+VII.2 | Total des diplômés | | 174
+VII.3 | Avant l'obtention du diplôme | Nombre > Hommes | 29
+VII.3 | Avant l'obtention du diplôme | Nombre > Femmes | 9
+VII.3 | Avant l'obtention du diplôme | Total | 38
+VII.3 | Moins d'un mois | Nombre > Hommes | 20
+VII.3 | Moins d'un mois | Nombre > Femmes | 16
+VII.3 | Moins d'un mois | Total | 36
+VII.3 | De 1 à moins de 2 mois | Nombre > Hommes | 9
+VII.3 | De 1 à moins de 2 mois | Nombre > Femmes | 3
+VII.3 | De 1 à moins de 2 mois | Total | 12
+VII.3 | De 2 à moins de 3 mois | Nombre > Hommes | 4
+VII.3 | De 2 à moins de 3 mois | Nombre > Femmes | 1
+VII.3 | De 2 à moins de 3 mois | Total | 5
+VII.3 | De 3 à moins de 4 mois | Nombre > Hommes | 5
+VII.3 | De 3 à moins de 4 mois | Nombre > Femmes | 1
+VII.3 | De 3 à moins de 4 mois | Total | 6
+VII.3 | De 4 à moins de 5 mois | Nombre > Hommes | 2
+VII.3 | De 4 à moins de 5 mois | Nombre > Femmes | 1
+VII.3 | De 4 à moins de 5 mois | Total | 3
+VII.3 | De 5 à moins de 6 mois | Nombre > Hommes | 0
+VII.3 | De 5 à moins de 6 mois | Nombre > Femmes | 0
+VII.3 | 6 mois ou plus | Nombre > Hommes | 3
+VII.3 | 6 mois ou plus | Nombre > Femmes | 3
+VII.3 | 6 mois ou plus | Total | 6
+VII.3 | Total de répondants | Nombre > Hommes | 72
+VII.3 | Total de répondants | Nombre > Femmes | 34
+VII.3 | Total de répondants | Total | 106
+VII.3 | Total des diplômés | | 174
+@ GRENOBLE-defi-2026 15
+V.1 | Métier de l'électronique | % d'implication de l'École | 6
+V.1 | Métier de l'électronique | Noms des partenaires | Viveris
+V.1 | Métier de l'électronique | Etablissements d'enseignement supérieur partenaires | Fondation réseau Polytech + 16 écoles du réseau Polytech
+V.1 | Métier de l'électronique | Années de début et de fin de la chaire | 2025 - 2028
+V.1 | Métier de l'électronique | Domaine de recherche/enseignement > Enseignement | Oui
+V.1 bis | | Nombre d'entreprises signataires d'une convention de partenariat avec l'école | 51
+V.1 bis | | Estimation du cumul total des moyens mis à disposition (en équivalents euros) | 405353
+V.2 | Nombre d'individus | | 3
+V.2 | ETP | | 1.5
+V.3 | | Nombre de PME (moins de 249 salariés) | 212
+V.3 | | Nombre d'entreprises de taille intermédiaire ETI (entre 250 et 4999 salariés) | 137
+V.3 | | Nombre de Grandes entreprises (> 5000 salariés) | 126
+V.4 | Deuxième année (M1) | Semaines de stages obligatoires > En entreprise | 16
+V.4 | Deuxième année (M1) | Semaines de stages obligatoires > En laboratoire public bac+2 | 16
+V.4 | Troisième année (M2) | Semaines de stages obligatoires > En entreprise | 22
+V.4 | Troisième année (M2) | Semaines de stages obligatoires > En laboratoire public bac+2 | 22
+V.4 | Total | Semaines de stages obligatoires > En entreprise | 38
+V.4 | Total | Semaines de stages obligatoires > En laboratoire public bac+2 | 38
+V.4 | Si grandes disparités dans les formations, veuillez les détailler | Semaines de stages obligatoires > En entreprise | Seuls les spécialités GGC et GeRi ont 6 semaines de stages obligatoire en 1ère année. Pour l'année 4 et 5 la durée de stage est imposée indifféremment entreprise ou labo
+V.4 | Si grandes disparités dans les formations, veuillez les détailler | Semaines de stages obligatoires > En laboratoire public bac+2 | Seuls les spécialités GGC et GeRi ont 6 semaines de stages obligatoire en 1ère année. Pour l'année 4 et 5 la durée de stage est imposée indifféremment entreprise ou labo
+@ ENSIBS-cti-2025 21
+[IV.1.b] CPGE (y compris ATS) ; Classes ou cycles préparatoires écoles réseau ; Autres classes préparatoires ; BUT ; BTS ; L1, L2, voire L3 ; M1 ; M2 ; Autre ; Classe préparatoire (type CPGE) ; niveau bac+2 ; niveau bac+3 ou plus ; Total
+Hommes :: 20 ; 52 ; ; 111 ; 11 ; 8 ; ; ; 1 ; 5 ; ; 14 ; 222
+Femmes :: 4 ; 3 ; ; 16 ; 2 ; 4 ; ; 1 ; ; ; ; 10 ; 40
+Total :: 24 ; 55 ; ; 127 ; 13 ; 12 ; ; 1 ; 1 ; 5 ; ; 24 ; 262
+[IV.2] France ; Pays d'Europe (hors France) ; Canada / États-Unis ; Autres pays d'Amérique ; Pays d'Asie y compris Moyen Orient ; Pays d'Afrique ; Océanie ; Total
+Hommes :: 219 ; ; ; 1 ; 1 ; 25 ; ; 246
+Femmes :: 32 ; 4 ; ; ; ; 15 ; ; 51
+Total :: 251 ; 4 ; ; 1 ; 1 ; 40 ; ; 297
+@ ESIROI-cti-2026 8
+II.1-D3-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | | Système et réseaux , Génie logiciel et innovation , Cybersécurité , Analyse de données et intelligence artificielle , Internet des objets et systèmes embarqués
+II.1-D3-4 | Objectif de la formation : lien vers la fiche RNCP de cette formation | | https://www.francecompetences.fr/recherche/rncp/41922/
+II.1-D3-6 | | | Formation initiale sous statut d'étudiant
+II.1-D3-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale)
+II.1-D3-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2029
+II.1-D3-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Saint-Pierre
+II.1-D3-8.a | Nom du(des) test(s) | | TOEIC
+II.1-D3-8.a | Niveau requis | | B2
+II.1-D3-10.a | Montant maximum annuel obligatoire dû à l'école par l'apprenant communautaire pour la préparation du diplôme (hors CVEC) - euros | | 628
+II.1-D3-11 | Formation labellisée EUR-ACE® | Formation initiale sous statut d'étudiant | Oui
+@ ESIROI-cti-2026 33
+[VIII-D3-11] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 1 ; 2
+[VIII-D3-12] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 1
+[VIII-D3-13] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 1
+[VIII-D3-14] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 1 ; 1
+[VIII-D3-15] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 1
+[VIII-D3-16] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 40500 ; 1
+[VIII-D3-17] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 1
+[VIII-D3-18] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 1
+[VIII-D3-19] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 2
+@ LILLE-cti-2026 43
+[VII-D6-1.a] Moins d'un semestre > FISE ; Moins d'un semestre > FISA + FISEA ; 1 semestre > FISE ; 1 semestre > FISA + FISEA ; Plus d'un semestre (en continu ou non) > FISE ; Plus d'un semestre (en continu ou non) > FISA + FISEA
+Hommes :: 0 ; 0 ; 4 ; 0 ; 0 ; 0
+Femmes :: 0 ; 0 ; 4 ; 0 ; 0 ; 0
+Total :: ; ; 8 ; ; ;
+[VII-D6-1.b] < à 3 mois > FISE ; < à 3 mois > FISA + FISEA ; ≥ à 3 mois et < à 6 mois > FISE ; ≥ à 3 mois et < à 6 mois > FISA + FISEA ; > à 6 mois > FISE ; > à 6 mois > FISA + FISEA
+Hommes :: 1 ; ; 12 ; ; 1 ;
+Femmes :: 2 ; ; 7 ; ; 1 ;
+Total :: 3 ; ; 19 ; ; 2 ;
+[VII-D6-2] Hommes ; Femmes ; Total
+Europe (hors France) :: 0 ; 0 ;
+VII-D6-3.a | Pourcentage de diplômés ayant effectué une mobilité sortante à l'étranger (d'études ou de stage) au cours de leur formation | | 100
+VII-D6-3.b | Durée moyenne de la mobilité à l'étranger parmi les diplômés comptabilisés à la question précédente | FISE | 5,4
+VII-D6-3.b | Durée moyenne de la mobilité à l'étranger parmi les diplômés comptabilisés à la question précédente | FISA + FISEA | 0
+@ LYON-defi-2024 44
+[Annexe étudiant] Maths + autre science exacte ; DONT maths + physique ; Maths + SHS ; Science exacte + autre science exacte sans maths ; Science exacte hors maths + SHS ; Autre doublette ; STI ; STI2D ; STL ; STAV ; Anciennes séries générales ; dont Bac S ; Autres bacs
+3ème année post-bac :: 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 109
+TB :: ; ; 0 ; 0 ; 0 ; ; ; ; ; ; ; ; 21
+B :: ; ; 0 ; 0 ; 0 ; 0 ; 0 ; ; ; ; ; ; 49
+AB :: ; ; 0 ; 0 ; 0 ; 0 ; 0 ; ; ; ; ; ; 27
+Sans :: ; ; 0 ; 0 ; 0 ; 0 ; 0 ; ; ; ; ; ;
+N.C :: ; ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; ; ; ; ; 12
+[Annexe apprenti] Maths + autre science exacte ; DONT maths + physique ; Maths + SHS ; Science exacte + autre science exacte sans maths ; Science exacte hors maths + SHS ; Autre doublette ; STI ; STI2D ; STL ; STAV ; Anciennes séries générales ; dont Bac S ; Autres bacs
+3ème année post-bac :: 19 ; 14 ; 0 ; 3 ; 1 ; 0 ; 0 ; 7 ; 0 ; 0 ; 2 ; 1 ; 5
+TB :: 5 ; 2 ; 0 ; 0 ; 0 ; 0 ; ; 0 ; ; ; ; ; 2
+B :: 8 ; 7 ; 0 ; 0 ; 0 ; 0 ; ; 5 ; ; ; ; ;
+AB :: 4 ; 4 ; 0 ; 3 ; 1 ; 0 ; ; 2 ; ; ; 2 ; 1 ; 2
+Sans :: 2 ; 1 ; 0 ; 0 ; 0 ; 0 ; ; ; ; ; ; ;
+N.C :: 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; ; ; ; ; ; ; 1
+@ ENSIM-defi-2025 5
+[I.1] Cycle préparatoire > Effectif total ; Cycle préparatoire > dont étrangers intracommunautaires ; Cycle préparatoire > dont étrangers extracommunautaires ; Cycle préparatoire > dont boursiers État (via CROUS)
+Hommes :: 39 ; ; 2 ; 13
+Femmes :: 6 ; ; 2 ; 2
+Total :: 45 ; ; 4 ; 15
+[I.1] Cycle ingénieur > Effectif total ; Cycle ingénieur > dont apprentis ; Cycle ingénieur > dont étrangers intracommunautaires ; Cycle ingénieur > dont étrangers extracommunautaires ; Cycle ingénieur > dont boursiers État (via CROUS)
+Hommes :: 226 ; 82 ; 4 ; 51 ; 32
+Femmes :: 61 ; 19 ; ; 22 ; 10
+Total :: 287 ; 101 ; 4 ; 73 ; 42
+[I.1] Total (Cycle préparatoire + Cycle ingénieur)
+Hommes :: 265
+Femmes :: 67
+Total :: 332
+@ TOURS-defi-2026 28
+[Annexe BAC + 3 étudiant] Grande École autre (cycle ingénieur 1) > F ; Grande École autre (cycle ingénieur 1) > H ; Université L3 > F ; Université L3 > H ; Bachelor français en 3 ans > F ; Bachelor français en 3 ans > H ; dont bachelor accrédité CTI (Bsi) > F ; dont bachelor accrédité CTI (Bsi) > H ; BUT 3A > F ; BUT 3A > H ; Diplôme étranger de niveau équivalent L3 > F ; Diplôme étranger de niveau équivalent L3 > H
+3A PB :: 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+[Annexe BAC + 3 apprenti] Grande École autre (cycle ingénieur 1) > F ; Grande École autre (cycle ingénieur 1) > H ; Université L3 > F ; Université L3 > H ; Bachelor français en 3 ans > F ; Bachelor français en 3 ans > H ; dont bachelor accrédité CTI (Bsi) > F ; dont bachelor accrédité CTI (Bsi) > H ; BUT 3A > F ; BUT 3A > H ; Diplôme étranger de niveau équivalent L3 > F ; Diplôme étranger de niveau équivalent L3 > H
+3A PB :: 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+@ LILLE-cti-2026 57
+[VIII-D1-1] FISE > Nombre ; FISE > Nombre de réponses ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de réponses
+:: 28 ; 40 ; 10 ; 16
+[VIII-D1-2] FISE > Nombre ; FISE > Nombre de réponses ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de réponses
+:: 12 ; 16 ; 2 ; 5
+[VIII-D1-3] FISE > Nombre ; FISE > Nombre de réponses ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de réponses
+:: 10 ; 40 ; 5 ; 16
+[VIII-D1-4] FISE > H ; FISE > F ; FISE > Total ; FISA + FISEA > H ; FISA + FISEA > F ; FISA + FISEA > Total
+Nb. :: 10 ; 6 ; 16 ; 1 ; 3 ; 4
+Nb. rép. :: 11 ; 7 ; ; 3 ; 3 ;
+[VIII-D1-5] FISE > H ; FISE > F ; FISE > Total ; FISA + FISEA > H ; FISA + FISEA > F ; FISA + FISEA > Total
+Nb. :: 11 ; 7 ; 18 ; 3 ; 3 ; 6
+Nb. rép. :: 16 ; 7 ; ; 6 ; 3 ;
+[VIII-D1-6] FISE > Nombre ; FISE > Nombre de réponses ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de réponses
+:: 4 ; 28 ; 0 ; 10
+[VIII-D1-7] FISE > H ; FISE > F ; FISE > Total ; FISA + FISEA > H ; FISA + FISEA > F ; FISA + FISEA > Total
+Avec prime :: 43225 ; 37200 ; 38100 ; 45000 ; 46200 ; 45500
+Avec prime, Nb. rép. :: 12 ; 6 ; ; 2 ; 3 ;
+Sans prime :: 42000 ; 37000 ; 37600 ; 41000 ; 42000 ; 41700
+Sans prime, Nb. rép. :: 12 ; 6 ; ; 2 ; 3 ;
+[VIII-D1-8] FISE > Nombre ; FISE > Nombre de réponses ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de réponses
+:: 0 ; 40 ; 0 ; 16
+[VIII-D1-10] FISE > Nombre ; FISE > Nombre de réponses ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de réponses
+:: 0 ; 40 ; 1 ; 16
+@ MARSEILLE-cti-2025 26
+[IV.1.a] Bac ; CPGE (y compris ATS) ; Autres classes préparatoires ; BUT ; BTS ; L1, L2, voire L3 ; Autre ; Structure de formation étrangère > niveau bac ; Structure de formation étrangère > Classe préparatoire (type CPGE) ; Structure de formation étrangère > Autre ; Total
+Hommes :: 136 ; 5 ; 1 ; ; ; 2 ; ; 4 ; ; ; 148
+Femmes :: 55 ; 0 ; ; ; ; ; ; 1 ; ; 1 ; 57
+Total :: 191 ; 5 ; 1 ; ; ; 2 ; ; 5 ; ; 1 ; 205
+@ MARSEILLE-cti-2025 63
+[VIII-D6-1] FISE > Nombre ; FISE > Nombre de réponses
+:: 17 ; 22
+[VIII-D6-2] FISE > Nombre ; FISE > Nombre de réponses
+:: 14 ; 16
+[VIII-D6-3] FISE > Nombre ; FISE > Nombre de réponses
+:: 0 ; 16
+[VIII-D6-4] FISE > H ; FISE > F ; FISE > Total
+Nb. :: 15 ; 6 ; 21
+Nb. rép. :: 15 ; 6 ;
+[VIII-D6-5] FISE > H ; FISE > F ; FISE > Total
+Nb. :: 15 ; 6 ; 21
+Nb. rép. :: 17 ; 7 ;
+[VIII-D6-6] FISE > Nombre ; FISE > Nombre de réponses
+:: 2 ; 17
+[VIII-D6-7] FISE > H ; FISE > F ; FISE > Total
+Avec prime :: 41700 ; 41500 ; 41700
+Avec prime, Nb. rép. :: 9 ; 6 ;
+Sans prime :: 39000 ; 41500 ; 40000
+Sans prime, Nb. rép. :: 9 ; 6 ;
+[VIII-D6-8] FISE > Nombre ; FISE > Nombre de réponses
+:: 0 ; 22
+[VIII-D6-10] FISE > Nombre ; FISE > Nombre de réponses
+:: 3 ; 22
+@ NANTES-cti-2026 51
+[VIII-D3-11] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 22 ; 24 ; 8 ; 9
+[VIII-D3-12] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 8 ; 15 ; 4 ; 6
+[VIII-D3-13] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 16 ; 17 ; 4 ; 5
+[VIII-D3-14] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 18 ; 19 ; 6 ; 6
+[VIII-D3-15] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 1 ; 19 ; 0 ; 6
+[VIII-D3-16] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 39000 ; 13 ; 38000 ; 5
+[VIII-D3-17] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 3 ; 24 ; 2 ; 9
+[VIII-D3-18] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 39000 ; 3 ; 36100 ; 2
+[VIII-D3-19] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 24 ; 0 ; 9
+@ NANTES-cti-2026 54
+[VIII-D4-11] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 16 ; 17
+[VIII-D4-12] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 7 ; 12
+[VIII-D4-13] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 14 ; 15
+[VIII-D4-14] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 15 ; 16
+[VIII-D4-15] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 1 ; 16
+[VIII-D4-16] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 39300 ; 10
+[VIII-D4-17] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 17
+[VIII-D4-18] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: ; 0
+[VIII-D4-19] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 17
+@ SACLAY-cti-2025 3
+I.1 | Nom légal de l'école | | Ecole polytechnique universitaire de l'université Paris-Saclay
+I.2 | Nom de marque | | Polytech Paris Saclay
+I.3 | Nom / Sigle / Appellation | | EPU Paris-Saclay
+I.4 | Date de création de l'école actuelle | | 07/11/2008
+I.5 | Nom(s) et date(s) de création(s) de(s) école(s) dont est issue l'école actuelle | | L'école résulte du changement de nom de l'IFIPS (Institut de Formation d'Ingénieurs de l'Université Paris-Sud), qui a été créé en 2004, et a pris le statut juridique d'une école au sens de l'article L713-9 le 13/09/2005. L'IFIPS résulte lui-même de la fusion de : - la Formation d'Ingénieurs de l'Université Paris Sud-Orsay (FIUPSO) créée en 1983 - la Nouvelle Formation d'Ingénieurs en Informatique de la Faculté d'Orsay (FIIFO) créée en 1990 - la Nouvelle Formation d'Ingénieurs en Optronique (NFIO) créée en 1990 - la Nouvelle Formation d'Ingénieurs en Techniques Électroniques Analogiques et Numériques (NFI TEAN) créée en 1991.
+I.6 | Statut juridique | | L713-9 L713-2 EPU
+I.7 | Adresse du siège de l'école | | Bâtiment 620 91405 Orsay
+I.13 | Site internet de l'école | | https://www.polytech.universite-paris-saclay.fr/
+I.14 | Ministère(s) de tutelle(s) | | Enseignement supérieur
+I.14.b | Communauté(s) d'appartenance (COMUEs, Etablissements Publics Expérimentaux (EPE) ou autres types de regroupements) | | EPE Universite Paris Saclay
+I.14.c | Réseau(x) d'appartenance de l'école | | Polytech
+I.15 | Ecole publique ou privée | | Public
+@ SACLAY-cti-2025 9
+II.1-D3-2 | Intitulé de ce diplôme en anglais | | Photonics Engineering degree of Paris Saclay University
+II.1-D3-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | | Lasers , Fibres optiques , Telecoms optiques , Photonique biomédicale , Imagerie pour le médical , Photonique pour l'environnement Energie solaire , Optique atmosphérique , Capteurs et systèmes optroniques , Systèmes optiques , Traitement d'images
+II.1-D3-4 | Objectif de la formation : lien vers la fiche RNCP de cette formation | | https://www.francecompetences.fr/recherche/rncp/39336/
+II.1-D3-5 | Accréditations ou labels de qualité obtenus et date de fin (autres qu'accréditation CTI, label Eur-Ace et labels Développement Durable) | | GIFAS
+II.1-D3-6 | | | Formation initiale sous statut d'étudiant
+II.1-D3-6 | | | Formation initiale sous statut d'apprenti
+II.1-D3-6 | | | Formation continue
+[II.1-D3-7-1] Formation initiale sous statut d'étudiant ; Formation initiale sous statut d'apprenti ; Formation continue
+Durée d'accréditation CTI :: 5 ans (Maximale) ; 5 ans (Maximale) ; 5 ans (Maximale)
+Dernière rentrée universitaire accréditée :: 2029 ; 2029 ; 2029
+Site(s) où s'effectue la formation :: Orsay ; Orsay ; Orsay
+[II.1-D3-8.a] Formation initiale sous statut d'étudiant ; Formation initiale sous statut d'apprenti ; Formation continue
+Nom du(des) test(s) :: TOEIC ; TOEIC ; TOEIC
+Niveau requis :: B2 ; B2 ; B2
+[II.1-D3-9] Formation initiale sous statut d'étudiant ; Formation initiale sous statut d'apprenti ; Formation continue
+Pourcentage d'apprenants ingénieurs effectuant une césure, quelle qu'en soit la durée :: 0 ; 0 ; 0
+[II.1-D3-10.a] Formation initiale sous statut d'étudiant ; Formation initiale sous statut d'apprenti ; Formation continue
+Montant maximum annuel obligatoire à la préparation du diplôme versé à l'école par l'apprenant (hors CVEC - euros) :: 617 ; 0 ; 15000
+[II.1-D3-11] Formation initiale sous statut d'étudiant ; Formation initiale sous statut d'apprenti ; Formation continue
+Formation labellisée EUR-ACE® :: Oui ; Oui ; Oui
+II.1-D4-1 | Intitulé exact du diplôme d'ingénieur | | Ingénieur diplômé de l'Ecole polytechnique universitaire de l'université Paris Saclay, spécialité électronique
+II.1-D4-2 | Intitulé de ce diplôme en anglais | | Electrical and Electronics Engineering degree of Paris Saclay University
+@ ENSIM-defi-2025 18
+[VII.2] Nombre à 6 mois > Hommes ; Nombre à 6 mois > Femmes ; Total
+Autres secteurs :: 19 ; 4 ; 23
+Total de répondants :: 49 ; 11 ; 60
+VII.2 | Total des diplômés | | 116
+[VII.3] Nombre > Hommes ; Nombre > Femmes ; Total
+De 1 à moins de 2 mois :: 35 ; 11 ; 46
+De 2 à moins de 3 mois :: 4 ; 1 ; 5
+De 3 à moins de 4 mois :: 2 ; 3 ; 5
+De 4 à moins de 5 mois :: 3 ; ; 3
+Total de répondants :: 44 ; 15 ; 59
+VII.3 | Total des diplômés | | 116
+@ GRENOBLE-defi-2026 22
+[VII.2] Nombre à 6 mois > Hommes ; Nombre à 6 mois > Femmes ; Total
+Arts, spectacles et activités récréatives :: 1 ; 0 ; 1
+Industrie des Technologies de l'Information et de la Communication (TIC) :: 7 ; 2 ; 9
+Autres secteurs :: 4 ; 0 ; 4
+Total de répondants :: 66 ; 41 ; 107
+VII.2 | Total des diplômés | | 281
+[VII.3] Nombre > Hommes ; Nombre > Femmes ; Total
+Avant l'obtention du diplôme :: 49 ; 29 ; 78
+Moins d'un mois :: 2 ; 1 ; 3
+De 1 à moins de 2 mois :: 6 ; 2 ; 8
+De 2 à moins de 3 mois :: 9 ; 6 ; 15
+De 3 à moins de 4 mois :: 1 ; 3 ; 4
+De 4 à moins de 5 mois :: 2 ; 1 ; 3
+De 5 à moins de 6 mois :: 1 ; 2 ; 3
+6 mois ou plus :: 2 ; 0 ; 2
+Total de répondants :: 72 ; 44 ; 116
+VII.3 | Total des diplômés | | 281
+@ MARSEILLE-defi-2025 21
+[VII.4] Nombre à 6 mois > Hommes ; Nombre à 6 mois > Femmes ; Nombre à 6 mois > Total ; Nombre à 12 - 15 mois > Hommes ; Nombre à 12 - 15 mois > Femmes ; Nombre à 12 - 15 mois > Total
+Contrat local :: 3 ; 1 ; 4 ; 2 ; 6 ; 8
+Contrat d'expatriation :: ; ; ; 1 ; ; 1
+CDI de droit français :: 73 ; 46 ; 119 ; 86 ; 40 ; 126
+CDD :: 11 ; 11 ; 22 ; 6 ; 8 ; 14
+CIT (travail temporaire, interim) :: ; 2 ; 2 ; 1 ; 1 ; 2
+Total de répondants :: 87 ; 60 ; 147 ; 96 ; 55 ; 151
+VII.4 | Total des diplômés | Nombre à 6 mois | 363
+VII.4 | Total des diplômés | Nombre à 12 - 15 mois | 0
+VII.5 | | | Non
+@ MARSEILLE-defi-2025 40
+[Annexe Totaux apprenti] Effectif total des apprenants à la rentrée 2025 > F ; Effectif total des apprenants à la rentrée 2025 > H ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > F ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > H ; Nouveaux inscrits français 2025-2026 > F ; Nouveaux inscrits français 2025-2026 > H ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > F ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > H ; Nouveaux inscrits extracommunautaires 2025-2026 > F ; Nouveaux inscrits extracommunautaires 2025-2026 > H ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > F ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > H
+3A PB :: 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+TB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+B :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+AB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+Sans :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+N.C :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+4A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+5A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+@ TOURS-defi-2026 6
+[I.2] Hommes ; Femmes ; Total
+Diplômes nationaux de masters en langue française > Effectif total :: 19 ; 9 ; 28
+Diplômes nationaux de masters en langue française > dont étrangers intracommunautaires :: 0 ; 0 ;
+Diplômes nationaux de masters en langue française > dont étrangers extracommunautaires :: 9 ; 5 ; 14
+Diplôme National de Master en langue étrangère > Effectif total :: 17 ; 13 ; 30
+Diplôme National de Master en langue étrangère > dont étrangers intracommunautaires :: 1 ; 1 ; 2
+Diplôme National de Master en langue étrangère > dont étrangers extracommunautaires :: 15 ; 9 ; 24
+Doctorants > Effectif total :: 40 ; 19 ; 59
+Doctorants > dont étrangers intracommunautaires :: 1 ; 0 ; 1
+Doctorants > dont étrangers extracommunautaires :: 10 ; 13 ; 23
+Total :: 76 ; 41 ; 117
+[I.3] Hommes ; Femmes ; Total
+:: 1 ; 0 ; 1

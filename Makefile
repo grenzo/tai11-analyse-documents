@@ -11,7 +11,7 @@ NOM1 ?= NOM1
 NOM2 ?= NOM2
 
 .PHONY: help setup hooks sync lint format typecheck test-unit test test-integration test-adversarial \
-	check frontend-check openapi api dev api-types up down e2e bench bench-report bench-test ingest ingest-reload worker oracle deploy zip
+	check frontend-check openapi api dev api-types up down e2e bench bench-report bench-test ingest ingest-reload worker oracle qualite deploy zip
 
 help: ## Liste les cibles disponibles
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -97,6 +97,9 @@ ingest-reload: sync ## Recharge core.fait_valeur après une mise à jour du cata
 
 oracle: sync ## Compare l'extraction au prototype sur tout le corpus (docs/ingestion/oracle.md)
 	$(UV) run python ingestion/scripts/oracle.py
+
+qualite: sync ## Mesure la qualité de l'extraction sur les pages annotées (docs/ingestion/qualite.md)
+	$(UV) run python ingestion/scripts/qualite.py
 
 # --- Banc d'évaluation (protocole : docs/benchmark/protocol.md, eval/README.md) --
 MODELS ?= groq-gpt-oss-20b
