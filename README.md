@@ -47,26 +47,26 @@ Projet de Travaux d'Application Industrielle (TAI n° 11) de 5e année d'informa
 | Partie | État | Pour en savoir plus |
 |---|---|---|
 | Ingestion des 44 PDF | ✅ faite | [README](ingestion/README.md) |
-| Moteur, stratégies S0 à S6 | ✅ fait, confiance à calibrer avec le banc | [README](nl2sql/README.md) |
+| Moteur, stratégies S0 à S6 | ✅ fait ; confiance provisoire, à calibrer avec le banc | [README](nl2sql/README.md) |
 | Application web | ✅ faite | [captures](docs/captures/) |
 | Installation, sauvegarde, restauration | ✅ rejouées sur une machine vierge en CI ; reste le serveur du département | [guide administrateur](docs/guide-administrateur.md) |
-| Banc d'évaluation | ⏳ outil et questions prêts, mesures en cours | [protocole](docs/benchmark/protocol.md) |
+| Banc d'évaluation | ⏳ outil prêt, 167 questions en brouillon à relire, mesures en cours | [protocole](docs/benchmark/protocol.md) |
 | Rapport, vidéo, poster | à venir | [plan](PLAN.md) |
 
 **Ce qui est déjà mesuré**
 
 | Mesure | Résultat | À savoir |
 |---|---|---|
-| Réponses justes du prototype (« avant ») | 7 sur 20 (35 %) | une seule notation, sans second annotateur ([audit](docs/audit.md)) |
+| Réponses justes du prototype (« avant ») | 7 sur 20, soit 35 % [18 ; 57] | une seule notation, sans second annotateur ([audit](docs/audit.md)) |
 | Lecture des PDF, F1 par champ | 1,000 sur 11 pages de contrôle (prototype : 0,978) | score indicatif : pages annotées par un assistant IA, non relues ([rapport](docs/ingestion/qualite.md)) |
 | Requêtes hostiles bloquées | 77 sur 77 | rejoué à chaque modification ([menaces](docs/threat-model.md)) |
-| Charge de 20 utilisateurs | aucune erreur, 95 % des réponses en 5 s | si le modèle répond en 1,5 s ; mesuré avec un modèle simulé, sur un poste de développement ([test](deploy/charge/README.md)) |
+| Charge de 20 utilisateurs | aucune erreur ; en usage courant, 95 % des réponses en 5 s au plus | avec un modèle simulé à 1,5 s par appel ; à 3 s par appel, 10 s : l'objectif de 8 s n'est plus tenu ([test](deploy/charge/README.md)) |
 
 La fiabilité du **nouveau** moteur n'est pas encore publiée. Suivi : [feuille de route](https://github.com/grenzo/tai11-analyse-documents/issues/26) et [jalons](https://github.com/grenzo/tai11-analyse-documents/milestones).
 
 ## Essayer en local
 
-Il faut [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/) et [Docker](https://docs.docker.com/get-docker/). Python est installé par uv ; Node et make vivent dans le conteneur de développement.
+Il faut [Git](https://git-scm.com/) et [Docker](https://docs.docker.com/get-docker/). Python, Node et make vivent dans le conteneur de développement.
 
 ```powershell
 git clone https://github.com/grenzo/tai11-analyse-documents.git
@@ -75,7 +75,7 @@ copy .env.example .env            # Linux / macOS : cp .env.example .env
 .\scripts\dev.ps1 dev             # Linux / macOS : scripts/dev.sh dev
 ```
 
-Ouvrir ensuite http://localhost:5173 (documentation de l'API : http://localhost:8000/docs).
+Le premier lancement prend quelques minutes : il construit l'image et télécharge les dépendances. Ouvrir ensuite http://localhost:5173 (documentation de l'API : http://localhost:8000/docs) ; Ctrl+C arrête l'application.
 
 Par défaut, l'application répond avec un **moteur simulé** : des réponses enregistrées, faites de vraies valeurs des fiches, sans clé, sans base et sans compte.
 
@@ -100,10 +100,10 @@ Il faut une base remplie et la clé d'un fournisseur (ou un modèle local) :
 
 1. `.\scripts\dev.ps1 up` démarre PostgreSQL sur `127.0.0.1:5433` ;
 2. `.\scripts\dev.ps1 ingest` importe les PDF de `documents_brut/` ;
-3. définir **dans le terminal** `TAI_ENGINE=pipeline`, `NL2SQL_DATABASE_URL` et la clé du fournisseur : le moteur ne lit pas `.env` ;
-4. créer des comptes ([README du backend](backend/README.md)) ou, sur un poste de développement seulement, définir `TAI_ALLOW_ANONYMOUS_PIPELINE=true`.
+3. dans `.env`, mettre `TAI_ENGINE=pipeline`, `GROQ_API_KEY=…` et, sur un poste de développement seulement, `TAI_ALLOW_ANONYMOUS_PIPELINE=true` pour se passer de comptes ([créer des comptes](backend/README.md)) ;
+4. relancer `.\scripts\dev.ps1 dev`.
 
-Détail des variables : [README du moteur](nl2sql/README.md#utilisation). Une question se pose aussi depuis le terminal : `uv run nl2sql ask "…" --strategy s4`.
+Détail des variables : [README du moteur](nl2sql/README.md#utilisation). Une question se pose aussi depuis un terminal : `uv run nl2sql ask "…" --strategy s4`. Cette commande ne lit pas `.env` : définir `NL2SQL_DATABASE_URL` et la clé dans le terminal.
 
 </details>
 
@@ -148,6 +148,8 @@ scripts/          relais vers le conteneur de développement, vérification rapi
 
 ## Développer
 
+En plus de Git et Docker, installer [uv](https://docs.astral.sh/uv/), qui fournit Python.
+
 ```powershell
 uv sync --all-packages            # environnement Python local, pour l'éditeur et les tests rapides
 uv run pre-commit install         # contrôles au moment du commit
@@ -169,10 +171,10 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` ; `make h
 | Tests | Effet |
 |---|---|
 | `bash scripts/check-fast.sh` | Vérification rapide sur l'hôte (quelques secondes) |
-| `make test` | Tous les tests Python avec couverture (seuil de 80 % sur `nl2sql` et `llm`) |
+| `make test` | Tous les tests Python avec couverture (seuil global de 80 %) |
 | `make test-integration` | Tests qui ont besoin de PostgreSQL (après `make up`) |
-| `make test-adversarial` | 77 requêtes hostiles contre le validateur, le rôle du moteur et le bac à sable |
-| `make e2e` | Parcours Playwright et audit d'accessibilité, sur une base jetable (après `make up`) |
+| `make test-adversarial` | 77 requêtes hostiles contre le validateur, le rôle du moteur et le bac à sable (après `make up`) |
+| `make e2e` | Parcours Playwright et audit d'accessibilité, sur une base jetable (après `make up`). Image de développement ancienne : `docker compose -f compose.dev.yaml build dev` |
 
 | Données | Effet |
 |---|---|
@@ -198,7 +200,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` ; `make h
 
 | Production et rendu | Effet |
 |---|---|
-| `make deploy ARGS="--site … --admin …"` | Installe ou met à jour le serveur où on la lance |
+| `make deploy ARGS="--site … --admin …"` | Installe ou met à jour le serveur où on la lance (pas depuis le conteneur) |
 | `deploy/recette.sh --machine-jetable` | Recette du déploiement. **Efface** l'installation présente |
 | `deploy/charge/charge.sh --machine-jetable` | Test de charge à 20 utilisateurs |
 | `make zip NOMS=NOM1_NOM2` | Archive de rendu, contrôlée (secrets, artefacts, contacts) |

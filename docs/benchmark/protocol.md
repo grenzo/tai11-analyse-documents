@@ -137,7 +137,7 @@ La matrice complète, avec 3 répétitions sur 90 questions de dev, représente 
 | S2 | ≈ 6 600, le double de l'estimation | essai de 9 questions |
 | S4, S6 | pas encore mesuré | — |
 
-Avec 200 000 tokens par jour, les 60 questions demandent donc un jour en S0 et deux en S2. S2 dépasse sans doute l'objectif NF4 (2 500 tokens par appel) : à trancher avec les mesures complètes, qui remplaceront ce tableau.
+Avec 200 000 tokens par jour, les 60 questions demandent donc un jour en S0 et deux en S2. L'objectif NF4 (prompt de 2 500 tokens au plus) porte sur la stratégie de production : il sera jugé sur les mesures complètes, qui remplaceront ce tableau.
 
 Toutes les exécutions passent par le cache disque, avec reprise après interruption et un limiteur propre à chaque fournisseur. Le coût « équivalent catalogue », calculé avec le prix public de chaque modèle, est rapporté même quand la dépense réelle est nulle : il alimente le front de Pareto.
 

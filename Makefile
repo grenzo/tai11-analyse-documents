@@ -14,7 +14,7 @@ NOM2 ?= NOM2
 	check frontend-check openapi api dev api-types up down e2e bench bench-report bench-test ingest ingest-reload ingest-reextract worker oracle qualite deploy zip
 
 help: ## Liste les cibles disponibles
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 # --- Installation ------------------------------------------------------------
 setup: sync ## Installe toutes les dépendances (Python, frontend)
