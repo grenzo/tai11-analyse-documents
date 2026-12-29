@@ -119,6 +119,9 @@ def main() -> int:
         )
     lines += [
         "",
+        "**Conclusion** : l'extracteur du projet est gardé pour toutes les sections. Même sans regarder ni "
+        f"libellés ni rubrique, Docling ne retrouve que {recall(free.values, free)} des valeurs.",
+        "",
         "## Lire ces chiffres",
         "",
         f"- Docling {data.get('version', '')} : sans OCR, tableaux en mode précis, réglages d'origine ; "
@@ -126,8 +129,8 @@ def main() -> int:
         "- Il ne connaît pas le formulaire. Ses tableaux sont traduits par des règles simples (texte avant "
         "les nombres = ligne, en-têtes = colonne, dernier code lu = rubrique) ; une traduction plus poussée "
         "ferait sans doute mieux.",
-        "- Ses erreurs propres : tableaux non reconnus, dont les valeurs deviennent des textes sans libellé ; "
-        "valeurs de colonnes voisines fusionnées (« 9 1 ») ; codes coupés en deux.",
+        "- Ses erreurs propres : tableaux non reconnus, dont les valeurs deviennent des textes sans "
+        "libellé ; valeurs de colonnes voisines fusionnées (« 9 1 ») ; codes coupés en deux.",
         "- Choix en sa faveur : un texte hors tableau ne compte que s'il est égal à une valeur attendue.",
         "- Choix en faveur du projet : 36 de ces pages ont servi à corriger son extracteur "
         "(les 11 pages de contrôle sont notées à part dans [qualite.md](qualite.md)).",

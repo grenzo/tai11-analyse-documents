@@ -221,7 +221,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` ; `make h
 | **Utiliser et administrer** | [Guide utilisateur](docs/guide-utilisateur.md) · [Guide administrateur](docs/guide-administrateur.md) · [Reste à faire](docs/reste-a-faire.md) |
 | **Cadrage** | [Spécification](SPEC.md) · [Plan et avancement](PLAN.md) · [Audit du prototype](docs/audit.md) |
 | **Conception** | [Décisions (ADR)](docs/adr/README.md) · [Modèle de données](docs/data-model.md) · [Modèle de menace](docs/threat-model.md) · [Contrat de l'API](docs/api/openapi-v1.json) |
-| **Mesures** | [Protocole du banc](docs/benchmark/protocol.md) · [Qualité d'extraction](docs/ingestion/qualite.md) · [Comparaison au prototype](docs/ingestion/oracle.md) · [Test de charge](deploy/charge/README.md) |
+| **Mesures** | [Protocole du banc](docs/benchmark/protocol.md) · [Qualité d'extraction](docs/ingestion/qualite.md) · [Comparaison au prototype](docs/ingestion/oracle.md) · [Comparaison à Docling](docs/ingestion/docling.md) · [Test de charge](deploy/charge/README.md) |
 | **Paquets** | [backend](backend/README.md) · [nl2sql](nl2sql/README.md) · [llm](llm/README.md) · [ingestion](ingestion/README.md) · [eval](eval/README.md) · [legacy](legacy/README.md) |
 | **Outils** | [Consignes pour Claude Code](CLAUDE.md) |
 
