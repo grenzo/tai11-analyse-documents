@@ -140,6 +140,19 @@ def same_level(wanted: str, level: str) -> bool:
     return wanted == level or (len(wanted) >= 8 and wanted in level) or (len(level) >= 8 and level in wanted)
 
 
+def column_agrees(columns: list[str], found: str, *, one_column: bool) -> bool:
+    path = [squash(p) for p in found.split(" > ")]
+    # Le titre du tableau peut citer toutes les voies : celle de la colonne fait foi.
+    voies = VOIES.intersection(path)
+    if voies and VOIES.intersection(columns) - voies:
+        return False
+    if columns[-1] in SEXES:
+        return columns[-1] == path[-1]
+    if path[-1] in {"valeur", ""}:
+        return one_column or columns[-1] in path[:-1]
+    return any(same_level(columns[-1], level) for level in path)
+
+
 def labels_agree(expected: Value, found: Value, context: str, *, one_row: bool, one_column: bool) -> bool:
     """Chaque niveau annoté correspond à un libellé extrait, et ligne et colonne sont les bonnes.
 
@@ -154,18 +167,7 @@ def labels_agree(expected: Value, found: Value, context: str, *, one_row: bool, 
     found_row = squash(found.row)
     if rows and (not same_level(rows[-1], found_row) if found_row else not one_row):
         return False
-    if columns:
-        path = [squash(p) for p in found.column.split(" > ")]
-        # Le titre du tableau peut citer toutes les voies : celle de la colonne fait foi.
-        voies = VOIES.intersection(path)
-        if voies and VOIES.intersection(columns) - voies:
-            return False
-        if columns[-1] in SEXES:
-            return columns[-1] == path[-1]
-        if path[-1] in {"valeur", ""}:
-            return one_column or columns[-1] in path[:-1]
-        return all(any(same_level(c, p) for p in path) for c in columns[-1:])
-    return True
+    return not columns or column_agrees(columns, found.column, one_column=one_column)
 
 
 @dataclass
@@ -396,7 +398,7 @@ def report(results: dict[str, tuple[Result, Result]]) -> tuple[str, float]:
         "- **Mise au point** ([1](../../ingestion/tests/annotations/pages.txt), "
         "[2](../../ingestion/tests/annotations/pages-2.txt)) : ces pages ont servi à trouver les défauts "
         "corrigés, leur score est donc optimiste. L'échantillon 2 était d'abord un contrôle : il donnait "
-        "0,886 après la première série de corrections, et a révélé la seconde.",
+        "0,886 (comparateur d'alors) après la première série de corrections, et a révélé la seconde.",
         "- *F1 champ* : page, rubrique, valeur et libellés de ligne et de colonne concordent. *F1 valeur* : "
         "page, rubrique et valeur seulement.",
         "- *Prototype* : même fiche lue sans aucune des corrections listées dans [oracle.md](oracle.md).",

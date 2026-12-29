@@ -6,55 +6,55 @@
 
 - Cellules du prototype : **56973** ; identiques dans le portage, corrections désactivées : **56973** (**100.000%**, objectif ≥ 99.5% : atteint).
 - Une cellule est identique si tous ses champs coïncident (page, code, libellés, valeur, type, méthode, confiance, contexte).
-- Corrections actives : **6710** cellules du portage fidèle remplacées par **4937** cellules corrigées (détail ci-dessous).
+- Corrections actives : **6874** cellules du portage fidèle remplacées par **5032** cellules corrigées (détail ci-dessous).
 - Cellules ajoutées par les plugins (intitulés de formation reconstitués, rubrique II.1-Dn-1) : **195**. Elles s'ajoutent aux fragments du prototype, qui restent dans `raw.cellules` ; seule la version reconstituée alimente `core.fait_valeur`.
 
 | Fichier | Source | Cellules prototype | Identiques | Taux | En plus (portage) | Corrigées (− / +) | Intitulés ajoutés | Durée |
 |---|---|---|---|---|---|---|---|---|
-| ANGERS-cti-2025.pdf | CTI | 1223 | 1223 | 100.00% | 0 | 165 / 109 | 4 | 46 s |
-| ANGERS-cti-2026.pdf | CTI | 1036 | 1036 | 100.00% | 0 | 126 / 99 | 4 | 47 s |
-| ANGERS-defi-2025.pdf | DEFI | 847 | 847 | 100.00% | 0 | 14 / 11 | 0 | 99 s |
-| ANNECY-CHAMBERY-cti-2026.pdf | CTI | 1527 | 1527 | 100.00% | 0 | 254 / 217 | 7 | 79 s |
-| CLERMONT-cti-2025.pdf | CTI | 1307 | 1307 | 100.00% | 0 | 205 / 157 | 6 | 68 s |
-| CLERMONT-cti-2026.pdf | CTI | 1307 | 1307 | 100.00% | 0 | 205 / 157 | 6 | 70 s |
-| CLERMONT-defi-2025.pdf | DEFI | 785 | 785 | 100.00% | 0 | 10 / 7 | 0 | 73 s |
+| ANGERS-cti-2025.pdf | CTI | 1223 | 1223 | 100.00% | 0 | 165 / 109 | 4 | 42 s |
+| ANGERS-cti-2026.pdf | CTI | 1036 | 1036 | 100.00% | 0 | 126 / 99 | 4 | 42 s |
+| ANGERS-defi-2025.pdf | DEFI | 847 | 847 | 100.00% | 0 | 14 / 11 | 0 | 97 s |
+| ANNECY-CHAMBERY-cti-2026.pdf | CTI | 1527 | 1527 | 100.00% | 0 | 254 / 217 | 7 | 78 s |
+| CLERMONT-cti-2025.pdf | CTI | 1307 | 1307 | 100.00% | 0 | 205 / 157 | 6 | 69 s |
+| CLERMONT-cti-2026.pdf | CTI | 1307 | 1307 | 100.00% | 0 | 205 / 157 | 6 | 69 s |
+| CLERMONT-defi-2025.pdf | DEFI | 785 | 785 | 100.00% | 0 | 10 / 7 | 0 | 72 s |
 | DIJON-cti-2025.pdf | CTI | 1157 | 1157 | 100.00% | 0 | 228 / 150 | 5 | 44 s |
-| DIJON-cti-2026.pdf | CTI | 1157 | 1157 | 100.00% | 0 | 228 / 150 | 5 | 39 s |
-| DIJON-defi-2025.pdf | DEFI | 693 | 693 | 100.00% | 0 | 10 / 7 | 0 | 58 s |
+| DIJON-cti-2026.pdf | CTI | 1157 | 1157 | 100.00% | 0 | 228 / 150 | 5 | 37 s |
+| DIJON-defi-2025.pdf | DEFI | 693 | 693 | 100.00% | 0 | 10 / 7 | 0 | 59 s |
 | ENSIBS-cti-2025.pdf | CTI | 1421 | 1421 | 100.00% | 0 | 291 / 166 | 6 | 43 s |
-| ENSIBS-defi-2025.pdf | DEFI | 938 | 938 | 100.00% | 0 | 10 / 11 | 0 | 61 s |
-| ENSIM-cti-2025.pdf | CTI | 530 | 530 | 100.00% | 0 | 64 / 46 | 2 | 24 s |
-| ENSIM-defi-2025.pdf | DEFI | 743 | 743 | 100.00% | 0 | 6 / 7 | 0 | 56 s |
+| ENSIBS-defi-2025.pdf | DEFI | 938 | 938 | 100.00% | 0 | 10 / 11 | 0 | 62 s |
+| ENSIM-cti-2025.pdf | CTI | 530 | 530 | 100.00% | 0 | 64 / 46 | 2 | 23 s |
+| ENSIM-defi-2025.pdf | DEFI | 743 | 743 | 100.00% | 0 | 6 / 7 | 0 | 60 s |
 | ESIROI-cti-2025.pdf | CTI | 629 | 629 | 100.00% | 0 | 25 / 34 | 3 | 27 s |
 | ESIROI-cti-2026.pdf | CTI | 598 | 598 | 100.00% | 0 | 25 / 34 | 3 | 21 s |
-| ESIROI-defi-2025.pdf | DEFI | 664 | 664 | 100.00% | 0 | 10 / 7 | 0 | 48 s |
-| GRENOBLE-cti-2026.pdf | CTI | 1671 | 1671 | 100.00% | 0 | 273 / 192 | 8 | 45 s |
-| GRENOBLE-defi-2026.pdf | DEFI | 854 | 854 | 100.00% | 0 | 12 / 11 | 0 | 60 s |
-| LILLE-cti-2026.pdf | CTI | 2552 | 2552 | 100.00% | 0 | 453 / 295 | 11 | 59 s |
-| LILLE-defi-2026.pdf | DEFI | 942 | 942 | 100.00% | 0 | 23 / 22 | 0 | 50 s |
-| LYON-cti-2025.pdf | CTI | 1749 | 1749 | 100.00% | 0 | 265 / 212 | 8 | 44 s |
-| LYON-cti-2026.pdf | CTI | 1787 | 1787 | 100.00% | 0 | 269 / 210 | 8 | 45 s |
-| LYON-defi-2024.pdf | DEFI | 886 | 886 | 100.00% | 0 | 17 / 15 | 0 | 50 s |
-| MARSEILLE-cti-2025.pdf | CTI | 2052 | 2052 | 100.00% | 0 | 306 / 225 | 10 | 53 s |
-| MARSEILLE-cti-2026.pdf | CTI | 2087 | 2087 | 100.00% | 0 | 312 / 236 | 10 | 53 s |
-| MARSEILLE-defi-2025.pdf | DEFI | 944 | 944 | 100.00% | 0 | 17 / 14 | 0 | 47 s |
+| ESIROI-defi-2025.pdf | DEFI | 664 | 664 | 100.00% | 0 | 10 / 7 | 0 | 46 s |
+| GRENOBLE-cti-2026.pdf | CTI | 1671 | 1671 | 100.00% | 0 | 273 / 192 | 8 | 43 s |
+| GRENOBLE-defi-2026.pdf | DEFI | 854 | 854 | 100.00% | 0 | 12 / 11 | 0 | 58 s |
+| LILLE-cti-2026.pdf | CTI | 2552 | 2552 | 100.00% | 0 | 494 / 321 | 11 | 59 s |
+| LILLE-defi-2026.pdf | DEFI | 942 | 942 | 100.00% | 0 | 23 / 22 | 0 | 49 s |
+| LYON-cti-2025.pdf | CTI | 1749 | 1749 | 100.00% | 0 | 265 / 212 | 8 | 43 s |
+| LYON-cti-2026.pdf | CTI | 1787 | 1787 | 100.00% | 0 | 269 / 210 | 8 | 44 s |
+| LYON-defi-2024.pdf | DEFI | 886 | 886 | 100.00% | 0 | 17 / 14 | 0 | 49 s |
+| MARSEILLE-cti-2025.pdf | CTI | 2052 | 2052 | 100.00% | 0 | 331 / 250 | 10 | 52 s |
+| MARSEILLE-cti-2026.pdf | CTI | 2087 | 2087 | 100.00% | 0 | 334 / 258 | 10 | 52 s |
+| MARSEILLE-defi-2025.pdf | DEFI | 944 | 944 | 100.00% | 0 | 17 / 14 | 0 | 48 s |
 | MONTPELLIER-cti-2025.pdf | CTI | 1551 | 1551 | 100.00% | 0 | 250 / 184 | 7 | 40 s |
 | MONTPELLIER-cti-2026.pdf | CTI | 1548 | 1548 | 100.00% | 0 | 230 / 188 | 7 | 40 s |
 | NANCY-cti-2026.pdf | CTI | 1163 | 1163 | 100.00% | 0 | 140 / 107 | 4 | 26 s |
-| NANCY-defi-2026.pdf | DEFI | 829 | 829 | 100.00% | 0 | 7 / 4 | 0 | 50 s |
-| NANTES-cti-2026.pdf | CTI | 1687 | 1687 | 100.00% | 0 | 226 / 170 | 8 | 42 s |
-| NICE-cti-2025.pdf | CTI | 2277 | 2277 | 100.00% | 0 | 353 / 231 | 11 | 58 s |
-| NICE-cti-2026.pdf | CTI | 2321 | 2321 | 100.00% | 0 | 350 / 224 | 11 | 56 s |
+| NANCY-defi-2026.pdf | DEFI | 829 | 829 | 100.00% | 0 | 7 / 4 | 0 | 52 s |
+| NANTES-cti-2026.pdf | CTI | 1687 | 1687 | 100.00% | 0 | 226 / 170 | 8 | 43 s |
+| NICE-cti-2025.pdf | CTI | 2277 | 2277 | 100.00% | 0 | 387 / 240 | 11 | 55 s |
+| NICE-cti-2026.pdf | CTI | 2321 | 2321 | 100.00% | 0 | 392 / 238 | 11 | 53 s |
 | ORLEANS-cti-2025.pdf | CTI | 1519 | 1519 | 100.00% | 0 | 264 / 187 | 7 | 39 s |
 | ORLEANS-cti-2026.pdf | CTI | 1523 | 1523 | 100.00% | 0 | 226 / 178 | 7 | 38 s |
 | SACLAY-cti-2025.pdf | CTI | 1007 | 1007 | 100.00% | 0 | 158 / 127 | 4 | 27 s |
 | SACLAY-cti-2026.pdf | CTI | 1046 | 1046 | 100.00% | 0 | 213 / 141 | 4 | 27 s |
 | SACLAY-defi-2025.pdf | DEFI | 2710 | 2710 | 100.00% | 0 | 7 / 4 | 0 | 53 s |
-| SORBONNE-cti-2025.pdf | CTI | 1430 | 1430 | 100.00% | 0 | 105 / 110 | 7 | 39 s |
+| SORBONNE-cti-2025.pdf | CTI | 1430 | 1430 | 100.00% | 0 | 105 / 110 | 7 | 40 s |
 | SORBONNE-cti-2026.pdf | CTI | 1438 | 1438 | 100.00% | 0 | 108 / 111 | 7 | 38 s |
 | SORBONNE-defi-2025.pdf | DEFI | 869 | 869 | 100.00% | 0 | 11 / 8 | 0 | 48 s |
 | TOURS-cti-2026.pdf | CTI | 1215 | 1215 | 100.00% | 0 | 220 / 146 | 5 | 30 s |
-| TOURS-defi-2026.pdf | DEFI | 754 | 754 | 100.00% | 0 | 19 / 16 | 0 | 37 s |
+| TOURS-defi-2026.pdf | DEFI | 754 | 754 | 100.00% | 0 | 19 / 16 | 0 | 38 s |
 
 ## Effet des corrections
 
@@ -1508,9 +1508,12 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 |---|---|---|---|---|---|
 | − | 13 | II.1-D7-8.a | Nom du(des) Exigence en anglais pour l'obtention test(s) | FISEA | TOEIC |
 | − | 13 | II.1-D7-8.a | Niveau requis du diplôme | FISEA | 785 |
+| − | 13 | II.1.D8 |  | FISEA | génie |
+| − | 13 | II.1-D8-1 | Ingénieur Intitulé exact du diplôme d'ingénieur | FISEA | de Lille |
 | − | 13 | II.1-D7-7-1 |  | FISEA | Villeneuve |
 | − | 13 | II.1-D7-7-1 |  | FISEA | d'Ascq |
 | − | 13 | II.1-D7-7-1 |  | FISEA | (Maximale) |
+| − | 13 | II.1-D8-3 |  | FISEA | amélioration |
 | − | 13 | II.1-D7-8.a | Nom du(des) Exigence en anglais pour l'obtention test(s) | Formation continue | TOEIC |
 | − | 13 | II.1-D7-8.a | Niveau requis du diplôme | Formation continue | 550 |
 | − | 9 | II.1-D3-8.a | Nom du(des) test(s) Exigence en anglais pour | Formation continue | TOEIC |
@@ -1524,6 +1527,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 11 | II.1.D6 |  | Formation continue | spécialité matériaux |
 | − | 12 | II.1.D7 |  | Formation continue | spécialité génie |
 | − | 14 | II.1.D9 |  | Formation continue | spécialité |
+| − | 13 | II.1.D8 |  | Formation continue | Lille, spécialité |
 | − | 7 | II.1.D2 |  | Formation continue | génie civil |
 | − | 8 | II.1.D3 |  | Formation continue | systèmes |
 | − | 10 | II.1-D5-1 | Ingénieur | Formation continue | universitaire de Lille |
@@ -1534,6 +1538,8 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 15 | II.1-D10-1 | l'université de embarqués | Formation continue | systèmes |
 | − | 12 | II.1-D7-1 | Ingénieur | Formation continue | universitaire de Lille |
 | − | 12 | II.1-D7-1 | de l'Université agroalimentaire | Formation continue | et |
+| − | 13 | II.1-D8-1 | Ingénieur Intitulé exact du diplôme d'ingénieur | Formation continue | universitaire |
+| − | 13 | II.1-D8-1 | de | Formation continue | industriel |
 | − | 13 | II.1-D7-7-1 |  | Formation continue | Villeneuve |
 | − | 13 | II.1-D7-7-1 |  | Formation continue | d'Ascq |
 | − | 13 | II.1-D7-7-1 |  | Formation continue | (Maximale) |
@@ -1553,10 +1559,12 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 9 | II.1-D4-1 | Intitulé exact du diplôme d'ingénieur | Formation continue | de Lille |
 | − | 8 | II.1-D3-1 |  | Formation continue | de Lille |
 | − | 8 | II.1-D3-1 | Intitulé exact du diplôme d'ingénieur | Formation continue | et génie |
+| − | 13 | II.1-D8-2 |  | Formation continue | Engineering |
 | − | 14 | II.1-D9-3 | d'ingénieur géomatique , | Formation continue | réprésentation |
 | − | 12 | II.1-D7-3 |  | Formation continue | , Bioéconomie |
 | − | 15 | II.1-D10-3 | d'ingénieur SYSTEMES | Formation continue | RESEAUX |
 | − | 15 | II.1-D10-3 | INFORMATIQUES | Formation continue | CONNECTES |
+| − | 13 | II.1-D8-3 |  | Formation continue | supply chain , |
 | − | 7 | II.1-D2-3 |  | Formation continue | génie civil , |
 | − | 7 | II.1-D2-3 | Caractéristiques du diplôme d'ingénieur | Formation continue | , Matériaux |
 | − | 7 | II.1-D2-3 | (Mots clés) | Formation continue | , |
@@ -1627,6 +1635,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 11 | II.1.D6 |  | Formation initiale sous statut d'étudiant | de Lille de l'Université Lille, |
 | − | 12 | II.1.D7 |  | Formation initiale sous statut d'étudiant | de Lille de l'Université Lille, |
 | − | 16 | II.1.D11 |  | Formation initiale sous statut d'étudiant | universitaire de l'université de |
+| − | 13 | II.1.D8 |  | Formation initiale sous statut d'étudiant | universitaire de Lille de l'Université |
 | − | 9 | II.1.D4 |  | Formation initiale sous statut d'étudiant | universitaire de Lille de |
 | − | 7 | II.1.D2 |  | Formation initiale sous statut d'étudiant | universitaire de Lille de |
 | − | 8 | II.1.D3 |  | Formation initiale sous statut d'étudiant | universitaire de Lille de |
@@ -1638,6 +1647,8 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 12 | II.1-D7-1 | de l'Université agroalimentaire | Formation initiale sous statut d'étudiant | Lille, spécialité génie biologique |
 | − | 16 | II.1-D11-1 | Ingénieur Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | diplômé de l'école |
 | − | 16 | II.1-D11-1 |  | Formation initiale sous statut d'étudiant | l'université de Lille, spécialité génie |
+| − | 13 | II.1-D8-1 | Ingénieur Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | diplômé de l'Ecole polytechnique |
+| − | 13 | II.1-D8-1 | de | Formation initiale sous statut d'étudiant | l'Université Lille, spécialité génie |
 | − | 10 | II.1-D5-2 |  | Formation initiale sous statut d'étudiant | Aeronautical Engineering |
 | − | 11 | II.1-D6-2 |  | Formation initiale sous statut d'étudiant | Metallurgical, Polymer Engineering |
 | − | 7 | II.1-D2-1 | Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | Ingénieur diplômé de l'Ecole |
@@ -1651,12 +1662,14 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 8 | II.1-D3-1 |  | Formation initiale sous statut d'étudiant | Ingénieur diplômé de l'Ecole |
 | − | 8 | II.1-D3-1 | Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | de l'Université Lille, spécialité |
 | − | 8 | II.1-D3-1 |  | Formation initiale sous statut d'étudiant | électrique |
+| − | 13 | II.1-D8-2 |  | Formation initiale sous statut d'étudiant | Master Degree in Industrial |
 | − | 12 | II.1-D7-3 |  | Formation initiale sous statut d'étudiant | Qualité , Innovation , Biotechnologie |
 | − | 7 | II.1-D2-2 |  | Formation initiale sous statut d'étudiant | Civil Engineering |
 | − | 10 | II.1-D5-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/40540 |
 | − | 11 | II.1-D6-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/40748 |
 | − | 16 | II.1-D11-3 | Caractéristiques du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | INDUSTRIE 4.0 , GENIE ELECTRIQUE |
 | − | 16 | II.1-D11-3 | (Mots clés) | Formation initiale sous statut d'étudiant | AUTOMATISME , VEHICULE AUTONOME |
+| − | 13 | II.1-D8-3 |  | Formation initiale sous statut d'étudiant | , Maintenance , Qualité , |
 | − | 9 | II.1-D4-2 |  | Formation initiale sous statut d'étudiant | Instrumentation |
 | − | 8 | II.1-D3-2 |  | Formation initiale sous statut d'étudiant | Computer Engineering |
 | − | 12 | II.1-D7-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/40520 |
@@ -1664,6 +1677,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 7 | II.1-D2-3 | Caractéristiques du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | Organisation et gestion |
 | − | 7 | II.1-D2-3 | (Mots clés) | Formation initiale sous statut d'étudiant | et structures , Géotechnique |
 | − | 7 | II.1-D2-3 |  | Formation initiale sous statut d'étudiant | Hydraulique et hydrologie |
+| − | 13 | II.1-D8-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/40709 |
 | − | 16 | II.1-D11-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/40955 |
 | − | 9 | II.1-D4-3 |  | Formation initiale sous statut d'étudiant | Test et mesure électronique |
 | − | 9 | II.1-D4-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | Formation initiale sous statut d'étudiant | Analyse physico-chimique |
@@ -1695,14 +1709,14 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 7 | II.1-D1-8.a | Niveau requis | Formation continue | 550 |
 | + | 8 | II.1-D2-8.a | Nom du(des) test(s) | Formation continue | TOEIC |
 | + | 8 | II.1-D2-8.a | Niveau requis | Formation continue | 550 |
+| + | 13 | II.1-D7-7-1 | Site(s) où s'effectue la formation | Formation continue | Villeneuve d'Ascq |
+| + | 13 | II.1-D7-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
 | + | 9 | II.1-D3-7-1 | Site(s) où s'effectue la formation | Formation continue | Villeneuve d'Ascq |
 | + | 9 | II.1-D3-7-1 | Durée d'accréditation CTI | Formation continue | 1 an (Restreinte) |
 | + | 7 | II.1-D1-7-1 | Site(s) où s'effectue la formation | Formation continue | Villeneuve d'Ascq |
 | + | 7 | II.1-D1-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
 | + | 8 | II.1-D2-7-1 | Site(s) où s'effectue la formation | Formation continue | Villeneuve d'Ascq |
 | + | 8 | II.1-D2-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
-| + | 13 | II.1-D7-7-1 | Site(s) où s'effectue la formation | Formation continue | Villeneuve d'Ascq |
-| + | 13 | II.1-D7-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
 | + | 15 | II.1-D9-8.a | Nom du(des) test(s) | Formation initiale sous statut d'apprenti | TOEIC |
 | + | 17 | II.1-D11-Exigence | Nom du(des) test(s) | Formation initiale sous statut d'apprenti | TOEIC |
 | + | 17 | II.1-D11-Exigence | Niveau requis | Formation initiale sous statut d'apprenti | 785 |
@@ -1740,6 +1754,8 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 12 | II.1.D7 |  | Valeur | universitaire de Lille de l'Université Lille, spécialité génie Ingénieur diplômé de l'Ecole polytechnique universitaire de Lille de l'Université Lille, spécialité génie biologique et agroalimentaire |
 | + | 16 | II.1-D11-1 |  | Valeur | universitaire de l'université de Lille, spécialité génie électrique Ingénieur diplômé de l'école polytechnique universitaire de l'université de Lille, spécialité génie électrique et mécatronique |
 | + | 16 | II.1.D11 |  | Valeur | universitaire de l'université de Lille, spécialité génie électrique Ingénieur diplômé de l'école polytechnique universitaire de l'université de Lille, spécialité génie électrique et mécatronique |
+| + | 13 | II.1-D8-1 |  | Valeur | universitaire de Lille de l'Université Lille, spécialité génie Ingénieur diplômé de l'Ecole polytechnique universitaire de Lille de l'Université Lille, spécialité génie industriel |
+| + | 13 | II.1.D8 |  | Valeur | universitaire de Lille de l'Université Lille, spécialité génie Ingénieur diplômé de l'Ecole polytechnique universitaire de Lille de l'Université Lille, spécialité génie industriel |
 | + | 7 | II.1-D2-1 |  | Valeur | universitaire de Lille de l'Université Lille, spécialité génie civil Ingénieur diplômé de l'Ecole polytechnique universitaire de Lille de l'Université Lille, spécialité génie civil |
 | + | 7 | II.1.D2 |  | Valeur | universitaire de Lille de l'Université Lille, spécialité génie civil Ingénieur diplômé de l'Ecole polytechnique universitaire de Lille de l'Université Lille, spécialité génie civil |
 | + | 9 | II.1-D4-1 |  | Valeur | universitaire de Lille de l'Université Lille, spécialité Ingénieur diplômé de l'Ecole polytechnique universitaire de Lille de l'Université Lille, spécialité instrumentation |
@@ -1754,11 +1770,13 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 12 | II.1-D7-2 |  | Valeur | Food engineering |
 | + | 15 | II.1-D10-2 |  | Valeur | Internet of Things and Cybersecurity |
 | + | 16 | II.1-D11-2 |  | Valeur | ENERGY AND INDUSTRY 4.0 |
+| + | 13 | II.1-D8-2 |  | Valeur | Engineering Master Degree in Industrial Engineering |
 | + | 12 | II.1-D7-3 |  | Valeur | Production , Qualité , Innovation , Biotechnologie , Bioéconomie |
 | + | 14 | II.1-D9-3 |  | Valeur | géomatique , ingénierie urbaine , aménagement , réprésentation spatiale , Modélisation 3D |
 | + | 7 | II.1-D2-2 |  | Valeur | Civil Engineering |
 | + | 15 | II.1-D10-3 |  | Valeur | SYSTEMES EMBARQUES , COMMUNICATIONS , RESEAUX INFORMATIQUES , CYBERSECURITE , OBJETS CONNECTES |
 | + | 16 | II.1-D11-3 |  | Valeur | INDUSTRIE 4.0 , GENIE ELECTRIQUE , ROBOTIQUE , AUTOMATISME , VEHICULE AUTONOME |
+| + | 13 | II.1-D8-3 |  | Valeur | Production , Maintenance , Qualité , supply chain , amélioration continue |
 | + | 10 | II.1-D5-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/40540 |
 | + | 11 | II.1-D6-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/40748 |
 | + | 9 | II.1-D4-2 |  | Valeur | Instrumentation |
@@ -1769,6 +1787,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 9 | II.1-D4-3 |  | Valeur | Test et mesure électronique / électrique , Mesure optique , Analyse physico-chimique , Chaîne de mesures , Commerce B to B |
 | + | 15 | II.1-D10-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/40521 |
 | + | 16 | II.1-D11-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/40955 |
+| + | 13 | II.1-D8-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/40709 |
 | + | 8 | II.1-D3-3 |  | Valeur | Informatique embarquée , Informatique industrielle , Automatique , Communication et réseaux , Internet des objets |
 | + | 8 | II.1-D3-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/40521/ |
 | + | 7 | II.1-D2-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/40746 |
@@ -2081,7 +2100,6 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 21 | VII.8 | 1ère année du cycle ingénieur (L3) | Valeur | 0 |
 | + | 21 | VII.8 | 2ème année du cycle ingénieur (M1) | Valeur | 0 |
 | + | 21 | VII.8 | 3ème année du cycle ingénieur (M2) | Valeur | 0 |
-| + | 27 | X.6 | Ressources propres générées par les activités de formation continue non diplomantes | Valeur | NB: La valeur pré-remplie est aspirée du point VII.4 du questionnaire CTI. |
 
 ### MARSEILLE-cti-2025.pdf
 
@@ -2208,11 +2226,11 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 12 | II.1-D6-8.a | Nom du(des) test(s) | Formation continue | TOEIC |
 | + | 12 | II.1-D6-8.a | Niveau requis | Formation continue | 785 |
 | + | 9 | II.1-D3-8.a | Nom du(des) test(s) | Formation continue | TOEIC |
+| + | 16 | II.1-D10-7-1 | Durée d'accréditation CTI | Formation continue | 3 ans (Restreinte) |
 | + | 12 | II.1-D6-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
 | + | 8 | II.1-D2-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
 | + | 8 | II.1-D2-8.a | Nom du(des) test(s) | Formation continue | TOEIC |
 | + | 8 | II.1-D2-8.a | Niveau requis | Formation continue | 785 |
-| + | 16 | II.1-D10-7-1 | Durée d'accréditation CTI | Formation continue | 3 ans (Restreinte) |
 | + | 7 | II.1-D1-8.a | Nom du(des) test(s) | Formation continue | 785 |
 | + | 15 | II.1-D9-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'apprenti | 5 ans (Maximale) |
 | + | 15 | II.1-D9-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'apprenti | 2027 |
@@ -2401,10 +2419,10 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 9 | II.1-D4-8.a | Nom du(des) test(s) | Formation continue | TOEIC |
 | + | 7 | II.1-D2-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
 | + | 8 | II.1-D3-8.a | Nom du(des) test(s) | Formation continue | TOEIC |
+| + | 15 | II.1-D10-7-1 | Durée d'accréditation CTI | Formation continue | 3 ans (Restreinte) |
 | + | 11 | II.1-D6-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
 | + | 7 | II.1-D2-8.a | Nom du(des) test(s) | Formation continue | TOEIC |
 | + | 7 | II.1-D2-8.a | Niveau requis | Formation continue | 785 |
-| + | 15 | II.1-D10-7-1 | Durée d'accréditation CTI | Formation continue | 3 ans (Restreinte) |
 | + | 6 | II.1-D1-8.a | Nom du(des) test(s) | Formation continue | TOEIC |
 | + | 15 | II.1-D10-Exigence | Nom du(des) test(s) | Formation initiale sous statut d'apprenti | TOEIC |
 | + | 15 | II.1-D10-Exigence | Niveau requis | Formation initiale sous statut d'apprenti | 785 |
@@ -3230,6 +3248,17 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 16 | II.1-D9-8.a | Nom | FISEA | TOEIC, TOEFL, IELTS, BULATS ou |
 | − | 16 | II.1-D9-8.a | du(des) Exigence en anglais pour test(s) | FISEA | tout autre test certifié |
 | − | 16 | II.1-D9-8.a | Niveau l'obtention du diplôme | FISEA | TOEIC : 785, BULATS : B2 ou niveau |
+| − | 16 | II.1-D9-8.a | requis | FISEA | équivalent via les tests certifiés |
+| − | 16 | II.1.D10 |  | FISEA | Côte d'Azur, spécialité Génie de |
+| − | 16 | II.1-D10-1 |  | FISEA | polytechnique universitaire de |
+| − | 16 | II.1-D10-1 | Intitulé exact du diplôme d'ingénieur | FISEA | spécialité Génie de l'eau et de |
+| − | 16 | II.1-D10-2 |  | FISEA | from Higher Education Institution - |
+| − | 16 | II.1-D10-2 | Intitulé de ce diplôme en anglais | FISEA | Côte d'Azur - in Water and |
+| − | 16 | II.1-D10-3 |  | FISEA | réseaux de distribution et |
+| − | 16 | II.1-D10-3 |  | FISEA | et simulation numérique , |
+| − | 16 | II.1-D10-3 | Caractéristiques du diplôme d'ingénieur | FISEA | des réseaux , eaux de surface et |
+| − | 16 | II.1-D10-3 | (Mots clés) | FISEA | paysager , sciences du végétal |
+| − | 16 | II.1-D10-3 |  | FISEA | , systèmes d'information |
 | − | 16 | II.1-D10-4 |  | FISEA | environnement |
 | − | 15 | II.1-D8-8.a | Nom | Formation continue | TOEIC, TOEFL, IELTS, BULATS ou |
 | − | 15 | II.1-D8-8.a | du(des) Exigence en anglais pour test(s) | Formation continue | tout autre test certifié |
@@ -3341,6 +3370,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 16 | II.1-D9-8.a | Nom | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou |
 | − | 16 | II.1-D9-8.a | du(des) Exigence en anglais pour test(s) | Formation initiale sous statut d'étudiant | tout autre test certifié |
 | − | 16 | II.1-D9-8.a | Niveau l'obtention du diplôme | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau |
+| − | 16 | II.1-D9-8.a | requis | Formation initiale sous statut d'étudiant | équivalent via les tests certifiés |
 | − | 14 | II.1-D7-8.a | Nom | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou |
 | − | 14 | II.1-D7-8.a | du(des) Exigence en anglais pour test(s) | Formation initiale sous statut d'étudiant | tout autre test certifié |
 | − | 14 | II.1-D7-8.a | Niveau l'obtention du diplôme | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau |
@@ -3359,6 +3389,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 8 | II.1-D1-8.b |  | Formation initiale sous statut d'étudiant | les tests certifiés |
 | − | 13 | II.1.D7 |  | Formation initiale sous statut d'étudiant | universitaire de l'Université de Nice, |
 | − | 15 | II.1.D9 |  | Formation initiale sous statut d'étudiant | polytechnique universitaire de l'université |
+| − | 16 | II.1.D10 |  | Formation initiale sous statut d'étudiant | polytechnique universitaire de l'université |
 | − | 14 | II.1.D8 |  | Formation initiale sous statut d'étudiant | polytechnique universitaire de l'université |
 | − | 13 | II.1-D7-1 | Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | Ingénieur diplômé de l'Ecole polytechnique |
 | − | 13 | II.1-D7-1 |  | Formation initiale sous statut d'étudiant | l'Université de Nice, spécialité bâtiment |
@@ -3367,6 +3398,9 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 15 | II.1-D9-1 | Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | Ingénieur diplômé de l'École |
 | − | 15 | II.1-D9-1 |  | Formation initiale sous statut d'étudiant | l'université Côte d'Azur, |
 | − | 8 | II.1-D1-7-1 | universitaire Dernière rentrée accréditée | Formation initiale sous statut d'étudiant | 2027 |
+| − | 16 | II.1-D10-1 |  | Formation initiale sous statut d'étudiant | Ingénieur diplômé de l'École |
+| − | 16 | II.1-D10-1 | Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | l'université Côte d'Azur, |
+| − | 16 | II.1-D10-1 |  | Formation initiale sous statut d'étudiant | l'aménagement |
 | − | 13 | II.1-D7-2 |  | Formation initiale sous statut d'étudiant | Engineering master degree from Higher |
 | − | 13 | II.1-D7-2 | Intitulé de ce diplôme en anglais | Formation initiale sous statut d'étudiant | Ecole polytechnique d’Université Côte |
 | − | 13 | II.1-D7-2 |  | Formation initiale sous statut d'étudiant | Engineering |
@@ -3378,6 +3412,9 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 15 | II.1-D9-2 |  | Formation initiale sous statut d'étudiant | Engineering master degree |
 | − | 15 | II.1-D9-2 | Intitulé de ce diplôme en anglais | Formation initiale sous statut d'étudiant | Ecole polytechnique d’Université |
 | − | 15 | II.1-D9-2 |  | Formation initiale sous statut d'étudiant | Mathematics |
+| − | 16 | II.1-D10-2 |  | Formation initiale sous statut d'étudiant | Engineering master degree |
+| − | 16 | II.1-D10-2 | Intitulé de ce diplôme en anglais | Formation initiale sous statut d'étudiant | Ecole polytechnique d’Université |
+| − | 16 | II.1-D10-2 |  | Formation initiale sous statut d'étudiant | Landscape Engineering |
 | − | 13 | II.1-D7-3 |  | Formation initiale sous statut d'étudiant | génie civil , technique de construction , |
 | − | 13 | II.1-D7-3 |  | Formation initiale sous statut d'étudiant | des fluides , structure de bâtiment , |
 | − | 13 | II.1-D7-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | Formation initiale sous statut d'étudiant | thermodynamique , gestion immobilière , |
@@ -3395,6 +3432,11 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 15 | II.1-D9-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | Formation initiale sous statut d'étudiant | commande , modélisation et |
 | − | 15 | II.1-D9-3 |  | Formation initiale sous statut d'étudiant | machine learning , intelligence |
 | − | 15 | II.1-D9-3 |  | Formation initiale sous statut d'étudiant | programmation |
+| − | 16 | II.1-D10-3 |  | Formation initiale sous statut d'étudiant | hydrologie et hydraulique , |
+| − | 16 | II.1-D10-3 |  | Formation initiale sous statut d'étudiant | d'assainissement , modélisation |
+| − | 16 | II.1-D10-3 | Caractéristiques du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | dimensionnement et gestion |
+| − | 16 | II.1-D10-3 | (Mots clés) | Formation initiale sous statut d'étudiant | eaux souterraines , aménagement |
+| − | 16 | II.1-D10-3 |  | Formation initiale sous statut d'étudiant | , capteurs et mesures physiques |
 | − | 13 | II.1-D7-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/38323/ |
 | − | 8 | II.1-D2-2 |  | Formation initiale sous statut d'étudiant | anglais |
 | − | 14 | II.1-D8-4 |  | Formation initiale sous statut d'étudiant | algorithmiques et programmation |
@@ -3449,9 +3491,8 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 12 | II.1-D5-8.a | Nom du(des) test(s) | Valeur | l'obtention du diplôme |
 | − | 11 | II.1-D4-8.a | Niveau requis | Valeur | tests certifiés |
 | + | 16 | II.1-D9-8.a | Nom du(des) test(s) | FISEA | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
-| + | 16 | II.1-D9-8.a | Niveau | FISEA | TOEIC : 785, BULATS : B2 ou niveau |
+| + | 16 | II.1-D9-8.a | Niveau requis | FISEA | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 16 | II.1-D9-7-1 | Durée d'accréditation CTI | FISEA | 3 ans (Restreinte) |
-| + | 16 | II.1-D10-3 |  | FISEA | environnement |
 | + | 15 | II.1-D8-8.a | Nom du(des) test(s) | Formation continue | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
 | + | 15 | II.1-D8-8.a | Niveau requis | Formation continue | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 18 | II.1-D11-anglais | Nom du(des) test(s) | Formation continue | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
@@ -3484,12 +3525,12 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 17 | II.1-D10-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'apprenti | 3 ans (Restreinte) |
 | + | 17 | II.1-D10-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'apprenti | 2025 |
 | + | 17 | II.1-D10-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'apprenti | Sophia Antipolis |
-| + | 16 | II.1-D9-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
-| + | 16 | II.1-D9-8.a | Niveau | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau |
 | + | 15 | II.1-D8-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
 | + | 15 | II.1-D8-8.a | Niveau requis | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 13 | II.1-D6-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
 | + | 13 | II.1-D6-8.a | Niveau requis | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
+| + | 16 | II.1-D9-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
+| + | 16 | II.1-D9-8.a | Niveau requis | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 14 | II.1-D7-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
 | + | 14 | II.1-D7-8.a | Niveau requis | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 18 | II.1-D11-anglais | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
@@ -3512,12 +3553,10 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 18 | II.1-D11-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
 | + | 18 | II.1-D11-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2027 |
 | + | 13 | II.1-D6-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
+| + | 16 | II.1-D9-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
 | + | 8 | II.1-D1-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
 | + | 8 | II.1-D1-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2027 |
 | + | 14 | II.1-D7-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
-| + | 16 | II.1-D9-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
-| + | 16 | II.1-D10-3 |  | Formation initiale sous statut d'étudiant | géographique , pollution et |
-| + | 16 | II.1-D10-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/38324/ |
 | + | 9 | II.1-D2-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2022 |
 | + | 9 | II.1-D2-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Sophia Antipolis |
 | + | 9 | II.1-D2-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 8 ans (Maximale) |
@@ -3532,6 +3571,8 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 14 | II.1.D8 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Robotique Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Robotique |
 | + | 15 | II.1-D9-1 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Mathématiques appliquées |
 | + | 15 | II.1.D9 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Mathématiques appliquées |
+| + | 16 | II.1-D10-1 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Génie de Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Génie de l'eau et de l'aménagement |
+| + | 16 | II.1.D10 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Génie de Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Génie de l'eau et de l'aménagement |
 | + | 10 | II.1-D4-2 |  | Valeur | Engineering master degree from Higher Education Institution - Ecole polytechnique d’Université Côte d'Azur - in Bioengineering |
 | + | 10 | II.1-D4-3 |  | Valeur | toxicologie , pharmacologie , bioinformatique , modélisation pour la biologie , évaluation du risque , affaires réglementaires pour le vivant , biotechnologie , santé humaine , environnement , sécurité des produits chimiques et biologiques |
 | + | 13 | II.1-D7-2 |  | Valeur | Engineering master degree from Higher Education Institution - Ecole polytechnique d’Université Côte d'Azur - in Civil Engineering |
@@ -3540,16 +3581,19 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 8 | II.1.D2 |  | Valeur | universitaire de l'Université de Nice, spécialité électronique Ingénieur diplômé de l'Ecole polytechnique universitaire de l'Université de Nice, spécialité électronique |
 | + | 15 | II.1-D9-2 |  | Valeur | Engineering master degree from Higher Education Institution - Ecole polytechnique d’Université Côte d'Azur - in Applied Mathematics |
 | + | 13 | II.1-D7-3 |  | Valeur | génie civil , technique de construction , mécanique des solides et des fluides , structure de bâtiment , thermique et thermodynamique , gestion immobilière , gestion énergétique des bâtiments , bâtiment intelligent , acoustique et éclairage , conditionnement de l'air |
+| + | 16 | II.1-D10-2 |  | Valeur | Engineering master degree from Higher Education Institution - Ecole polytechnique d’Université Côte d'Azur - in Water and Landscape Engineering |
 | + | 14 | II.1-D8-3 |  | Valeur | conception de véhicules autonomes , mécanique pour la robotique , intelligence artificielle , traitement du signal , réseaux de capteurs et communications sans fil , robotic operating system , interaction homme-machine et ergonomie , électronique de puissance et énergie , automatique continue et linéaire , algorithmiques et programmation |
 | + | 10 | II.1-D4-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/36558/ |
 | + | 12 | II.1-D6-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2022. Valable jusqu’au 28/09/2025. Certificat n° : FR076131-2 Affaire n° : 14391772 |
 | + | 15 | II.1-D9-3 |  | Valeur | mathématiques appliquées , finances et assurances , pricing d'options , analyse et calcul numérique , optimisation et commande , modélisation et simulation , data science et big data , machine learning , intelligence artificielle , algorithmique et programmation |
 | + | 10 | II.1-D4-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2022. Valable jusqu’au 28/09/2025. Certificat n° : FR076131-2 Affaire n° : 14391772 |
+| + | 16 | II.1-D10-3 |  | Valeur | hydrologie et hydraulique , réseaux de distribution et d'assainissement , modélisation et simulation numérique , dimensionnement et gestion des réseaux , eaux de surface et eaux souterraines , aménagement paysager , sciences du végétal , capteurs et mesures physiques , systèmes d'information géographique , pollution et environnement |
 | + | 13 | II.1-D7-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/38323/ |
 | + | 14 | II.1-D8-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/35637/ |
 | + | 13 | II.1-D7-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2022. Valable jusqu’au 28/09/2025. Certificat n° : FR076131-2 Affaire n° : 14391772 |
 | + | 15 | II.1-D9-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/37929/ |
 | + | 14 | II.1-D8-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2022. Valable jusqu’au 28/09/2025. Certificat n° : FR076131-2 Affaire n° : 14391772 |
+| + | 16 | II.1-D10-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/38324/ |
 | + | 17 | II.1-D11-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2022. Valable jusqu’au 28/09/2025. Certificat n° : FR076131-2 Affaire n° : 14391772 |
 | + | 15 | II.1-D9-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2022. Valable jusqu’au 28/09/2025. Certificat n° : FR076131-2 Affaire n° : 14391772 |
 | + | 3 | I.5 |  | Valeur | Ecole Supérieure en Sciences Informatiques : ESSI créée le 17 mars 1986 par décret n°86-643. Ecole Supérieure d'Ingénieurs de Nice Sophia Antipolis : ESINSA créée le 14 février 1992 par décret n°92-148. Magistère de pharmacologie de l'université de Nice créé en 1991. |
@@ -3566,6 +3610,18 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 15 | II.1-D9-8.a | Nom | FISEA | TOEIC, TOEFL, IELTS, BULATS ou |
 | − | 15 | II.1-D9-8.a | du(des) Exigence en anglais pour test(s) | FISEA | tout autre test certifié |
 | − | 15 | II.1-D9-8.a | Niveau l'obtention du diplôme | FISEA | TOEIC : 785, BULATS : B2 ou niveau |
+| − | 15 | II.1-D9-8.a | requis | FISEA | équivalent via les tests certifiés |
+| − | 15 | II.1.D10 |  | FISEA | Côte d'Azur, spécialité Génie de |
+| − | 15 | II.1-D10-1 |  | FISEA | polytechnique universitaire de |
+| − | 15 | II.1-D10-1 | Intitulé exact du diplôme d'ingénieur | FISEA | spécialité Génie de l'eau et de |
+| − | 15 | II.1-D10-2 |  | FISEA | from Higher Education Institution - |
+| − | 15 | II.1-D10-2 | Intitulé de ce diplôme en anglais | FISEA | Côte d'Azur - in Water and |
+| − | 15 | II.1-D10-3 |  | FISEA | réseaux de distribution et |
+| − | 15 | II.1-D10-3 | Caractéristiques du diplôme d'ingénieur | FISEA | et simulation numérique , |
+| − | 15 | II.1-D10-3 | (Mots clés) | FISEA | , changement climatique et gestion |
+| − | 15 | II.1-D10-5 | Accréditations ou labels de qualité | FISEA | Veritas Certification France. Date |
+| − | 15 | II.1-D10-5 | obtenus et date de fin (autres | FISEA | Valable jusqu’au 28/09/2028. |
+| − | 15 | II.1-D10-5 | labels Développement Durable) | FISEA | Affaire n° : 25310071 |
 | − | 9 | II.1.D4 |  | Formation continue | génie |
 | − | 9 | II.1-D4-1 | Ingénieur | Formation continue | universitaire de |
 | − | 14 | II.1-D8-7-1 |  | Formation continue | Sophia |
@@ -3643,6 +3699,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 15 | II.1-D9-8.a | Nom | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou |
 | − | 15 | II.1-D9-8.a | du(des) Exigence en anglais pour test(s) | Formation initiale sous statut d'étudiant | tout autre test certifié |
 | − | 15 | II.1-D9-8.a | Niveau l'obtention du diplôme | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau |
+| − | 15 | II.1-D9-8.a | requis | Formation initiale sous statut d'étudiant | équivalent via les tests certifiés |
 | − | 13 | II.1-D7-8.a | Nom | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou |
 | − | 13 | II.1-D7-8.a | du(des) Exigence en anglais pour test(s) | Formation initiale sous statut d'étudiant | tout autre test certifié |
 | − | 13 | II.1-D7-8.a | Niveau l'obtention du diplôme | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau |
@@ -3662,6 +3719,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 7 | II.1-D1-8.b |  | Formation initiale sous statut d'étudiant | certifiés |
 | − | 12 | II.1.D7 |  | Formation initiale sous statut d'étudiant | universitaire de l'Université de Nice, |
 | − | 14 | II.1.D9 |  | Formation initiale sous statut d'étudiant | universitaire de l'université Côte d'Azur, spécialité |
+| − | 15 | II.1.D10 |  | Formation initiale sous statut d'étudiant | polytechnique universitaire de l'université |
 | − | 13 | II.1.D8 |  | Formation initiale sous statut d'étudiant | polytechnique universitaire de l'université |
 | − | 12 | II.1-D7-1 | Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | Ingénieur diplômé de l'Ecole polytechnique |
 | − | 12 | II.1-D7-1 |  | Formation initiale sous statut d'étudiant | l'Université de Nice, spécialité bâtiment |
@@ -3674,6 +3732,9 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 12 | II.1-D7-2 |  | Formation initiale sous statut d'étudiant | Engineering master degree from Higher |
 | − | 12 | II.1-D7-2 | Intitulé de ce diplôme en anglais | Formation initiale sous statut d'étudiant | Ecole polytechnique d’Université Côte |
 | − | 12 | II.1-D7-2 |  | Formation initiale sous statut d'étudiant | Engineering |
+| − | 15 | II.1-D10-1 |  | Formation initiale sous statut d'étudiant | Ingénieur diplômé de l'École |
+| − | 15 | II.1-D10-1 | Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | l'université Côte d'Azur, |
+| − | 15 | II.1-D10-1 |  | Formation initiale sous statut d'étudiant | l'aménagement |
 | − | 14 | II.1-D9-2 |  | Formation initiale sous statut d'étudiant | Engineering master degree from Higher Education |
 | − | 14 | II.1-D9-2 | Intitulé de ce diplôme en anglais Ecole | Formation initiale sous statut d'étudiant | polytechnique d’Université Côte d'Azur - in |
 | − | 14 | II.1-D9-2 |  | Formation initiale sous statut d'étudiant | Mathematics |
@@ -3686,6 +3747,9 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 12 | II.1-D7-3 |  | Formation initiale sous statut d'étudiant | thermique et thermodynamique |
 | − | 7 | II.1-D2-1 | Intitulé exact du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | Ingénieur diplômé de |
 | − | 7 | II.1-D2-1 |  | Formation initiale sous statut d'étudiant | l'Université de Nice, |
+| − | 15 | II.1-D10-2 |  | Formation initiale sous statut d'étudiant | Engineering master degree |
+| − | 15 | II.1-D10-2 | Intitulé de ce diplôme en anglais | Formation initiale sous statut d'étudiant | Ecole polytechnique d’Université |
+| − | 15 | II.1-D10-2 |  | Formation initiale sous statut d'étudiant | Environment Engineering |
 | − | 14 | II.1-D9-3 |  | Formation initiale sous statut d'étudiant | intelligence artificielle et data sciences , mathématiques |
 | − | 14 | II.1-D9-3 |  | Formation initiale sous statut d'étudiant | financières et actuarielles , résolution de problèmes |
 | − | 14 | II.1-D9-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | Formation initiale sous statut d'étudiant | continus , modélisation et calcul numérique pour les |
@@ -3696,6 +3760,10 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 13 | II.1-D8-3 | (Mots clés) | Formation initiale sous statut d'étudiant | radar et traitement du signal , |
 | − | 13 | II.1-D8-3 |  | Formation initiale sous statut d'étudiant | communications sans fil et |
 | − | 12 | II.1-D7-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/38323 |
+| − | 15 | II.1-D10-3 |  | Formation initiale sous statut d'étudiant | hydrologie et hydraulique , |
+| − | 15 | II.1-D10-3 | Caractéristiques du diplôme d'ingénieur | Formation initiale sous statut d'étudiant | d'assainissement , modélisation |
+| − | 15 | II.1-D10-3 | (Mots clés) | Formation initiale sous statut d'étudiant | protection de l'environnement |
+| − | 15 | II.1-D10-3 |  | Formation initiale sous statut d'étudiant | des risques |
 | − | 7 | II.1-D2-3 |  | Formation initiale sous statut d'étudiant | d'ingénieur |
 | − | 14 | II.1-D9-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/37929 |
 | − | 13 | II.1-D8-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/35637 |
@@ -3703,6 +3771,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 12 | II.1-D7-5 | Accréditations ou labels de qualité | Formation initiale sous statut d'étudiant | ISO 9001:2015 par Bureau Veritas Certification |
 | − | 12 | II.1-D7-5 | obtenus et date de fin (autres | Formation initiale sous statut d'étudiant | d’entrée en vigueur : 29/09/2025. Valable |
 | − | 12 | II.1-D7-5 | qu'accréditation CTI, label Eur-Ace et labels Développement Durable) | Formation initiale sous statut d'étudiant | Certificat n° : FR098430-1 Affaire n° : |
+| − | 15 | II.1-D10-4 |  | Formation initiale sous statut d'étudiant | https://www.francecompetences.fr/recherche/rncp/38324 |
 | − | 14 | II.1-D9-5 | ISO Accréditations ou labels de qualité | Formation initiale sous statut d'étudiant | 9001:2015 par Bureau Veritas Certification France. |
 | − | 14 | II.1-D9-5 | obtenus et date de fin (autres | Formation initiale sous statut d'étudiant | d’entrée en vigueur : 29/09/2025. Valable jusqu’au |
 | − | 14 | II.1-D9-5 | qu'accréditation CTI, label Eur-Ace et labels Développement Durable) | Formation initiale sous statut d'étudiant | Certificat n° : FR098430-1 Affaire n° : 25310071 |
@@ -3711,6 +3780,10 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 13 | II.1-D8-5 | qu'accréditation CTI, label Eur-Ace | Formation initiale sous statut d'étudiant | et |
 | − | 13 | II.1-D8-5 | labels Développement Durable) | Formation initiale sous statut d'étudiant | Certificat n° : FR098430-1 |
 | − | 7 | II.1-D2-5 |  | Formation initiale sous statut d'étudiant | et |
+| − | 15 | II.1-D10-5 | Accréditations ou labels de qualité | Formation initiale sous statut d'étudiant | ISO 9001:2015 par Bureau |
+| − | 15 | II.1-D10-5 | obtenus et date de fin (autres | Formation initiale sous statut d'étudiant | d’entrée en vigueur : 29/09/2025. |
+| − | 15 | II.1-D10-5 | qu'accréditation CTI, label Eur-Ace | Formation initiale sous statut d'étudiant | et |
+| − | 15 | II.1-D10-5 | labels Développement Durable) | Formation initiale sous statut d'étudiant | Certificat n° : FR098430-1 |
 | − | 8 | II.1-D2-6 |  | Valeur | Formation initiale sous statut d'étudiant |
 | − | 10 | II.1-D4-6 |  | Valeur | Formation initiale sous statut d'étudiant |
 | − | 11 | II.1-D5-6 |  | Valeur | Formation initiale sous statut d'étudiant |
@@ -3744,7 +3817,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | − | 11 | II.1-D5-8.a | Nom du(des) test(s) | Valeur | l'obtention du diplôme |
 | − | 10 | II.1-D4-8.a | Niveau requis | Valeur | tests certifiés |
 | + | 15 | II.1-D9-8.a | Nom du(des) test(s) | FISEA | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
-| + | 15 | II.1-D9-8.a | Niveau | FISEA | TOEIC : 785, BULATS : B2 ou niveau |
+| + | 15 | II.1-D9-8.a | Niveau requis | FISEA | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 15 | II.1-D9-7-1 | Durée d'accréditation CTI | FISEA | 2 ans (Maximale) |
 | + | 17 | II.1-D11-7-1 | Site(s) où s'effectue la formation | Formation continue | Sophia Antipolis |
 | + | 17 | II.1-D11-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale) |
@@ -3767,7 +3840,7 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 7 | II.1-D1-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'apprenti | 5 ans (Maximale) |
 | + | 12 | II.1-D6-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'apprenti | 3 ans (Restreinte) |
 | + | 15 | II.1-D9-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
-| + | 15 | II.1-D9-8.a | Niveau | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau |
+| + | 15 | II.1-D9-8.a | Niveau requis | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 13 | II.1-D7-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
 | + | 13 | II.1-D7-8.a | Niveau requis | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 12 | II.1-D6-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
@@ -3790,11 +3863,11 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 11 | II.1-D5-11 |  | Formation initiale sous statut d'étudiant | Oui |
 | + | 8 | II.1-D2-11 |  | Formation initiale sous statut d'étudiant | Oui |
 | + | 10 | II.1-D4-11 |  | Formation initiale sous statut d'étudiant | Oui |
+| + | 15 | II.1-D9-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
 | + | 13 | II.1-D7-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
 | + | 7 | II.1-D1-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Sophia Antipolis |
 | + | 7 | II.1-D1-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
 | + | 12 | II.1-D6-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
-| + | 15 | II.1-D9-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale) |
 | + | 10 | II.1-D4-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOEIC, TOEFL, IELTS, BULATS ou tout autre test certifié |
 | + | 10 | II.1-D4-8.a | Niveau requis | Formation initiale sous statut d'étudiant | TOEIC : 785, BULATS : B2 ou niveau équivalent via les tests certifiés |
 | + | 9 | II.1-D4-1 |  | Valeur | universitaire de l'Université de Nice, spécialité génie Ingénieur diplômé de l'Ecole polytechnique universitaire de l'Université de Nice, spécialité génie biologique |
@@ -3805,6 +3878,8 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 14 | II.1.D9 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Mathématiques appliquées |
 | + | 13 | II.1-D8-1 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Robotique Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Robotique |
 | + | 13 | II.1.D8 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Robotique Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Robotique |
+| + | 15 | II.1-D10-1 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Génie de Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Génie de l'eau et de l'aménagement |
+| + | 15 | II.1.D10 |  | Valeur | universitaire de l'université Côte d'Azur, spécialité Génie de Ingénieur diplômé de l'École polytechnique universitaire de l'université Côte d'Azur, spécialité Génie de l'eau et de l'aménagement |
 | + | 9 | II.1-D4-2 |  | Valeur | Engineering master degree from Higher Education Institution - Ecole polytechnique d’Université Côte d'Azur - in Bioengineering |
 | + | 9 | II.1-D4-3 |  | Valeur | pharmacologie , biotechnologies , biologie moléculaire , microbiologies , toxicologie et évaluation des risques |
 | + | 12 | II.1-D7-2 |  | Valeur | Engineering master degree from Higher Education Institution - Ecole polytechnique d’Université Côte d'Azur - in Civil Engineering |
@@ -3815,16 +3890,20 @@ Cellules du portage fidèle retirées (−) et cellules corrigées (+), fiche pa
 | + | 13 | II.1-D8-2 |  | Valeur | Engineering master degree from Higher Education Institution - Ecole polytechnique d’Université Côte d'Azur - in Autonomous Robotics |
 | + | 12 | II.1-D7-3 |  | Valeur | génie civil , technique de construction et structure de bâtiment , mécanique des solides et des fluides , électronique et informatique connectés pour le bâtiment intelligent , énergie, thermique et thermodynamique |
 | + | 11 | II.1-D6-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2025. Valable jusqu’au 28/09/2028. Certificat n° : FR098430-1 Affaire n° : 25310071 |
+| + | 15 | II.1-D10-2 |  | Valeur | Engineering master degree from Higher Education Institution - Ecole polytechnique d’Université Côte d'Azur - in Water and Environment Engineering |
 | + | 14 | II.1-D9-3 |  | Valeur | intelligence artificielle et data sciences , mathématiques financières et actuarielles , résolution de problèmes discrets et continus , modélisation et calcul numérique pour les systèmes complexes , méthodes d'optimisation et outils statistiques pour l'aide à la décision |
 | + | 9 | II.1-D4-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2025. Valable jusqu’au 28/09/2028. Certificat n° : FR098430-1 Affaire n° : 25310071 |
 | + | 13 | II.1-D8-3 |  | Valeur | ingénierie des véhicules autonomes , mécanique et énergie pour la robotique , intelligence artificielle et prise de décision , vision, radar et traitement du signal , réseaux de capteurs, communications sans fil et navigation |
+| + | 15 | II.1-D10-3 |  | Valeur | hydrologie et hydraulique , réseaux de distribution et d'assainissement , modélisation et simulation numérique , protection de l'environnement , changement climatique et gestion des risques |
 | + | 12 | II.1-D7-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/38323 |
 | + | 16 | II.1-D11-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2025. Valable jusqu’au 28/09/2028. Certificat n° : FR098430-1 Affaire n° : 25310071 |
 | + | 14 | II.1-D9-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/37929 |
 | + | 13 | II.1-D8-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/35637 |
 | + | 12 | II.1-D7-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2025. Valable jusqu’au 28/09/2028. Certificat n° : FR098430-1 Affaire n° : 25310071 |
+| + | 15 | II.1-D10-4 |  | Valeur | https://www.francecompetences.fr/recherche/rncp/38324 |
 | + | 14 | II.1-D9-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2025. Valable jusqu’au 28/09/2028. Certificat n° : FR098430-1 Affaire n° : 25310071 |
 | + | 13 | II.1-D8-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2025. Valable jusqu’au 28/09/2028. Certificat n° : FR098430-1 Affaire n° : 25310071 |
+| + | 15 | II.1-D10-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2025. Valable jusqu’au 28/09/2028. Certificat n° : FR098430-1 Affaire n° : 25310071 |
 | + | 3 | I.5 |  | Valeur | Ecole Supérieure en Sciences Informatiques : ESSI créée le 17 mars 1986 par décret n°86-643. Ecole Supérieure d'Ingénieurs de Nice Sophia Antipolis : ESINSA créée le 14 février 1992 par décret n°92-148. Magistère de pharmacologie de l'université de Nice créé en 1991. |
 | + | 6 | II.1-D1-5 |  | Valeur | ISO 9001:2015 par Bureau Veritas Certification France. Date d’entrée en vigueur : 29/09/2025. Valable jusqu’au 28/09/2028. Certificat n° : FR098430-1 Affaire n° : 25310071 |
 | + | 16 | II.1-D10-6 | 1 | Voie | Formation initiale sous statut d'apprenti |
