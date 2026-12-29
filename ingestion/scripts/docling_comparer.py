@@ -39,8 +39,9 @@ def docling_values(raw: list[dict[str, str]], expected: list[Value]) -> list[tup
             continue
         if item["kind"] == "texte" and squash(item["text"]) not in wanted[page]:
             continue
-        value = Value(*page, item["code"], item["row"], item["column"], item["text"])
-        labels = " > ".join((item["row"], item["column"], item["context"]))
+        # Même convention que les annotations pour les lignes « Nb. rép. ».
+        value = qualite.annotated_value(*page, item["code"], item["row"], item["column"], item["text"])
+        labels = " > ".join((value.row, value.column, item["context"]))
         result.append((value, LEVEL.join(squash(part) for part in labels.split(" > "))))
     return result
 
@@ -122,8 +123,11 @@ def main() -> int:
         "",
         f"- Docling {data.get('version', '')} : sans OCR, tableaux en mode précis, réglages d'origine ; "
         f"{data['secondes']} s pour {nb_pages} pages sur une machine GitHub sans GPU.",
-        "- Il ne connaît pas le formulaire. Ses tableaux sont traduits au plus simple (première colonne = ligne, "  # noqa: E501
-        "en-têtes = colonne, dernier code lu = rubrique) ; une traduction propre à ces fiches ferait mieux.",
+        "- Il ne connaît pas le formulaire. Ses tableaux sont traduits par des règles simples (texte avant "
+        "les nombres = ligne, en-têtes = colonne, dernier code lu = rubrique) ; une traduction plus poussée "
+        "ferait sans doute mieux.",
+        "- Ses erreurs propres : tableaux non reconnus, dont les valeurs deviennent des textes sans libellé ; "
+        "valeurs de colonnes voisines fusionnées (« 9 1 ») ; codes coupés en deux.",
         "- Choix en sa faveur : un texte hors tableau ne compte que s'il est égal à une valeur attendue.",
         "- Choix en faveur du projet : 36 de ces pages ont servi à corriger son extracteur "
         "(les 11 pages de contrôle sont notées à part dans [qualite.md](qualite.md)).",

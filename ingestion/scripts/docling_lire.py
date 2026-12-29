@@ -5,9 +5,9 @@
 À lancer dans un environnement à part, où Docling est installé (`.github/workflows/docling.yml`) : il
 pèse plusieurs gigaoctets et ne fait pas partie du projet. Ce script n'importe donc rien du projet.
 
-Docling ne connaît pas le formulaire. Ses tableaux sont traduits au plus simple : la première
-colonne et les en-têtes de ligne nomment la ligne, les en-têtes de colonne nomment la colonne, et
-la rubrique est le dernier code (« VIII-D2-4 ») rencontré dans l'ordre de lecture.
+Docling ne connaît pas le formulaire. Ses tableaux sont traduits par des règles simples : les textes
+qui précèdent des nombres nomment la ligne, les en-têtes nomment la colonne (sous-en-têtes « H, F,
+Total » compris), et la rubrique est le dernier code (« VIII-D2-4 ») rencontré dans l'ordre de lecture.
 """
 
 from __future__ import annotations
@@ -22,6 +22,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 CODE = re.compile(r"\b([IVX]+(?:[.\-][A-Za-z0-9]+)+)\b")
+NUMBER = re.compile(r"[<>≥+\-]?\s?\d[\d\s.,]*\s?[%€]?|/")
+SUBHEADERS = frozenset({"H", "F", "Total", "Hommes", "Femmes"})
 
 
 def annotated_pages() -> list[tuple[str, int]]:
@@ -35,49 +37,87 @@ def annotated_pages() -> list[tuple[str, int]]:
 
 
 def clean(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\b([IVX]+[.\-](?:[A-Za-z0-9]+[.\-])*) (?=\d)", r"\1", text)  # « VIII-D3- 11 »
+
+
+def has_number(text: str) -> bool:
+    return NUMBER.fullmatch(text) is not None
+
+
+def split_code(cells: list[Any]) -> tuple[str, list[tuple[Any, str]]]:
+    """Code de rubrique en tête de ligne, parfois coupé en deux cases, et le reste de la ligne."""
+    texts = [(cell, clean(cell.text)) for cell in cells if clean(cell.text)]
+    for size in (2, 1):
+        joined = clean(" ".join(text for _, text in texts[:size]))
+        match = CODE.match(joined)
+        if match and len(texts) >= size and (size == 1 or not CODE.fullmatch(texts[0][1])):
+            head = [(cell, clean(joined[match.end() :])) for cell, _ in texts[size - 1 : size]]
+            return match[1], [(cell, text) for cell, text in head if text] + texts[size:]
+    return "", texts
+
+
+def read_headers(cells: list[Any], code: str) -> tuple[dict[int, list[str]], str]:
+    """En-têtes de chaque colonne, du plus haut au plus bas, et code cité dans l'un d'eux."""
+    headers: dict[int, list[str]] = {}
+    for cell in sorted(cells, key=lambda c: (c.start_row_offset_idx, c.start_col_offset_idx)):
+        text = clean(cell.text)
+        if not cell.column_header or not text:
+            continue
+        for column in range(cell.start_col_offset_idx, cell.end_col_offset_idx):
+            if text not in headers.setdefault(column, []):
+                headers[column].append(text)
+        if match := CODE.search(text):
+            code = match[1]
+    return headers, code
 
 
 def table_values(cells: list[Any], code: str, title: str) -> tuple[list[dict[str, str]], str]:
     """Valeurs d'un tableau Docling, et dernier code de rubrique rencontré."""
-    headers: dict[int, list[str]] = {}
+    headers, code = read_headers(cells, code)
     rows: dict[int, list[Any]] = {}
-    for cell in cells:
-        text = clean(cell.text)
-        if cell.column_header:
-            for column in range(cell.start_col_offset_idx, cell.end_col_offset_idx):
-                if text and text not in headers.setdefault(column, []):
-                    headers[column].append(text)
-        else:
+    for cell in sorted(cells, key=lambda c: c.start_col_offset_idx):
+        if not cell.column_header:
             rows.setdefault(cell.start_row_offset_idx, []).append(cell)
-    for header in (text for path in headers.values() for text in path):
-        if match := CODE.search(header):
-            code = match[1]
-    values, group = [], ""
+    values, group, description = [], "", ""
+    below: dict[int, str] = {}  # sous-en-têtes (H, F, Total) lus au milieu du tableau
     for index in sorted(rows):
-        labels, answers = [], []
-        for cell in sorted(rows[index], key=lambda c: c.start_col_offset_idx):
-            text = clean(cell.text)
-            if not text:
-                continue
-            if match := CODE.match(text):
-                code = match[1]
-            if cell.row_section:
-                group = text
-                continue
-            (labels if cell.row_header or cell.start_col_offset_idx == 0 else answers).append((cell, text))
-        row = " > ".join(filter(None, (group, *(text for _, text in labels))))
-        values += [
-            {
-                "code": code,
-                "row": row,
-                "column": " > ".join(headers.get(cell.start_col_offset_idx, [])) or "Valeur",
-                "text": text,
-                "context": title,
-                "kind": "tableau",
+        found, texts = split_code(rows[index])
+        if found:
+            code, below, description = found, {}, ""
+        sections = [text for cell, text in texts if cell.row_section]
+        if sections:
+            group = sections[0]
+            continue
+        subheaders = [(cell, text) for cell, text in texts if text in SUBHEADERS]
+        if len(subheaders) > 1:
+            below = {
+                column: text
+                for cell, text in subheaders
+                for column in range(cell.start_col_offset_idx, cell.end_col_offset_idx)
             }
-            for cell, text in answers
-        ]
+            description = " ".join(text for _, text in texts if text not in SUBHEADERS)
+            continue
+        numeric = any(has_number(text) for _, text in texts)
+        labels: list[str] = []
+        for position, (cell, text) in enumerate(texts):
+            if cell.row_header or (not has_number(text) if numeric else position == 0 and len(texts) > 1):
+                # Un libellé placé après des valeurs (« Nb. rép. ») remplace le précédent.
+                follows = position > 0 and has_number(texts[position - 1][1])
+                labels = [text] if follows else [*labels, text]
+                continue
+            column = cell.start_col_offset_idx
+            path = [*headers.get(column, []), *([below[column]] if column in below else [])]
+            values.append(
+                {
+                    "code": code,
+                    "row": labels[-1] if labels else "",
+                    "column": " > ".join(path) or "Valeur",
+                    "text": text,
+                    "context": " > ".join(filter(None, (title, group, description, *labels))),
+                    "kind": "tableau",
+                }
+            )
     return values, code
 
 

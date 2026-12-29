@@ -98,16 +98,16 @@ def read_annotations(text: str) -> list[Value]:
                 raise ValueError(f"ligne {number} : {len(cells)} valeurs pour {len(columns)} colonnes")
             for column, cell in zip(columns, cells, strict=False):
                 if cell:
-                    values.append(_annotated(fiche, page, code, row, column, cell))
+                    values.append(annotated_value(fiche, page, code, row, column, cell))
         else:
             parts = [part.strip() for part in line.split(" | ")]
             if len(parts) != 4:
                 parts = [part.strip() for part in line.split("|", 3)]
-            values.append(_annotated(fiche, page, *parts))
+            values.append(annotated_value(fiche, page, *parts))
     return values
 
 
-def _annotated(fiche: str, page: int, code: str, row: str, column: str, text: str) -> Value:  # noqa: PLR0917
+def annotated_value(fiche: str, page: int, code: str, row: str, column: str, text: str) -> Value:  # noqa: PLR0917
     row = row.strip()
     if row.endswith("Nb. rép."):  # colonne « Nb. rép. » à côté de « Nb. » : même ligne, autre groupe
         row = row.removesuffix("Nb. rép.").rstrip(", ") or "Nb."
