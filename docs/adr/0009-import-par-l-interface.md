@@ -33,6 +33,8 @@ Quatre réceptions à la fois par processus, 120 s chacune : des envois lents ou
 
 Le PDF déposé est supprimé dès qu'aucune demande ne l'attend ; un ménage, au démarrage puis chaque heure, retire les réceptions interrompues.
 
+`tai-ingest-worker --reextraire` relit les PDF conservés après une correction de l'extracteur, avec le même rôle, le même verrou et la même isolation ; `tai-ingest`, qui a le rôle propriétaire, refuse de les relire.
+
 ### 4. Départager deux fiches, sans double comptage
 
 Une seconde fiche pour la même école, source et campagne attend une décision (F4). « Retenir ce document » est une demande comme une autre : le worker active l'un et remet l'autre « à départager » dans une seule transaction. Aucun document n'est supprimé, et l'anomalie « document concurrent » suit le document écarté.

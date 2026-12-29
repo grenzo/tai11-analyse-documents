@@ -2,6 +2,7 @@
 
     tai-ingest-worker            # boucle, une demande à la fois
     tai-ingest-worker --une-fois # traite ce qui attend, puis s'arrête
+    tai-ingest-worker --reextraire # relit les PDF conservés dont l'extracteur a changé, puis s'arrête
 
 - Il se connecte avec `INGEST_DATABASE_URL` (rôle `ingest_rw`) et refuse un rôle plus puissant.
 - L'API dépose le PDF dans `TAI_DEPOSIT_DIR/<sha256>.pdf` puis ajoute une ligne à
@@ -42,7 +43,9 @@ from ingestion.pipeline import (
     Outcome,
     activate_document,
     ingest_file,
+    reextract_paths,
     sha256_file,
+    stale_documents,
     sync_reference_data,
 )
 from ingestion.plugins import ExtractorPlugin, discover_plugins
@@ -333,9 +336,47 @@ def prepare(engine: Engine, settings: Settings) -> None:
     sweep(engine, settings)
 
 
+def reextract_stored(
+    engine: Engine,
+    settings: Settings,
+    *,
+    check_lock: Callable[[], None] = lambda: None,
+    extractor: Extractor | None = None,
+) -> int:
+    """Relit les PDF conservés dont l'extracteur a changé ; renvoie le nombre de fiches restées anciennes."""
+
+    def isolated(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
+        check_lock()  # verrou perdu : la fiche échoue, rien n'est écrit
+        if extractor is not None:
+            return extractor(path, plugins)
+        return extract_isolated(path, timeout_s=settings.timeout_s)
+
+    def report(result: IngestResult) -> None:
+        log.info("%s : %s %s", result.path.name, result.outcome.value, result.message)
+
+    results = reextract_paths(
+        engine,
+        sorted(settings.storage_dir.glob("*.pdf")),
+        facts=load_document_facts,
+        on_result=report,
+        extractor=isolated,
+    )
+    log.info("%s fiches relues", sum(r.outcome is not Outcome.ERROR for r in results))
+    # En échec, ou PDF conservé absent ou abîmé : à dire, sinon la base passerait pour à jour.
+    stale = stale_documents(engine)
+    for document_id, name in stale.values():
+        log.warning("document %s (%s) : toujours lu par une autre version de l'extracteur", document_id, name)
+    return len(stale)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tai-ingest-worker", description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--une-fois", action="store_true", help="traiter ce qui attend, puis s'arrêter")
+    parser.add_argument(
+        "--reextraire",
+        action="store_true",
+        help="relire les PDF conservés dont l'extracteur a changé, puis s'arrêter (worker habituel arrêté)",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
     url = os.environ.get(URL_ENV)
@@ -351,6 +392,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     engine = make_engine(url)
     with single_worker(engine) as check_lock:
         prepare(engine, settings)
+        if args.reextraire:
+            return 1 if reextract_stored(engine, settings, check_lock=check_lock) else 0
         swept = time.monotonic()
         log.info("worker d'import prêt")
         while True:
