@@ -41,12 +41,13 @@ WORKERS = 2  # au-delà, la mémoire manque sur un poste de 16 Go
 OUTPUT = ROOT / "docs/ingestion/qualite.md"
 TARGET = 0.98
 SKIPPED = frozenset(row.code for row in catalogue() if row.personnel)  # données personnelles (F9)
-HEADER_METHOD = "pdfplumber_header_values"  # en-têtes de colonnes répétés comme valeurs
 ANNEX = "Annexe"
+LEVEL = "\n"  # sépare les niveaux de libellés réunis dans `kept`
 # Valeurs que l'extracteur déduit de la fiche au lieu de les lire : totaux de répondants (H + F),
 # années de début et de fin d'une chaire. Comptées à part, elles ne figurent pas sur la page.
 DERIVED_METHOD = "derived"
 DERIVED_COLUMNS = frozenset({"Année de début de la chaire", "Année de fin de la chaire"})
+VOIES = frozenset({"fise", "fisa", "fisea", "fisa+fisea"})
 SEXES = frozenset({"h", "f", "hommes", "femmes", "total"})
 
 
@@ -119,34 +120,52 @@ def kept(fiche: str, cells: Iterable[Cell]) -> list[tuple[Value, str]]:
     """Valeurs que le chargement garderait, avec tous leurs libellés réunis."""
     result = []
     for cell in cells:
-        if not is_loadable(cell) or cell.code_brut in SKIPPED or cell.methode == HEADER_METHOD:
+        if not is_loadable(cell) or cell.code_brut in SKIPPED:
             continue
         labels = " > ".join(
             (cell.ligne_groupe, cell.ligne, cell.colonne_chemin, cell.titre_tableau, cell.titre_section,
              cell.sous_section, cell.population)
         )  # fmt: skip
         raw = cell.code_brut
-        value = Value(fiche, cell.page, raw, cell.ligne, cell.colonne_chemin, cell.valeur_texte)
-        result.append((value, squash(labels)))
+        # Intertitre du tableau : il nomme la ligne sans nom, et la colonne unique « Valeur ».
+        group = cell.ligne_groupe
+        column = f"{group} > Valeur" if group and cell.colonne_chemin == "Valeur" else cell.colonne_chemin
+        value = Value(fiche, cell.page, raw, cell.ligne or group, column, cell.valeur_texte)
+        result.append((value, LEVEL.join(squash(part) for part in labels.split(" > "))))
     return result
 
 
-def labels_agree(expected: Value, found: Value, context: str) -> bool:
-    """Chaque niveau annoté se retrouve dans les libellés, et la colonne finale est la bonne."""
-    parts = [p for p in (*expected.row.split(" > "), *expected.column.split(" > ")) if p]
-    if any(squash(p) not in context for p in parts if squash(p)):
+def same_level(wanted: str, level: str) -> bool:
+    """Un libellé long peut être cité en partie ; un libellé court (FISE, TB, H…) doit être identique."""
+    return wanted == level or (len(wanted) >= 8 and wanted in level) or (len(level) >= 8 and level in wanted)
+
+
+def labels_agree(expected: Value, found: Value, context: str, *, one_row: bool, one_column: bool) -> bool:
+    """Chaque niveau annoté correspond à un libellé extrait, et ligne et colonne sont les bonnes.
+
+    Une ligne extraite sans nom, ou une colonne « Valeur », n'est acceptée que si la rubrique n'a
+    qu'une ligne ou qu'une colonne : le libellé se trouve alors dans le titre de la rubrique.
+    """
+    levels = [level for level in context.split(LEVEL) if level]
+    rows = [squash(p) for p in expected.row.split(" > ") if squash(p)]
+    columns = [squash(p) for p in expected.column.split(" > ") if squash(p)]
+    if any(not any(same_level(part, level) for level in levels) for part in rows + columns):
         return False
-    # Une case fusionnée sur H/F/Total porte la colonne « Total » du bloc ; une colonne unique, « Valeur ».
-    leaf = squash(expected.column.split(" > ")[-1])
-    levels = [squash(p) for p in found.column.split(" > ")]
-    if leaf in SEXES and leaf != levels[-1]:
+    found_row = squash(found.row)
+    if rows and (not same_level(rows[-1], found_row) if found_row else not one_row):
         return False
-    if leaf and levels != ["valeur"] and not any(leaf in level for level in levels):
-        return False
-    # « Nombre » et « Nombre de réponses » se côtoient : l'un ne vaut pas l'autre.
-    answers = ("repon" in squash(expected.column)) == ("repon" in squash(found.column))
-    row, found_row = squash(expected.row.split(" > ")[-1]), squash(found.row)
-    return answers and (not row or not found_row or row in found_row or found_row in row)
+    if columns:
+        path = [squash(p) for p in found.column.split(" > ")]
+        # Le titre du tableau peut citer toutes les voies : celle de la colonne fait foi.
+        voies = VOIES.intersection(path)
+        if voies and VOIES.intersection(columns) - voies:
+            return False
+        if columns[-1] in SEXES:
+            return columns[-1] == path[-1]
+        if path[-1] in {"valeur", ""}:
+            return one_column or columns[-1] in path[:-1]
+        return all(any(same_level(c, p) for p in path) for c in columns[-1:])
+    return True
 
 
 @dataclass
@@ -195,13 +214,22 @@ def compare(expected: list[Value], found: list[tuple[Value, str]]) -> tuple[dict
         pool[bucket(item[0], annexes)].append(item)
     scores: dict[str, Score] = defaultdict(Score)
     gaps = Gaps([], [], [])
+    rows: dict[tuple[str, int, str], set[str]] = defaultdict(set)
+    columns: dict[tuple[str, int, str], set[str]] = defaultdict(set)
+    for value in expected:
+        rows[bucket(value, annexes)].add(value.row)
+        columns[bucket(value, annexes)].add(value.column)
+
+    def agree(value: Value, item: tuple[Value, str]) -> bool:
+        key = bucket(value, annexes)
+        single = {"one_row": len(rows[key]) == 1, "one_column": len(columns[key]) == 1}
+        return same_text(item[0].text, value.text) and labels_agree(value, item[0], item[1], **single)
+
     pending = []
     for value in expected:
         scores[value.section].expected += 1
         items = pool[bucket(value, annexes)]
-        hit = next(
-            (i for i in items if same_text(i[0].text, value.text) and labels_agree(value, i[0], i[1])), None
-        )
+        hit = next((i for i in items if agree(value, i)), None)
         if hit is None:
             pending.append(value)
             continue
@@ -355,7 +383,8 @@ def report(results: dict[str, tuple[Result, Result]]) -> tuple[str, float]:
         "> **Scores indicatifs.** Les annotations sont un brouillon rédigé par un assistant IA qui a lu "
         "l'image des pages sans voir la sortie de l'extracteur. Personne ne les a encore relues.",
         "",
-        f"**F1 par champ sur l'échantillon de contrôle : {f1:.3f}** (objectif NF13 ≥ {TARGET} : {verdict}).",
+        f"**F1 par champ sur l'échantillon de contrôle : {f1:.3f}**, score indicatif, non relu "
+        f"(objectif NF13 ≥ {TARGET} : {verdict}).",
         "",
         "| Échantillon | Pages | Fiches | Valeurs annotées | F1 champ, prototype | F1 champ, actuel "
         "| F1 valeur, actuel | Valeurs calculées | F1 champ si elles comptent comme des erreurs |",
@@ -383,6 +412,9 @@ def report(results: dict[str, tuple[Result, Result]]) -> tuple[str, float]:
         "sont pas vérifiées ;",
         "- le tirage ne retient que les pages d'au moins 25 nombres : les pages surtout textuelles, où "
         "l'extraction est la plus fragile, sont peu représentées ;",
+        "- les tableaux d'annexe du contrôle ne contiennent que des zéros : une erreur de ligne ou de "
+        "colonne y passerait inaperçue ; ces tableaux n'ont pas de code, la rubrique n'y est pas comparée ;",
+        "- les écoles du contrôle figurent en partie dans les autres échantillons, pour une autre campagne ;",
         "- le comparateur a été ajusté sur le premier échantillon (cases fusionnées, colonne unique).",
         "",
     ]

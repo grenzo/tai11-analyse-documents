@@ -35,6 +35,7 @@ VOIE_LABELS = {
     "formation initiale sous statut d'étudiant",
     "formation initiale sous statut d'apprenti",
     "formation continue",
+    "fisea",
 }
 VALUE_COLUMN_X0 = 258.9  # colonne des valeurs simples du formulaire
 
@@ -562,6 +563,12 @@ def language_test_x0(words: Sequence[dict[str, Any]], data_x0: float) -> float |
             if word["text"] == "requis" and (below or beside):
                 return float(level["x0"]) - 2.0
     return None
+
+
+def has_row_rules(page: pdfplumber.page.Page, data_x0: float, region: tuple[float, float]) -> bool:
+    """Filet au bord (la région a pu être recalée dessus) ou à l'intérieur de la rubrique."""
+    low, high = region
+    return any(low - 1 <= y <= high + 1 for y in horizontal_rule_ys(page, data_x0, data_x0 + 30))
 
 
 def banded_rows(
@@ -1898,7 +1905,8 @@ def parse_context_layout(
         if any(vals):
             value_lines.append({"y": y, "main": main, "sub": sub, "values": vals})
 
-    banded = ruled and voies
+    # Sans filet entre les lignes, tout serait réuni en une seule : on garde alors une ligne par texte.
+    banded = ruled and voies and has_row_rules(page, data_x0, rows_region)
     if banded:
         value_lines = banded_rows(page, words, context.spans, sub_split, rows_region)
         region = rows_region
@@ -2235,7 +2243,13 @@ def extract_pdf(source: Path, include_empty: bool = False, *, ruled_rows: bool =
                     source_code = anchor.code
                 shared = header_context_from_table(table, matrix, next_y, pref, source_code)
                 labels = [c for row in matrix for c in row if clean_text(c)]
-                if ruled_rows and anchor and labels and all(is_voie_label(c) for c in labels):
+                if (
+                    ruled_rows
+                    and anchor
+                    and diploma_of(anchor.code)
+                    and labels
+                    and all(is_voie_label(c) for c in labels)
+                ):
                     voies.current[diploma_of(anchor.code)] = shared
                 else:
                     contexts.append(shared)

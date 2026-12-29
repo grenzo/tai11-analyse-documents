@@ -19,6 +19,8 @@ II.1-D2-1 | Intitulé exact du diplôme d'ingénieur | | Ingénieur diplômé de
 II.1-D2-2 | Intitulé de ce diplôme en anglais | | Biological engineering and health systems
 II.1-D2-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | | Santé , Qualité , Innovation - conception , R&D - production , Risques - Sécurité - Environnement
 II.1-D2-4 | Objectif de la formation : lien vers la fiche RNCP de cette formation | | https://www.francecompetences.fr/recherche/rncp/35705/
+II.1-D2-6 | | | Formation initiale sous statut d'étudiant
+II.1-D2-6 | | | Formation continue
 II.1-D2-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 6 ans (Maximale)
 II.1-D2-7-1 | Durée d'accréditation CTI | Formation continue | 6 ans (Maximale)
 II.1-D2-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2026
@@ -150,6 +152,7 @@ Total :: 251 ; 4 ; ; 1 ; 1 ; 40 ; ; 297
 @ ESIROI-cti-2026 8
 II.1-D3-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | | Système et réseaux , Génie logiciel et innovation , Cybersécurité , Analyse de données et intelligence artificielle , Internet des objets et systèmes embarqués
 II.1-D3-4 | Objectif de la formation : lien vers la fiche RNCP de cette formation | | https://www.francecompetences.fr/recherche/rncp/41922/
+II.1-D3-6 | | | Formation initiale sous statut d'étudiant
 II.1-D3-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale)
 II.1-D3-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2029
 II.1-D3-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Saint-Pierre
@@ -332,6 +335,9 @@ II.1-D3-2 | Intitulé de ce diplôme en anglais | | Photonics Engineering degree
 II.1-D3-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) | | Lasers , Fibres optiques , Telecoms optiques , Photonique biomédicale , Imagerie pour le médical , Photonique pour l'environnement Energie solaire , Optique atmosphérique , Capteurs et systèmes optroniques , Systèmes optiques , Traitement d'images
 II.1-D3-4 | Objectif de la formation : lien vers la fiche RNCP de cette formation | | https://www.francecompetences.fr/recherche/rncp/39336/
 II.1-D3-5 | Accréditations ou labels de qualité obtenus et date de fin (autres qu'accréditation CTI, label Eur-Ace et labels Développement Durable) | | GIFAS
+II.1-D3-6 | | | Formation initiale sous statut d'étudiant
+II.1-D3-6 | | | Formation initiale sous statut d'apprenti
+II.1-D3-6 | | | Formation continue
 [II.1-D3-7-1] Formation initiale sous statut d'étudiant ; Formation initiale sous statut d'apprenti ; Formation continue
 Durée d'accréditation CTI :: 5 ans (Maximale) ; 5 ans (Maximale) ; 5 ans (Maximale)
 Dernière rentrée universitaire accréditée :: 2029 ; 2029 ; 2029

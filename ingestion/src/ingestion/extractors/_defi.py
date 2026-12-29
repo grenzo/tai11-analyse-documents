@@ -1010,7 +1010,10 @@ def parse_generic_table(
         text_data = not marker_rows and len(nonempty) >= 2 and bool(clean_text(row[0]))
         if fixes and marker_rows and clean_text(row[0]):
             # Ligne de texte dans un tableau de nombres ; une barre isolée n'est pas une réponse.
-            text_data = any(cell not in {"/", "-"} for cell in nonempty[1:])
+            # Ni une note du formulaire (« NB: … »), ni un en-tête répété n'en sont une non plus.
+            headers = {clean_text(cell) for h in column_header_rows for cell in matrix[h]}
+            answers = [c for c in nonempty[1:] if c not in {"/", "-"} and not c.startswith("NB:")]
+            text_data = any(cell not in headers for cell in answers)
         if not has_marker and not text_data:
             if len(nonempty) == 1 and (
                 is_group_label(nonempty[0]) or (fixes and is_group_row(table, r, nonempty[0]))
@@ -1181,6 +1184,8 @@ def parse_scalar_content(
         scalar_value = not (fixes and line.endswith(":")) and (
             is_value_marker(line) or parse_number(line) is not None or bool(re.match(r"^\s*\d", line))
         )
+        if fixes and line.endswith(":") and any(text.endswith(":") for _, text in pending):
+            pending.clear()  # libellé précédent resté sans réponse
         if scalar_value:
             label = clean_text(" ".join(text.rstrip(" :") for _, text in pending))
             for idx, _ in pending:

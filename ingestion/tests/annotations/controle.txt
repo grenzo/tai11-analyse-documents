@@ -45,6 +45,7 @@ Total :: 36 ; 4 ; 36 ; 5
 Hommes :: 7 ; 7 ; 1
 Total :: 7 ; 7 ; 1
 @ LYON-cti-2025 13
+II.1-D7-6 | | | Formation initiale sous statut d'étudiant
 II.1-D7-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 4 ans (Restreinte)
 II.1-D7-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2022
 II.1-D7-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Villeurbanne

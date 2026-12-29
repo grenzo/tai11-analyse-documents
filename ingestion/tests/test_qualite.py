@@ -88,10 +88,32 @@ def test_each_kind_of_gap_is_counted_once() -> None:
     assert score.f1(score.fields) == pytest.approx(1 / 3)
 
 
-def test_men_and_women_columns_are_not_interchangeable() -> None:
-    want = qualite.Value("X-cti-2026", 4, "VIII-D1-4", "Nb.", "FISE > H", "5")
-    found = qualite.kept("X-cti-2026", [_cell("VIII-D1-4", "Nb.", "FISE > F", "5", titre_tableau="FISE H F")])
-    assert not qualite.labels_agree(want, *found[0])
+@pytest.mark.parametrize(
+    ("want", "got", "expected"),
+    [
+        (("Nb.", "FISE > H"), ("Nb.", "FISE > H"), True),
+        (("Nb.", "FISE > H"), ("Nb.", "FISE > F"), False),
+        (("", "FISE > Nombre"), ("", "FISA + FISEA > Nombre"), False),
+        (("TB", "Total"), ("3ème année post-bac", "Total"), False),
+        (("TB", "Total"), ("B", "Total"), False),
+        (("Hommes", "Total"), ("", "Total"), False),  # ligne extraite sans nom
+        (("Hommes", "Total (tout)"), ("Hommes", "Valeur"), False),  # colonne extraite sans nom
+    ],
+)
+def test_swapped_labels_are_not_accepted(want: tuple[str, str], got: tuple[str, str], expected: bool) -> None:
+    value = qualite.Value("X-cti-2026", 4, "VIII-D1-4", *want, "5")
+    # Le titre du tableau cite tous les libellés : il ne doit pas suffire à valider la ligne ou la colonne.
+    cell = _cell("VIII-D1-4", *got, "5", titre_tableau="FISE > Nb. > Hommes > TB > B > H > F > Total (tout)")
+    ((found, context),) = qualite.kept("X-cti-2026", [cell])
+    assert qualite.labels_agree(value, found, context, one_row=False, one_column=False) is expected
+
+
+def test_table_group_names_a_row_without_label() -> None:
+    value = qualite.Value("X-defi-2026", 4, "I.2", "Doctorants", "Total", "5")
+    ((found, context),) = qualite.kept(
+        "X-defi-2026", [_cell("I.2", "", "Total", "5", ligne_groupe="Doctorants")]
+    )
+    assert qualite.labels_agree(value, found, context, one_row=False, one_column=False)
 
 
 def test_computed_values_are_set_apart() -> None:

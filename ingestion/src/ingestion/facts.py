@@ -174,7 +174,7 @@ def _register_formations(
 def is_loadable(cell: Any) -> bool:
     """Vrai si la cellule porte une donnée de la fiche : ni case vide, ni titre, ni trace de lecture."""
     text = str(cell.valeur_texte).strip()
-    if cell.type_valeur == "blank" or not text or text.endswith(":"):  # « 1ère année (L3) : » sans réponse
+    if cell.type_valeur == "blank" or not text:
         return False
     code = normalize_code(cell.code_brut)
     if code in HEADING_CODES or cell.colonne in TRACE_COLUMNS:

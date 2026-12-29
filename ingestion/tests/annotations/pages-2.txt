@@ -7,6 +7,8 @@
 # donné un F1 par champ de 0,886 et révélé d'autres défauts. Il a donc servi, lui aussi, à la mise au
 # point. Même format que pages.txt.
 @ GRENOBLE-cti-2026 10
+II.1-D4-6 | | | Formation initiale sous statut d'étudiant
+II.1-D4-6 | | | Formation continue
 II.1-D4-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale)
 II.1-D4-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale)
 II.1-D4-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2030
@@ -48,6 +50,9 @@ VIII-D6-9 |  | FISE > Nombre | 0
 VIII-D6-10 |  | FISE > Nombre | 2
 VIII-D6-10 |  | FISE > Nombre de réponses | 19
 @ MONTPELLIER-cti-2026 11
+II.1-D3-6 | | | Formation initiale sous statut d'étudiant
+II.1-D3-6 | | | Formation initiale sous statut d'apprenti
+II.1-D3-6 | | | Formation continue
 II.1-D3-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale)
 II.1-D3-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'apprenti | 5 ans (Restreinte)
 II.1-D3-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale)
@@ -100,6 +105,7 @@ Hommes :: ; 1 ; ; ; ; ; ; ; ; 1
 Femmes :: ; 1 ; ; ; ; ; ; ; ; 1
 Total :: ; 2 ; ; ; ; ; ; ; ; 2
 @ SORBONNE-cti-2026 9
+II.1-D4-6 | | | Formation initiale sous statut d'étudiant
 II.1-D4-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale)
 II.1-D4-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2028
 II.1-D4-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Paris

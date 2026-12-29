@@ -6,6 +6,7 @@ Chaque correction est un écart voulu par rapport à l'oracle (docs/ingestion/or
 from __future__ import annotations
 
 from itertools import pairwise
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -17,13 +18,17 @@ from ingestion.extractors._cti import (
     HeaderSpan,
     VoieContexts,
     banded_rows,
+    diploma_of,
+    has_row_rules,
     horizontal_rule_ys,
+    is_voie_label,
     language_test_x0,
     merge_ruled_rows,
     ruled_region,
     scalar_value_split_x,
+    single_voie_context,
 )
-from ingestion.extractors._defi import is_group_row, is_spanning_header
+from ingestion.extractors._defi import SectionRegion, is_group_row, is_spanning_header, parse_scalar_content
 from ingestion.facts import is_loadable
 from ingestion.model import Cell
 
@@ -140,7 +145,7 @@ def test_doctoral_students_row_opens_a_new_group() -> None:
 
 @pytest.mark.parametrize(
     ("text", "column", "expected"),
-    [("2025", "Valeur", True), ("", "Valeur", False), ("1ère année (L3) :", "Valeur", False),
+    [("2025", "Valeur", True), ("", "Valeur", False),
      ("parsed_year_range", "Statut d'analyse de la période", False)],
 )  # fmt: skip
 def test_only_values_of_the_form_are_loaded(text: str, column: str, expected: bool) -> None:
@@ -182,3 +187,53 @@ def test_only_a_header_above_several_columns_is_spanning() -> None:
     # Le titre du bloc sert déjà de groupe ; un en-tête d'une seule colonne n'ajoute rien.
     assert not is_spanning_header([["", "Cycle préparatoire", ""], *stages[1:]], first_data=2)
     assert not is_spanning_header([["", "Valeurs"], ["CARNOT", "ARTS"]], first_data=1)
+
+
+def test_every_voie_label_is_recognised() -> None:
+    assert all(
+        map(is_voie_label, ["Formation initiale sous statut d’apprenti", "Formation continue", "FISEA"])
+    )
+    assert not is_voie_label("FISE")
+    assert diploma_of("II.1-D10-7-1") == "D10"
+    assert not diploma_of("VIII-D1-4")
+
+
+def test_form_without_rules_is_not_read_as_a_single_row() -> None:
+    assert has_row_rules(PAGE, 259.0, (33.0, 111.0))
+    assert not has_row_rules(_page([]), 259.0, (33.0, 111.0))
+
+
+class _TextPage(SimpleNamespace):
+    """Page réduite à ses mots, filtrés par zone comme le fait pdfplumber."""
+
+    def crop(self, box: tuple[float, float, float, float], **_: Any) -> _TextPage:
+        x0, y0, x1, y1 = box
+        inside = [w for w in self.words if x0 <= w["x0"] and w["x1"] <= x1 and y0 <= w["top"] <= y1]
+        return _TextPage(words=inside, width=self.width, height=self.height)
+
+    within_bbox = crop
+
+    def extract_words(self, **_: Any) -> list[dict[str, Any]]:
+        return list(self.words)
+
+
+def test_single_voie_is_found_without_a_table() -> None:
+    """ESIROI CTI 2026, page 8 : l'unique case « Voie » n'est pas un tableau pour pdfplumber."""
+    label = ["Formation", "initiale", "sous", "statut", "d'étudiant"]
+    words = [_word(text, 380 + 32.0 * i, 96) for i, text in enumerate(label)]
+    page = _TextPage(words=words, width=595.0, height=842.0)
+    context = single_voie_context(page, _anchor("II.1-D3-6", 100.0), 112.0)
+    assert context is not None
+    assert context.spans[0].headers == ("Formation initiale sous statut d'étudiant",)
+    page.words = [_word("Oui", 380, 96)]
+    assert single_voie_context(page, _anchor("II.1-D3-6", 100.0), 112.0) is None
+
+
+def test_unanswered_year_does_not_leak_into_the_next_one() -> None:
+    lines = ["1ère année du cycle (L3) :", "2ème année du cycle (M1) :", "5", "3ème année du cycle (M2) :"]
+    page = _TextPage(
+        words=[_word(t, 210, 10.0 + 15 * i) for i, t in enumerate(lines)], width=842.0, height=595.0
+    )
+    section = SectionRegion("VII.8", "Montant mensuel", 0.0, 100.0)
+    records = parse_scalar_content(Path("x.pdf"), 1, page, ("VII", ""), "", section, [], False, False, True)
+    assert [(r.row_name, r.value_text) for r in records] == [("2ème année du cycle (M1)", "5")]
