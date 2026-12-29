@@ -1,0 +1,202 @@
+# Annotations de l'extraction (F10, NF13), deuxième échantillon : 12 pages, 1 par fiche, 12 fiches.
+#
+# STATUT : brouillon rédigé par un assistant IA en lisant l'image des pages, sans voir la sortie de
+# l'extracteur. AUCUNE RELECTURE HUMAINE à ce jour : les scores qui en découlent sont indicatifs.
+#
+# Tiré après les premières corrections (graine 20270128) dans des fiches absentes de pages.txt, il a
+# donné un F1 par champ de 0,886 et révélé d'autres défauts. Il a donc servi, lui aussi, à la mise au
+# point. Même format que pages.txt.
+@ GRENOBLE-cti-2026 10
+II.1-D4-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale)
+II.1-D4-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale)
+II.1-D4-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2030
+II.1-D4-7-1 | Dernière rentrée universitaire accréditée | Formation continue | 2030
+II.1-D4-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Saint-Martin-d'Hères
+II.1-D4-7-1 | Site(s) où s'effectue la formation | Formation continue | Saint-Martin-d'Hères
+II.1-D4-8.a | Nom du(des) test(s) |  | LINGUASKILL BUSINESS
+II.1-D4-8.a | Niveau requis |  | 160
+II.1-D4-9 | Pourcentage d'apprenants ingénieurs effectuant une césure, quelle qu'en soit la durée |  | 0
+II.1-D4-10.a | Montant maximum annuel obligatoire dû à l'école par l'apprenant communautaire pour la préparation du diplôme (hors CVEC) - euros |  | 628
+II.1-D4-11 | Formation labellisée EUR-ACE® | Formation initiale sous statut d'étudiant | Oui
+II.1-D4-11 | Formation labellisée EUR-ACE® | Formation continue | Oui
+II.1-D5-1 | Intitulé exact du diplôme d'ingénieur |  | Ingénieur diplômé de l'Ecole polytechnique universitaire de l'Institut Polytechnique de Grenoble, spécialité informatique et électronique
+II.1-D5-2 | Intitulé de ce diplôme en anglais |  | Engineer degree speciality : Electrical and Electronics Engineering
+II.1-D5-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) |  | Informatique , Electronique , Automatique , Traitement du signal , Systèmes embarqués
+II.1-D5-4 | Objectif de la formation : lien vers la fiche RNCP de cette formation |  | https://www.francecompetences.fr/recherche/rncp/40962/
+II.1-D5-5 | Accréditations ou labels de qualité obtenus et date de fin (autres qu'accréditation CTI, label Eur-Ace et labels Développement Durable) |  | ISO 9001 : 2015 valable jusqu'au 23/05/2029
+@ MARSEILLE-cti-2026 67
+VIII-D6-1 |  | FISE > Nombre | 12
+VIII-D6-1 |  | FISE > Nombre de réponses | 19
+VIII-D6-2 |  | FISE > Nombre | 11
+VIII-D6-2 |  | FISE > Nombre de réponses | 11
+VIII-D6-3 |  | FISE > Nombre | 5
+VIII-D6-3 |  | FISE > Nombre de réponses | 19
+[VIII-D6-4] FISE > H ; FISE > F ; FISE > Total
+Nb. :: 3 ; 3 ; 6
+Nb. rép. :: 5 ; 4 ;
+[VIII-D6-5] FISE > H ; FISE > F ; FISE > Total
+Nb. :: 5 ; 4 ; 9
+Nb. rép. :: 5 ; 4 ;
+VIII-D6-6 |  | FISE > Nombre | 3
+VIII-D6-6 |  | FISE > Nombre de réponses | 12
+[VIII-D6-7] FISE > H ; FISE > F ; FISE > Total
+Avec prime :: 41000 ; 41500 ; 41000
+Sans prime :: 41000 ; 40000 ; 41000
+VIII-D6-8 |  | FISE > Nombre | 0
+VIII-D6-8 |  | FISE > Nombre de réponses | 19
+VIII-D6-9 |  | FISE > Nombre | 0
+VIII-D6-10 |  | FISE > Nombre | 2
+VIII-D6-10 |  | FISE > Nombre de réponses | 19
+@ MONTPELLIER-cti-2026 11
+II.1-D3-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale)
+II.1-D3-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'apprenti | 5 ans (Restreinte)
+II.1-D3-7-1 | Durée d'accréditation CTI | Formation continue | 5 ans (Maximale)
+II.1-D3-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2030
+II.1-D3-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'apprenti | 2030
+II.1-D3-7-1 | Dernière rentrée universitaire accréditée | Formation continue | 2030
+II.1-D3-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Montpellier
+II.1-D3-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'apprenti | Montpellier
+II.1-D3-7-1 | Site(s) où s'effectue la formation | Formation continue | Montpellier
+II.1-D3-8.a | Nom du(des) test(s) | Formation initiale sous statut d'étudiant | TOIEC
+II.1-D3-8.a | Nom du(des) test(s) | Formation initiale sous statut d'apprenti | TOIEC
+II.1-D3-8.a | Nom du(des) test(s) | Formation continue | TOIEC
+II.1-D3-8.a | Niveau requis | Formation initiale sous statut d'étudiant | Le niveau visé est le niveau C1 défini par le "cadre européen" du Conseil de l'Europe. le niveau requis est le niveau B2
+II.1-D3-8.a | Niveau requis | Formation initiale sous statut d'apprenti | Le niveau visé est le niveau C1 défini par le "cadre européen" du Conseil de l'Europe. le niveau requis est le niveau B2
+II.1-D3-8.a | Niveau requis | Formation continue | Le niveau visé est le niveau C1 défini par le "cadre européen" du Conseil de l'Europe. le niveau requis est le niveau B2
+II.1-D3-9 | Pourcentage d'apprenants ingénieurs effectuant une césure, quelle qu'en soit la durée | Formation initiale sous statut d'étudiant | 0
+II.1-D3-9 | Pourcentage d'apprenants ingénieurs effectuant une césure, quelle qu'en soit la durée | Formation initiale sous statut d'apprenti | 0
+II.1-D3-9 | Pourcentage d'apprenants ingénieurs effectuant une césure, quelle qu'en soit la durée | Formation continue | 0
+II.1-D3-10.a | Montant maximum annuel obligatoire dû à l'école par l'apprenant communautaire pour la préparation du diplôme (hors CVEC) - euros | Formation initiale sous statut d'étudiant | 628
+II.1-D3-10.a | Montant maximum annuel obligatoire dû à l'école par l'apprenant communautaire pour la préparation du diplôme (hors CVEC) - euros | Formation initiale sous statut d'apprenti | 628
+II.1-D3-10.a | Montant maximum annuel obligatoire dû à l'école par l'apprenant communautaire pour la préparation du diplôme (hors CVEC) - euros | Formation continue | 628
+II.1-D3-11 | Formation labellisée EUR-ACE® | Formation initiale sous statut d'étudiant | Oui
+II.1-D3-11 | Formation labellisée EUR-ACE® | Formation initiale sous statut d'apprenti | Oui
+II.1-D3-11 | Formation labellisée EUR-ACE® | Formation continue | Oui
+@ NANCY-cti-2026 40
+VIII-D4-11 |  | FISE > Nombre | 29
+VIII-D4-11 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 30
+VIII-D4-12 |  | FISE > Nombre | 19
+VIII-D4-12 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 29
+VIII-D4-13 |  | FISE > Nombre | 24
+VIII-D4-13 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 25
+VIII-D4-14 |  | FISE > Nombre | 26
+VIII-D4-14 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 28
+VIII-D4-15 |  | FISE > Nombre | 3
+VIII-D4-15 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 29
+VIII-D4-16 |  | FISE > Nombre | 40000
+VIII-D4-16 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 25
+VIII-D4-17 |  | FISE > Nombre | 0
+VIII-D4-17 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 30
+VIII-D4-18 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 0
+VIII-D4-19 |  | FISE > Nombre | 0
+VIII-D4-19 |  | FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête | 30
+@ ORLEANS-cti-2026 19
+[IV.1.a] Bac ; CPGE (y compris ATS) ; Autres classes préparatoires ; BUT ; BTS ; L1, L2, voire L3 ; Autre ; Structure de formation étrangère > niveau bac ; Structure de formation étrangère > Classe préparatoire (type CPGE) ; Structure de formation étrangère > Autre ; Total
+Hommes :: 108 ; 2 ; ; ; ; ; ; 1 ; 1 ; ; 112
+Femmes :: 39 ; 1 ; ; ; ; 2 ; ; 5 ; 1 ; ; 48
+Total :: 147 ; 3 ; ; ; ; 2 ; ; 6 ; 2 ; ; 160
+[IV.1.a] CPGE (y compris ATS) ; Autres classes préparatoires ; BUT ; BTS ; L1, L2, voire L3 ; Autre ; Structure de formation étrangère > niveau bac ; Structure de formation étrangère > Classe préparatoire (type CPGE) ; Structure de formation étrangère > Autre ; Total
+Hommes :: ; 1 ; ; ; ; ; ; ; ; 1
+Femmes :: ; 1 ; ; ; ; ; ; ; ; 1
+Total :: ; 2 ; ; ; ; ; ; ; ; 2
+@ SORBONNE-cti-2026 9
+II.1-D4-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 5 ans (Maximale)
+II.1-D4-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2028
+II.1-D4-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Paris
+II.1-D4-8.a | Nom du(des) test(s) |  | TOIEC
+II.1-D4-8.a | Niveau requis |  | 785
+II.1-D4-9 | Pourcentage d'apprenants ingénieurs effectuant une césure, quelle qu'en soit la durée |  | 0
+II.1-D4-10.a | Montant maximum annuel obligatoire dû à l'école par l'apprenant communautaire pour la préparation du diplôme (hors CVEC) - euros |  | 628
+II.1-D4-11 | Formation labellisée EUR-ACE® | Formation initiale sous statut d'étudiant | Oui
+II.1-D5-1 | Intitulé exact du diplôme d'ingénieur |  | Ingénieur diplômé de l'Ecole polytechnique universitaire de l'université Sorbonne Université, spécialité Sciences de la terre
+II.1-D5-2 | Intitulé de ce diplôme en anglais |  | Earth Sciences
+II.1-D5-3 | Caractéristiques du diplôme d'ingénieur (Mots clés) |  | Géotechnique , Risques Naturels , Sites et Sols Pollués , Energie , Ressources
+II.1-D5-4 | Objectif de la formation : lien vers la fiche RNCP de cette formation |  | https://www.francecompetences.fr/recherche/rncp/39335/
+@ ANGERS-defi-2025 40
+[Annexe Totaux apprenti] Effectif total des apprenants à la rentrée 2024-2025 > F ; Effectif total des apprenants à la rentrée 2024-2025 > H ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > F ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > H ; Nouveaux inscrits français 2024-2025 > F ; Nouveaux inscrits français 2024-2025 > H ; Nouveaux inscrits intracommunautaires (hors français) 2024-2025 > F ; Nouveaux inscrits intracommunautaires (hors français) 2024-2025 > H ; Nouveaux inscrits extracommunautaires 2024-2025 > F ; Nouveaux inscrits extracommunautaires 2024-2025 > H ; Effectif total des nouveaux inscrits de la promotion 2024-2025 > F ; Effectif total des nouveaux inscrits de la promotion 2024-2025 > H
+3A PB :: 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+TB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+B :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+AB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+Sans :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+N.C :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+4A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+5A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+@ CLERMONT-defi-2025 5
+[I.1] Cycle préparatoire > Effectif total ; Cycle préparatoire > dont étrangers intracommunautaires ; Cycle préparatoire > dont étrangers extracommunautaires ; Cycle préparatoire > dont boursiers État (via CROUS)
+Hommes :: 201 ; 1 ; 6 ; 54
+Femmes :: 104 ; 2 ; 5 ; 29
+Total :: 305 ; 3 ; 11 ; 83
+[I.1] Cycle ingénieur > Effectif total ; Cycle ingénieur > dont apprentis ; Cycle ingénieur > dont formation continue (hors VAE totale) ; Cycle ingénieur > dont VAE ; Cycle ingénieur > dont étrangers intracommunautaires ; Cycle ingénieur > dont étrangers extracommunautaires ; Cycle ingénieur > dont boursiers État (via CROUS)
+Hommes :: 534 ; 60 ; 20 ; 13 ; 7 ; 100 ; 129
+Femmes :: 318 ; 10 ; 16 ; 3 ; 1 ; 58 ; 74
+Total :: 852 ; 70 ; 36 ; 16 ; 8 ; 158 ; 203
+[I.1] Total (Cycle préparatoire + Cycle ingénieur)
+Hommes :: 735
+Femmes :: 422
+Total :: 1157
+I.1.bis | | Hommes | 63.53 %
+I.1.bis | | Femmes | 36.47 %
+@ ENSIBS-defi-2025 17
+VI.1 | | | 4
+VI.2 | | | 2.3
+VI.3 | | Nombre | 10
+VI.3 | | Nombre de mois cumulés (équivalents temps plein par an) | 2
+[VI.5] Pays ; Nature de l'établissement (École, université, etc.) ; Programme qui a reçu vos étudiants (master, MBA...) ; Nombre d'étudiants de votre cursus ingénieur envoyés en 2023-2024 en double-diplôme (flux sortant) ; Nombre d'étudiants étrangers reçus en cursus ingénieur en 2023-2024 en double-diplôme (flux entrant) ; Nombre d'étudiants diplômés en 2024 de votre cursus ingénieur ayant également obtenu le diplôme du partenaire
+ENSA :: MAROC ; ECOLE ; ; 0 ; 13 ; 9
+ENSET :: MAROC ; ECOLE ; ; 0 ; 7 ; 9
+UQAC :: CANADA ; UNIVERSITE ; MASTER ; 4 ; 0 ;
+SHERBROOKE :: CANADA ; UNIVERSITE ; MASTER ; 1 ; ;
+UQO :: CANADA ; UNIVERSITE ; ; ; ;
+IST ANTANANARIVO :: MADAGASCAR ; INSTITUT de TECHNOLOGIE ; ; ; ;
+@ ESIROI-defi-2025 18
+[VII.4] Nombre à 6 mois > Hommes ; Nombre à 6 mois > Femmes ; Nombre à 6 mois > Total ; Nombre à 12 - 15 mois > Hommes ; Nombre à 12 - 15 mois > Femmes ; Nombre à 12 - 15 mois > Total
+Contrat local :: 1 ; 0 ; 1 ; 1 ; 1 ; 2
+Contrat d'expatriation :: 0 ; 1 ; 1 ; 1 ; 0 ; 1
+CDI de droit français :: 7 ; 5 ; 12 ; 10 ; 7 ; 17
+CDIC (chantier ou opération) :: 0 ; 0
+Titulaire de la fonction publique :: 0 ; 0
+CDD :: 3 ; 3 ; 6
+CIT (travail temporaire, interim) :: 0 ; 0
+Autre :: 0 ; 0
+Total de répondants :: 11 ; 9 ; 20 ; 12 ; 8 ; 20
+VII.4 | Total des diplômés | Nombre à 6 mois | 32
+VII.4 | Total des diplômés | Nombre à 12 - 15 mois | 0
+VII.5 | | | Non
+VII.6 | | | 0
+VII.7 | | | 0
+VII.8 | 1ère année du cycle ingénieur (L3) | | 0
+VII.8 | 2ème année du cycle ingénieur (M1) | | 0
+VII.8 | 3ème année du cycle ingénieur (M2) | | 0
+@ LILLE-defi-2026 18
+V.2 | Nombre d'individus | | 1
+V.2 | ETP | | 0.5
+V.3 | | Nombre de PME (moins de 249 salariés) | 60
+V.3 | | Nombre d'entreprises de taille intermédiaire ETI (entre 250 et 4999 salariés) | 62
+V.3 | | Nombre de Grandes entreprises (> 5000 salariés) | 76
+[V.4] Semaines de stages obligatoires > En entreprise ; Semaines de stages obligatoires > En laboratoire public bac+2
+Première année (L3) :: 4 ; 4
+Deuxième année (M1) :: 10 ; 10
+Troisième année (M2) :: 16 ; 15
+Total :: 30 ; 29
+Si grandes disparités dans les formations, veuillez les détailler :: M1 : 8 à 12 - M2 : 16 à 24 ; M1 : 8 à 12 - M2 : 16 à 24
+V.5 | | | 4
+V.6 | | | 70 (26% du nombre total de diplômés)
+@ NANCY-defi-2026 41
+[Annexe Totaux FISEA] Effectif total des apprenants à la rentrée 2025 > F ; Effectif total des apprenants à la rentrée 2025 > H ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > F ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > H ; Nouveaux inscrits français 2025-2026 > F ; Nouveaux inscrits français 2025-2026 > H ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > F ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > H ; Nouveaux inscrits extracommunautaires 2025-2026 > F ; Nouveaux inscrits extracommunautaires 2025-2026 > H ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > F ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > H
+1A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+2A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+3A PB :: 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+TB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+B :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+AB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+Sans :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+N.C :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+4A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+5A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+[Annexe Totaux formation continue] Effectif total des apprenants à la rentrée 2025 > F ; Effectif total des apprenants à la rentrée 2025 > H ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > F ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > H ; Nouveaux inscrits français 2025-2026 > F ; Nouveaux inscrits français 2025-2026 > H ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > F ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > H ; Nouveaux inscrits extracommunautaires 2025-2026 > F ; Nouveaux inscrits extracommunautaires 2025-2026 > H ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > F ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > H
+1A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+2A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+3A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+4A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+5A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0

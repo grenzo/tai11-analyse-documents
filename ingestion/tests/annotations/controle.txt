@@ -1,0 +1,157 @@
+# Annotations de contrôle de l'extraction (F10, NF13) : 11 pages, 1 par fiche, 11 fiches.
+#
+# STATUT : brouillon rédigé par un assistant IA en lisant l'image des pages, sans voir la sortie de
+# l'extracteur. AUCUNE RELECTURE HUMAINE à ce jour : les scores qui en découlent sont indicatifs.
+#
+# Tiré après toutes les corrections (graine 20270129) dans des fiches absentes de pages.txt et de
+# pages-2.txt : ces pages n'ont pas servi à trouver les défauts. DIJON-cti-2025, tirée aussi, est
+# écartée : c'est un doublon de DIJON-cti-2026. Ne pas s'en servir pour corriger l'extracteur sans
+# tirer ensuite un nouvel échantillon. Même format que pages.txt.
+@ ANGERS-cti-2025 29
+[VII-D4-4] Moins d'un semestre ; 1 semestre ; Plus d'un semestre (en continu ou non)
+Hommes :: 5 ; 4 ; 5
+Femmes :: 1 ; 1 ; 4
+Total :: 6 ; 5 ; 9
+[VII-D4-5] Hommes ; Femmes ; Total
+Europe (hors France) :: 0 ; 0 ;
+Canada / États-Unis :: 0 ; 0 ;
+Autres pays d'Amérique :: 0 ; 0 ;
+Pays d'Asie y compris Moyen Orient :: 0 ; 0 ;
+Pays d'Afrique :: 0 ; 2 ; 2
+Océanie :: 0 ; 0 ;
+@ ANNECY-CHAMBERY-cti-2026 17
+[II.2.D6-3] Stagiaire formation continue > diplôme d'ingénieur (grade de master) ; Total
+Hommes :: 1 ; 1
+Total :: 1 ; 1
+[II.2.D7-1] Statut étudiant (FISE) > diplôme d'ingénieur ; Statut étudiant (FISE) > Dont contrat de professionnalisation (2) ; Total ; Dont étrangers (4)
+Hommes :: 9 ; ; 9 ; 1
+Femmes :: 10 ; ; 10 ; 1
+Total :: 19 ; ; 19 ; 2
+@ CLERMONT-cti-2026 14
+[II.2.D4-1] Statut étudiant (FISE) > diplôme d'ingénieur ; Statut étudiant (FISE) > Dont contrat de professionnalisation (2) ; Total ; Dont étrangers (4)
+Hommes :: 28 ; 8 ; 28 ; 8
+Femmes :: 4 ; 0 ; 4 ; 3
+Total :: 32 ; 8 ; 32 ; 11
+[II.2.D4-3] VAE (3) ; Total
+Hommes :: 0 ;
+Femmes :: 1 ; 1
+Total :: 1 ; 1
+[II.2.D5-1] Statut étudiant (FISE) > diplôme d'ingénieur ; Statut étudiant (FISE) > Dont contrat de professionnalisation (2) ; Total ; Dont étrangers (4)
+Hommes :: 30 ; 3 ; 30 ; 4
+Femmes :: 6 ; 1 ; 6 ; 1
+Total :: 36 ; 4 ; 36 ; 5
+@ DIJON-cti-2026 15
+[II.2.D5-2] Statut apprenti (FISA) > diplôme d'ingénieur ; Total ; Dont étrangers (4)
+Hommes :: 7 ; 7 ; 1
+Total :: 7 ; 7 ; 1
+@ LYON-cti-2025 13
+II.1-D7-7-1 | Durée d'accréditation CTI | Formation initiale sous statut d'étudiant | 4 ans (Restreinte)
+II.1-D7-7-1 | Dernière rentrée universitaire accréditée | Formation initiale sous statut d'étudiant | 2022
+II.1-D7-7-1 | Site(s) où s'effectue la formation | Formation initiale sous statut d'étudiant | Villeurbanne
+II.1-D7-8.a | Nom du(des) test(s) | | TOEIC
+II.1-D7-8.a | Niveau requis | | 785
+II.1-D7-10.a | Montant maximum annuel obligatoire à la préparation du diplôme versé à l'école par l'apprenant (hors CVEC - euros) | | 618
+II.1-D7-11 | Formation labellisée EUR-ACE® | Formation initiale sous statut d'étudiant | Non
+II.1-D8-1 | Intitulé exact du diplôme d'ingénieur | | Ingénieur diplômé de l'École polytechnique universitaire de l'université Lyon I, spécialité Génie énergétique
+@ NICE-cti-2026 57
+[VIII-D1-11] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 22 ; 22 ; 8 ; 8
+[VIII-D1-12] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 15 ; 21 ; 7 ; 8
+[VIII-D1-13] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 19 ; 19 ; 7 ; 7
+[VIII-D1-14] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 19 ; 22 ; 7 ; 8
+[VIII-D1-15] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 3 ; 22 ; 1 ; 8
+[VIII-D1-16] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 42000 ; 18 ; 44000 ; 6
+[VIII-D1-17] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 1 ; 22 ; 0 ; 8
+[VIII-D1-18] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 37000 ; 1 ;  ; 
+[VIII-D1-19] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête ; FISA + FISEA > Nombre ; FISA + FISEA > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 22 ; 0 ; 8
+@ ORLEANS-cti-2025 53
+[VIII-D6-11] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 24 ; 27
+[VIII-D6-12] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 17 ; 20
+[VIII-D6-13] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 18 ; 19
+[VIII-D6-14] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 20 ; 22
+[VIII-D6-15] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 2 ; 22
+[VIII-D6-16] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 38670 ; 18
+[VIII-D6-17] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 2 ; 27
+[VIII-D6-18] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 30350 ; 2
+[VIII-D6-19] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 1 ; 27
+@ TOURS-cti-2026 48
+[VIII-D5-11] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 41 ; 47
+[VIII-D5-12] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 24 ; 41
+[VIII-D5-13] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 18 ; 33
+[VIII-D5-14] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 31 ; 33
+[VIII-D5-15] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 2 ; 33
+[VIII-D5-16] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 36000 ; 31
+[VIII-D5-17] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 5 ; 47
+[VIII-D5-18] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 24700 ; 3
+[VIII-D5-19] FISE > Nombre ; FISE > Nombre de diplômés ayant répondu à ce champ dans l'enquête
+:: 0 ; 47
+@ DIJON-defi-2025 5
+[I.1] Cycle préparatoire > Effectif total ; Cycle préparatoire > dont étrangers intracommunautaires ; Cycle préparatoire > dont étrangers extracommunautaires ; Cycle préparatoire > dont boursiers État (via CROUS)
+Hommes :: 198 ; 2 ; 13 ; 56
+Femmes :: 91 ; 3 ; 6 ; 16
+Total :: 289 ; 5 ; 19 ; 72
+[I.1] Cycle ingénieur > Effectif total ; Cycle ingénieur > dont apprentis ; Cycle ingénieur > dont formation continue (hors VAE totale) ; Cycle ingénieur > dont étrangers intracommunautaires ; Cycle ingénieur > dont étrangers extracommunautaires ; Cycle ingénieur > dont boursiers État (via CROUS) ; Cycle ingénieur > dont boursiers école ou établissement
+Hommes :: 407 ; 95 ; 1 ; 3 ; 105 ; 71 ;
+Femmes :: 92 ; 23 ; ; 2 ; 40 ; 10 ; 1
+Total :: 499 ; 118 ; 1 ; 5 ; 145 ; 81 ; 1
+[I.1] Total (Cycle préparatoire + Cycle ingénieur)
+Hommes :: 605
+Femmes :: 183
+Total :: 788
+I.1.bis | | Hommes | 76.78 %
+I.1.bis | | Femmes | 23.22 %
+@ SACLAY-defi-2025 20
+[VII.2] Nombre à 6 mois > Hommes ; Nombre à 6 mois > Femmes ; Total
+Métallurgie et fabrication de produits métalliques à l'exception des machines et des équipements :: ; 2 ; 2
+Industrie automobile, aéronautique, navale, ferroviaire :: 10 ; 3 ; 13
+Autre industrie (bois, imprimerie, fabrication, réparation et installation de machines et d'équipements...) :: 2 ; ; 2
+Energie (production et distribution d'électricité, de gaz, de vapeur et d'air conditionné) :: 3 ; 1 ; 4
+Construction, BTP :: ; 2 ; 2
+Transports (Services) :: 1 ; ; 1
+Activités informatiques et services d'information :: 8 ; 3 ; 11
+Activités financières et d'assurance :: ; 1 ; 1
+Recherche-développement scientifique :: 1 ; ; 1
+Administration d'Etat, Collectivité territoriale, Hospitalière :: 1 ; ; 1
+@ SORBONNE-defi-2025 38
+[Annexe Totaux FISEA] Effectif total des apprenants à la rentrée 2025 > F ; Effectif total des apprenants à la rentrée 2025 > H ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > F ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > H ; Nouveaux inscrits français 2025-2026 > F ; Nouveaux inscrits français 2025-2026 > H ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > F ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > H ; Nouveaux inscrits extracommunautaires 2025-2026 > F ; Nouveaux inscrits extracommunautaires 2025-2026 > H ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > F ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > H
+1A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+2A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+3A PB :: 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0 ; 0
+TB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+B :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+AB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+Sans :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+N.C :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+4A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+5A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+[Annexe Totaux formation continue] Effectif total des apprenants à la rentrée 2025 > F ; Effectif total des apprenants à la rentrée 2025 > H ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > F ; dont apprenants issus d'une prépa intégrée ou d'une prépa de groupe > H ; Nouveaux inscrits français 2025-2026 > F ; Nouveaux inscrits français 2025-2026 > H ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > F ; Nouveaux inscrits intracommunautaires (hors français) 2025-2026 > H ; Nouveaux inscrits extracommunautaires 2025-2026 > F ; Nouveaux inscrits extracommunautaires 2025-2026 > H ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > F ; Effectif total des nouveaux inscrits de la promotion 2025-2026 > H
+1A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+2A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+3A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+4A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0
+5A PB :: ; ; ; ; ; ; ; ; ; ; 0 ; 0

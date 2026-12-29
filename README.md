@@ -210,6 +210,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make ingest-reload` | Recharge les faits après une modification du catalogue d'indicateurs |
 | `make worker` | Traite les imports demandés par l'interface (rôle `ingest_rw`) |
 | `make oracle` | Compare l'extraction au prototype sur tout le corpus (`docs/ingestion/oracle.md`) |
+| `make qualite` | Mesure précision, rappel et F1 de l'extraction sur les pages annotées (`docs/ingestion/qualite.md`) |
 | `uv run tai-api-admin create-user --email … --role admin` | Crée un compte (rôles `lecteur`, `editeur`, `admin`) ; `set-password` change un mot de passe et ferme les sessions |
 | `uv run tai-api-admin purge` | Applique la conservation de 12 mois au journal et supprime les sessions expirées (à planifier chaque jour) |
 | `uv run nl2sql ask "…" --strategy s4` | Pose une question au vrai moteur depuis le terminal (`--json`, `--trace`, `--model`) ; voir aussi `nl2sql strategies` et `nl2sql schema` |

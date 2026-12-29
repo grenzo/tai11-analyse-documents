@@ -46,6 +46,14 @@ from ingestion.plugins.cti import TITLE_METHOD
 HEADING_CODES = frozenset({"II.1.D*", "II.2.D*", "VII.D*", "VIII.D*"})
 # Rubrique dont seule la version reconstituée par le plugin est fiable.
 TITLE_CODE = "II.1-D*-1"
+# Colonnes ajoutées par l'extracteur DEFI pour tracer sa lecture d'une période : pas des données.
+TRACE_COLUMNS = frozenset(
+    {
+        "Statut d'analyse de la période",
+        "Confiance d'analyse de la période",
+        "Note d'analyse de la période",
+    }
+)
 LOADER_ISSUE_CODES = ("indicateur_inconnu", "formation_inconnue")
 
 
@@ -163,8 +171,15 @@ def _register_formations(
     return by_index
 
 
-def _is_empty(cell: Any) -> bool:
-    return cell.type_valeur == "blank" or not str(cell.valeur_texte).strip()
+def is_loadable(cell: Any) -> bool:
+    """Vrai si la cellule porte une donnée de la fiche : ni case vide, ni titre, ni trace de lecture."""
+    text = str(cell.valeur_texte).strip()
+    if cell.type_valeur == "blank" or not text or text.endswith(":"):  # « 1ère année (L3) : » sans réponse
+        return False
+    code = normalize_code(cell.code_brut)
+    if code in HEADING_CODES or cell.colonne in TRACE_COLUMNS:
+        return False
+    return code != TITLE_CODE or cell.methode == TITLE_METHOD
 
 
 def load_document_facts(conn: Connection, document_id: int) -> int:
@@ -210,9 +225,7 @@ def load_document_facts(conn: Connection, document_id: int) -> int:
     unknown_formations: dict[str, int] = {}
     for cell in cells:
         code = normalize_code(cell.code_brut)
-        if _is_empty(cell) or code in HEADING_CODES:
-            continue
-        if code == TITLE_CODE and cell.methode != TITLE_METHOD:
+        if not is_loadable(cell):
             continue
         indicator_id = renumbered.get(code) or indicators.get(code)
         if indicator_id is None:

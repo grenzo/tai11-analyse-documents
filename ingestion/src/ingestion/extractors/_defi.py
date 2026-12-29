@@ -19,6 +19,8 @@ from typing import Any
 
 import pdfplumber
 
+from ingestion.extractors._pages import read_pages
+
 ROMAN = r"[IVX]+"
 CODE_WORD_RE = re.compile(rf"^{ROMAN}\.\d+(?:\.bis)?$", re.I)
 MAJOR_RE = re.compile(rf"^({ROMAN})\.\s+(.+)$")
@@ -877,6 +879,23 @@ def is_group_label(text: str) -> bool:
     )
 
 
+def is_group_row(table: Any, row_index: int, text: str) -> bool:
+    """Intertitre qui occupe toute la largeur du tableau, même s'il manque à `is_group_label`.
+
+    Le prototype ignorait « Doctorants » : ses effectifs restaient dans « Autres diplômes nationaux ».
+    """
+    single = sum(1 for cell in table.rows[row_index].cells if cell) == 1
+    return single and clean_text(text).casefold() in {"doctorants", "total"}
+
+
+def is_spanning_header(matrix: Sequence[Sequence[str]], first_data: int) -> bool:
+    """Première ligne réduite à un en-tête de plusieurs colonnes (« Semaines de stages obligatoires »)."""
+    filled = [c for c, text in enumerate(matrix[0]) if clean_text(text)]
+    if first_data < 2 or len(filled) != 1 or not 0 < filled[0] < len(matrix[0]) - 1:
+        return False
+    return not is_group_label(matrix[0][filled[0]])
+
+
 def parse_generic_table(
     source: Path,
     page_no: int,
@@ -885,6 +904,7 @@ def parse_generic_table(
     section: SectionRegion,
     table: Any,
     include_empty: bool,
+    fixes: bool = False,
 ) -> list[Record]:
     matrix = table_matrix(table)
     if not matrix:
@@ -958,7 +978,12 @@ def parse_generic_table(
         nonempty = [clean_text(c) for c in matrix[r] if clean_text(c)]
         if len(nonempty) == 1 and is_group_label(nonempty[0]):
             leading_groups.append(nonempty[0])
-    column_header_rows = [r for r in range(first_data) if len([c for c in matrix[r] if c]) >= 2]
+    column_header_rows = [
+        r
+        for r in range(first_data)
+        if len([c for c in matrix[r] if c]) >= 2
+        or (r == 0 and fixes and is_spanning_header(matrix, first_data))
+    ]
 
     first_cell = clean_text(candidate[0])
     col0_has_header = any(clean_text(matrix[r][0]) for r in column_header_rows)
@@ -983,8 +1008,13 @@ def parse_generic_table(
             continue
         has_marker = any(is_value_marker(c) for c in row)
         text_data = not marker_rows and len(nonempty) >= 2 and bool(clean_text(row[0]))
+        if fixes and marker_rows and clean_text(row[0]):
+            # Ligne de texte dans un tableau de nombres ; une barre isolée n'est pas une réponse.
+            text_data = any(cell not in {"/", "-"} for cell in nonempty[1:])
         if not has_marker and not text_data:
-            if len(nonempty) == 1 and is_group_label(nonempty[0]):
+            if len(nonempty) == 1 and (
+                is_group_label(nonempty[0]) or (fixes and is_group_row(table, r, nonempty[0]))
+            ):
                 current_group = nonempty[0]
                 if not table_title:
                     table_title = current_group
@@ -1094,6 +1124,7 @@ def parse_scalar_content(
     excluded_bboxes: Sequence[tuple[float, float, float, float]],
     only_explicit: bool,
     include_empty: bool,
+    fixes: bool = False,
 ) -> list[Record]:
     lines = [
         x
@@ -1146,7 +1177,8 @@ def parse_scalar_content(
     for i, line in enumerate(lines):
         if i in used:
             continue
-        scalar_value = (
+        # « 1ère année du cycle ingénieur (L3) : » commence par un chiffre mais reste un libellé.
+        scalar_value = not (fixes and line.endswith(":")) and (
             is_value_marker(line) or parse_number(line) is not None or bool(re.match(r"^\s*\d", line))
         )
         if scalar_value:
@@ -1298,14 +1330,15 @@ def parse_metadata(
     return records
 
 
-def extract_pdf(source: Path, include_empty: bool = False) -> list[Record]:
+def extract_pdf(source: Path, include_empty: bool = False, *, fixes: bool = True) -> list[Record]:
+    """Cellules d'une fiche DEFI. ``fixes=False`` reproduit exactement le prototype (oracle)."""
     records: list[Record] = []
     current_major = ("", "")
     current_subsection = ""
     previous_section: SectionRegion | None = None
 
     with pdfplumber.open(source) as pdf:
-        for page_no, page in enumerate(pdf.pages, start=1):
+        for page_no, page in read_pages(pdf):
             heading = find_major_heading(page)
             if heading:
                 current_major = heading
@@ -1397,6 +1430,7 @@ def extract_pdf(source: Path, include_empty: bool = False) -> list[Record]:
                                 section,
                                 table,
                                 include_empty,
+                                fixes,
                             )
                         )
                 records.extend(section_records)
@@ -1414,6 +1448,7 @@ def extract_pdf(source: Path, include_empty: bool = False) -> list[Record]:
                         excluded,
                         only_explicit=bool(section_records),
                         include_empty=include_empty,
+                        fixes=fixes,
                     )
                 )
                 previous_section = section

@@ -11,7 +11,21 @@ from typing import Any
 
 import pytest
 
-from ingestion.extractors._cti import Anchor, horizontal_rule_ys, merge_ruled_rows, ruled_region
+from ingestion.extractors._cti import (
+    Anchor,
+    HeaderContext,
+    HeaderSpan,
+    VoieContexts,
+    banded_rows,
+    horizontal_rule_ys,
+    language_test_x0,
+    merge_ruled_rows,
+    ruled_region,
+    scalar_value_split_x,
+)
+from ingestion.extractors._defi import is_group_row, is_spanning_header
+from ingestion.facts import is_loadable
+from ingestion.model import Cell
 
 
 def _page(edges: list[dict[str, Any]]) -> Any:
@@ -73,3 +87,98 @@ def test_band_with_several_labels_is_left_untouched() -> None:
         {"y": 50.0, "main": "Femmes", "sub": "", "values": ["12"]},
     ]
     assert merge_ruled_rows(PAGE, value_lines, 259.0, (33.0, 111.0)) == value_lines
+
+
+def _voies(y_start: float, *names: str) -> HeaderContext:
+    spans = tuple(HeaderSpan(250.0 + 100 * i, 350.0 + 100 * i, (n,)) for i, n in enumerate(names))
+    return HeaderContext(y_start, 800.0, spans)
+
+
+def _anchor(code: str, y: float) -> Anchor:
+    return Anchor(code, top=y - 5, bottom=y + 5, center=y, line_indices=(0,))
+
+
+def test_voie_header_only_serves_the_rows_below_it_in_its_own_diploma() -> None:
+    header = _voies(100.0, "Formation initiale sous statut d'étudiant")
+    voies = VoieContexts({"D3": header}, {})
+    assert voies.for_anchor(_anchor("II.1-D3-7-1", 140.0)) is header
+    assert voies.for_anchor(_anchor("II.1-D3-2", 60.0)) is None
+    # Diplôme suivant, en bas de la même page : son intitulé anglais n'a pas de colonnes.
+    assert voies.for_anchor(_anchor("II.1-D4-2", 700.0)) is None
+
+
+def test_voie_header_is_carried_over_a_page_break() -> None:
+    header = _voies(700.0, "Formation continue")
+    voies = VoieContexts({"D3": header}, {})
+    voies.next_page()
+    carried = voies.for_anchor(_anchor("II.1-D3-11", 40.0))
+    assert carried is not None
+    assert carried.spans == header.spans
+    assert voies.for_anchor(_anchor("II.1-D4-2", 200.0)) is None
+
+
+def test_date_at_the_end_of_a_long_text_is_not_taken_for_the_value() -> None:
+    def word(text: str, x0: float, top: float) -> dict[str, Any]:
+        return {"text": text, "x0": x0, "x1": x0 + 6 * len(text), "top": top, "bottom": top + 9}
+
+    words = [word("L'école", 258.9, 10), word("2004", 500, 10), word("Paris-Sud", 258.9, 25)]
+    assert scalar_value_split_x(words) == 498.0
+    assert scalar_value_split_x(words, aligned=True) == 250.0
+
+
+def test_doctoral_students_row_opens_a_new_group() -> None:
+    table = SimpleNamespace(
+        rows=[
+            SimpleNamespace(cells=[(0, 0, 100, 10), None, None]),
+            SimpleNamespace(cells=[(0, 10, 30, 20), (30, 10, 60, 20), (60, 10, 100, 20)]),
+        ]
+    )
+    assert is_group_row(table, 0, "Doctorants")
+    assert not is_group_row(table, 0, "Texte quelconque")
+    assert not is_group_row(table, 1, "Total")  # ligne de données dont les cases sont vides
+
+
+@pytest.mark.parametrize(
+    ("text", "column", "expected"),
+    [("2025", "Valeur", True), ("", "Valeur", False), ("1ère année (L3) :", "Valeur", False),
+     ("parsed_year_range", "Statut d'analyse de la période", False)],
+)  # fmt: skip
+def test_only_values_of_the_form_are_loaded(text: str, column: str, expected: bool) -> None:
+    cell = Cell(
+        page=1, code_brut="V.1", valeur_texte=text, valeur_num=None, type_valeur="text", methode="test",
+        confiance=1.0, colonne=column,
+    )  # fmt: skip
+    assert is_loadable(cell) is expected
+
+
+def _word(text: str, x0: float, top: float) -> dict[str, Any]:
+    return {"text": text, "x0": x0, "x1": x0 + 5 * len(text), "top": top, "bottom": top + 9}
+
+
+def test_sentence_over_several_lines_stays_in_one_cell() -> None:
+    """Page 11 de Montpellier CTI 2026 : « Niveau requis » sur deux lignes, valeur sur trois."""
+    page = _page(_rule(30.0, 110, 146, 265) + _rule(110.0, 110, 146, 265))
+    words = [
+        _word("Nom", 111, 8), _word("test(s)", 111, 18), _word("TOIEC", 150, 13),
+        _word("Le", 150, 40), _word("niveau", 165, 40), _word("requis", 150, 55), _word("est", 185, 55),
+        _word("B2", 150, 70), _word("Niveau", 111, 48), _word("requis", 111, 59),
+    ]  # fmt: skip
+    split = language_test_x0(words, 146.0)
+    assert split == 109.0
+    rows = banded_rows(page, words, [HeaderSpan(146.0, 265.0, ("Voie",))], split, (0.0, 110.0))
+    assert [(r["sub"], r["values"]) for r in rows] == [
+        ("Nom test(s)", ["TOIEC"]),
+        ("Niveau requis", ["Le niveau requis est B2"]),
+    ]
+
+
+def test_only_a_header_above_several_columns_is_spanning() -> None:
+    stages = [
+        ["", "Semaines de stages obligatoires", ""],
+        ["", "En entreprise", "En laboratoire"],
+        ["L3", "4", "4"],
+    ]
+    assert is_spanning_header(stages, first_data=2)
+    # Le titre du bloc sert déjà de groupe ; un en-tête d'une seule colonne n'ajoute rien.
+    assert not is_spanning_header([["", "Cycle préparatoire", ""], *stages[1:]], first_data=2)
+    assert not is_spanning_header([["", "Valeurs"], ["CARNOT", "ARTS"]], first_data=1)

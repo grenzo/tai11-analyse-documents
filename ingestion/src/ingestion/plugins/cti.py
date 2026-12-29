@@ -9,6 +9,7 @@ from typing import Any
 import pdfplumber
 
 from ingestion.extractors import _cti
+from ingestion.extractors._pages import read_pages
 from ingestion.model import Cell, DocumentMeta
 from ingestion.plugins import FirstPage
 from ingestion.plugins._common import campaign_in_filename, campaign_in_text, identity_issues, to_cell
@@ -56,7 +57,7 @@ def formation_title_cells(path: Path) -> list[Cell]:
     cells: list[Cell] = []
     seen: set[str] = set()
     with pdfplumber.open(path) as pdf:
-        for page_no, page in enumerate(pdf.pages, start=1):
+        for page_no, page in read_pages(pdf):
             words = page.extract_words()
             for word in words:
                 match = _is_title_anchor(word, words)
@@ -91,7 +92,7 @@ def formation_title_cells(path: Path) -> list[Cell]:
 
 class CTIPlugin:
     name = "cti"
-    version = "cti-1.1.0"
+    version = "cti-1.2.0"
 
     def detect(self, first: FirstPage) -> bool:
         text = fold(first.text)

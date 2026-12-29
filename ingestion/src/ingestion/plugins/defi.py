@@ -17,7 +17,7 @@ _FOOTER = "donnees des ecoles francaises d'ingenieurs"
 
 class DEFIPlugin:
     name = "defi"
-    version = "defi-1.0.0"
+    version = "defi-1.1.0"
 
     def detect(self, first: FirstPage) -> bool:
         return _FOOTER in fold(first.text)
