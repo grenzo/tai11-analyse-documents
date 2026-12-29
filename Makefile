@@ -11,7 +11,7 @@ NOM1 ?= NOM1
 NOM2 ?= NOM2
 
 .PHONY: help setup hooks sync lint format typecheck test-unit test test-integration test-adversarial \
-	check frontend-check openapi api dev api-types up down e2e bench bench-report bench-test ingest ingest-reload worker oracle qualite deploy zip
+	check frontend-check openapi api dev api-types up down e2e bench bench-report bench-test ingest ingest-reload ingest-reextract worker oracle qualite deploy zip
 
 help: ## Liste les cibles disponibles
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -94,6 +94,9 @@ worker: sync ## Traite les imports demandés par l'interface (rôle ingest_rw)
 
 ingest-reload: sync ## Recharge core.fait_valeur après une mise à jour du catalogue d'indicateurs
 	$(UV) run tai-ingest --recharger-faits
+
+ingest-reextract: sync ## Relit les fiches importées par une version plus ancienne de l'extracteur (DOCS=…)
+	$(UV) run tai-ingest --reextraire $(or $(DOCS),documents_brut)
 
 oracle: sync ## Compare l'extraction au prototype sur tout le corpus (docs/ingestion/oracle.md)
 	$(UV) run python ingestion/scripts/oracle.py

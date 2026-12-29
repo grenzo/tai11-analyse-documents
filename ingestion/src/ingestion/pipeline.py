@@ -10,6 +10,9 @@ Pour chaque PDF :
    (école, source, campagne), puis chargement des faits dans `core` ;
 4. en cas d'échec : statut « erreur » et détail conservé ; le document sera
    retenté au prochain passage, les autres ne sont pas affectés.
+
+Après une correction de l'extracteur, `reextract_paths` relit les documents déjà
+importés avec une version plus ancienne, sans changer leur statut.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ import hashlib
 import json
 import logging
 import shutil
+import tempfile
 import time
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
@@ -30,7 +34,7 @@ from typing import Any
 from sqlalchemy import Connection, Engine, delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from ingestion.db import cellules, dim_campagne, dim_ecole, documents, extraction_issues
+from ingestion.db import cellules, dim_campagne, dim_ecole, documents, extraction_issues, fait_valeur
 from ingestion.model import Cell, Extraction, ImportRefusedError, Issue, Severity
 from ingestion.plugins import (
     ExtractorPlugin,
@@ -531,6 +535,137 @@ def ingest_paths(
                     plugins=active_plugins,
                     facts=facts,
                     storage_dir=storage_dir,
+                )
+            )
+    return results
+
+
+def extract_named(path: Path, name: str, plugins: Sequence[ExtractorPlugin]) -> Extracted:
+    """Extraction sous le nom d'origine : un PDF conservé s'appelle `<sha256>.pdf`, or le nom est contrôlé."""
+    if path.name == name:
+        return extract_timed(path, plugins)
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / Path(name).name
+        shutil.copyfile(path, copy)
+        return extract_timed(copy, plugins)
+
+
+class IdentityChangedError(ValueError):
+    """La nouvelle lecture ne donne plus la même fiche ; le message s'adresse à l'administrateur."""
+
+
+def _replace_extraction(
+    engine: Engine,
+    document_id: int,
+    *,
+    plugin_version: str,
+    extraction: Extraction,
+    duree_s: float,
+    facts: FactLoader,
+) -> tuple[Outcome, int]:
+    """Remplace cellules, anomalies et faits d'un document en une transaction, statut inchangé."""
+    meta = extraction.meta
+    with engine.begin() as conn:
+        doc = conn.execute(select(documents).where(documents.c.id == document_id).with_for_update()).one()
+        if (doc.source, doc.ecole, doc.campagne) != (meta.source, meta.ecole, meta.campagne):
+            raise IdentityChangedError(
+                f"lue comme {meta.ecole} {meta.source} {meta.campagne}, enregistrée comme "
+                f"{doc.ecole} {doc.source} {doc.campagne} : anciennes valeurs conservées"
+            )
+        conn.execute(delete(fait_valeur).where(fait_valeur.c.document_id == document_id))
+        conn.execute(delete(cellules).where(cellules.c.document_id == document_id))
+        conn.execute(
+            delete(extraction_issues).where(
+                extraction_issues.c.document_id == document_id,
+                extraction_issues.c.code != "document_concurrent",
+            )
+        )
+        conn.execute(insert(cellules), cell_rows(document_id, extraction.cells))
+        add_issues(conn, document_id, extraction.issues)
+        conn.execute(
+            update(documents)
+            .where(documents.c.id == document_id)
+            .values(
+                version_extracteur=plugin_version,
+                nb_cellules=len(extraction.cells),
+                duree_extraction_s=round(duree_s, 3),
+                extrait_le=func.now(),
+            )
+        )
+        return Outcome(doc.statut), facts(conn, document_id)
+
+
+def reextract_paths(
+    engine: Engine,
+    paths: Iterable[Path],
+    *,
+    facts: FactLoader,
+    plugins: Sequence[ExtractorPlugin] | None = None,
+    on_result: Callable[[IngestResult], None] | None = None,
+    workers: int = 1,
+) -> list[IngestResult]:
+    """Relit les documents déjà importés par une autre version de l'extracteur.
+
+    Un échec laisse les anciennes valeurs en place. Un PDF jamais importé, ou déjà lu par la
+    version actuelle, est laissé tel quel.
+    """
+    active_plugins = list(plugins) if plugins is not None else discover_plugins()
+    versions = {p.name: p.version for p in active_plugins}
+    results: list[IngestResult] = []
+    seen: set[int] = set()
+
+    def emit(result: IngestResult) -> None:
+        results.append(result)
+        if on_result is not None:
+            on_result(result)
+
+    with ProcessPoolExecutor(max_workers=max(1, workers)) as pool:
+        queue: list[tuple[Path, int, Future[Extracted]]] = []
+        for path in paths:
+            with engine.connect() as conn:
+                doc = conn.execute(
+                    select(documents).where(
+                        documents.c.sha256 == sha256_file(path),
+                        documents.c.statut.in_([Outcome.EXTRACTED, Outcome.PENDING_DECISION]),
+                    )
+                ).first()
+            if doc is None:
+                emit(IngestResult(path, Outcome.ALREADY_DONE, message="jamais importé : rien à relire"))
+            elif doc.id in seen or doc.version_extracteur == versions.get(doc.source):
+                emit(IngestResult(path, Outcome.ALREADY_DONE, doc.id, message="déjà à jour"))
+            else:
+                seen.add(doc.id)
+                queue.append(
+                    (path, doc.id, pool.submit(extract_named, path, doc.nom_fichier, active_plugins))
+                )
+        for path, document_id, future in queue:
+            try:
+                name, extraction, duree = future.result()
+                outcome, nb_faits = _replace_extraction(
+                    engine,
+                    document_id,
+                    plugin_version=versions[name],
+                    extraction=extraction,
+                    duree_s=duree,
+                    facts=facts,
+                )
+            except Exception as exc:
+                log.exception("Échec de la réextraction de %s", path.name)
+                detail = str(exc) if isinstance(exc, IdentityChangedError) else type(exc).__name__
+                emit(
+                    IngestResult(
+                        path, Outcome.ERROR, document_id, message=f"réextraction impossible ({detail})"
+                    )
+                )
+                continue
+            emit(
+                IngestResult(
+                    path,
+                    outcome,
+                    document_id,
+                    nb_cellules=len(extraction.cells),
+                    nb_faits=nb_faits,
+                    duree_s=duree,
                 )
             )
     return results

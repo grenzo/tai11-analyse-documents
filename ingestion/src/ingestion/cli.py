@@ -2,6 +2,7 @@
 
 tai-ingest documents_brut/            importe tous les PDF du dossier
 tai-ingest a.pdf b.pdf --sans-faits   importe sans charger core.fait_valeur
+tai-ingest --reextraire documents_brut/  relit les fiches importées par une version plus ancienne
 tai-ingest --migrer-seulement         applique les migrations et s'arrête
 """
 
@@ -21,7 +22,7 @@ from alembic.config import Config
 
 from ingestion.db import ROLE_PASSWORDS, configure_role, database_url, make_engine
 from ingestion.facts import load_document_facts, reload_all_facts, sync_catalogue
-from ingestion.pipeline import IngestResult, Outcome, ingest_paths
+from ingestion.pipeline import IngestResult, Outcome, ingest_paths, reextract_paths
 
 
 def alembic_config(url: str | None = None) -> Config:
@@ -91,7 +92,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="recharger core.fait_valeur pour tous les documents actifs (après une mise à jour du catalogue)",
     )
+    parser.add_argument(
+        "--reextraire",
+        action="store_true",
+        help="relire les fiches déjà importées par une version plus ancienne de l'extracteur "
+        "(sans dossier indiqué : les PDF conservés dans --stockage)",
+    )
     args = parser.parse_args(argv)
+    if args.reextraire and args.sans_faits:
+        parser.error("--reextraire recharge toujours les faits : retirez --sans-faits")
+    if args.reextraire and not args.entrees and args.stockage is not None:
+        args.entrees = [str(args.stockage)]
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
 
     migrate(args.database_url)
@@ -104,6 +115,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.entrees:
         parser.error("indiquez au moins un PDF ou un dossier")
     engine = make_engine(args.database_url)
+    if args.reextraire:
+        with engine.begin() as conn:
+            sync_catalogue(conn)
+        results = reextract_paths(
+            engine,
+            collect_pdfs(args.entrees),
+            facts=load_document_facts,
+            on_result=_print,
+            workers=args.processus,
+        )
+        return _summary(results)
     facts = None
     if not args.sans_faits:
         with engine.begin() as conn:
@@ -117,6 +139,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         on_result=_print,
         workers=args.processus,
     )
+    return _summary(results)
+
+
+def _summary(results: Sequence[IngestResult]) -> int:
     summary = Counter(r.outcome.value for r in results)
     print("Bilan : " + ", ".join(f"{k} {v}" for k, v in sorted(summary.items())))
     return 1 if summary.get(Outcome.ERROR.value) else 0

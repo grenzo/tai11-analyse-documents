@@ -9,6 +9,7 @@ make ingest                     # (dans le conteneur) migrations puis import de 
 uv run tai-ingest a.pdf b.pdf   # sur l'hôte, avec DATABASE_URL
 uv run tai-ingest --processus 4 documents_brut   # extractions en parallèle (défaut : min(4, cœurs))
 make ingest-reload              # recharge les faits après une modification du catalogue
+make ingest-reextract           # relit les fiches importées par une version plus ancienne de l'extracteur
 ```
 
 ## Chaîne de traitement
@@ -98,7 +99,11 @@ effet est listé cellule par cellule dans le rapport, avec la raison.
 Le chargement écarte aussi les colonnes où l'extracteur note comment il a lu une
 période (`TRACE_COLUMNS`, `facts.py`) : elles restent dans `raw.cellules`.
 
-Pour une nouvelle correction : un paramètre désactivable, un test dans
+Une base existante ne profite d'une correction qu'après `make ingest-reextract` : les fiches
+dont `version_extracteur` a changé sont relues, une transaction par fiche ; en cas d'échec,
+les anciennes valeurs restent.
+
+Pour une nouvelle correction : une nouvelle `version` du plugin, un paramètre désactivable, un test dans
 `tests/test_extractors.py`, une entrée dans `EXPLANATIONS` (`scripts/oracle.py`),
 puis `make oracle` et `make qualite`.
 

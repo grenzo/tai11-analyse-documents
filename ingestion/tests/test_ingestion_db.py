@@ -6,12 +6,12 @@ import shutil
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, func, select, update
 
 from ingestion.cli import migrate
-from ingestion.db import documents, extraction_issues, fait_valeur
+from ingestion.db import cellules, documents, extraction_issues, fait_valeur
 from ingestion.facts import load_document_facts, sync_catalogue
-from ingestion.pipeline import Outcome, ingest_paths
+from ingestion.pipeline import Outcome, ingest_paths, reextract_paths
 
 pytestmark = pytest.mark.integration
 
@@ -131,3 +131,47 @@ def test_parallel_import_gives_the_same_result_as_serial(
         dup = conn.execute(select(documents).where(documents.c.nom_fichier == copy.name)).one()
     # Enregistrée avant la fin de l'extraction de l'original : source propagée ensuite.
     assert dup.source == "cti"
+
+
+def test_only_documents_read_by_an_older_extractor_are_read_again(
+    empty_db: Engine, corpus: Path, tmp_path: Path
+) -> None:
+    pdf = corpus / "ENSIM-cti-2025.pdf"
+    ingest(empty_db, pdf)
+
+    def snapshot() -> tuple[int, int, int]:
+        return count(empty_db, documents), count(empty_db, cellules), count(empty_db, fait_valeur)
+
+    def reextract(*paths: Path) -> list[Outcome]:
+        return [r.outcome for r in reextract_paths(empty_db, paths, facts=load_document_facts)]
+
+    def alter(**values: object) -> None:
+        with empty_db.begin() as conn:
+            conn.execute(update(documents).values(**values))
+
+    before = snapshot()
+    never_imported = corpus / "ENSIM-defi-2025.pdf"
+    assert reextract(pdf, never_imported) == [Outcome.ALREADY_DONE, Outcome.ALREADY_DONE]
+
+    alter(version_extracteur="cti-1.0.0")
+    with empty_db.begin() as conn:
+        conn.execute(update(fait_valeur).values(valeur_texte="ancienne lecture"))
+    stored = tmp_path / "2019abc.pdf"  # PDF conservé par l'API sous son empreinte
+    shutil.copyfile(pdf, stored)
+    assert reextract(stored) == [Outcome.EXTRACTED]
+    with empty_db.connect() as conn:
+        assert not conn.execute(
+            select(extraction_issues).where(extraction_issues.c.message.like("%2019%"))
+        ).all()
+    assert snapshot() == before
+    with empty_db.connect() as conn:
+        doc = conn.execute(select(documents)).one()
+        stale = select(func.count()).where(fait_valeur.c.valeur_texte == "ancienne lecture")
+        assert conn.execute(stale).scalar_one() == 0
+    assert doc.actif
+    assert doc.version_extracteur != "cti-1.0.0"
+
+    # Identité différente : rien n'est remplacé.
+    alter(version_extracteur="cti-1.0.0", campagne=2024)
+    assert reextract(pdf) == [Outcome.ERROR]
+    assert snapshot() == before

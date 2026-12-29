@@ -208,6 +208,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` (même ch
 | `make api-types` | Régénère les types TypeScript du client depuis l'instantané OpenAPI |
 | `make ingest` | Importe les PDF de `documents_brut/` (migrations comprises ; idempotent) |
 | `make ingest-reload` | Recharge les faits après une modification du catalogue d'indicateurs |
+| `make ingest-reextract` | Relit les fiches déjà importées, après une correction de l'extracteur |
 | `make worker` | Traite les imports demandés par l'interface (rôle `ingest_rw`) |
 | `make oracle` | Compare l'extraction au prototype sur tout le corpus (`docs/ingestion/oracle.md`) |
 | `make qualite` | Mesure précision, rappel et F1 de l'extraction sur les pages annotées (`docs/ingestion/qualite.md`) |
