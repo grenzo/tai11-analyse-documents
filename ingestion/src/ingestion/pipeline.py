@@ -24,7 +24,7 @@ import shutil
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Sequence
-from concurrent.futures import Future, ProcessPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
@@ -540,14 +540,19 @@ def ingest_paths(
     return results
 
 
-def extract_named(path: Path, name: str, plugins: Sequence[ExtractorPlugin]) -> Extracted:
+def extract_named(
+    path: Path,
+    name: str,
+    plugins: Sequence[ExtractorPlugin],
+    extractor: Callable[[Path, Sequence[ExtractorPlugin]], Extracted] = extract_timed,
+) -> Extracted:
     """Extraction sous le nom d'origine : un PDF conservé s'appelle `<sha256>.pdf`, or le nom est contrôlé."""
     if path.name == name:
-        return extract_timed(path, plugins)
-    with tempfile.TemporaryDirectory() as folder:
+        return extractor(path, plugins)
+    with tempfile.TemporaryDirectory(prefix="tai-relecture-") as folder:
         copy = Path(folder) / Path(name).name
         shutil.copyfile(path, copy)
-        return extract_timed(copy, plugins)
+        return extractor(copy, plugins)
 
 
 class IdentityChangedError(ValueError):
@@ -603,11 +608,13 @@ def reextract_paths(
     plugins: Sequence[ExtractorPlugin] | None = None,
     on_result: Callable[[IngestResult], None] | None = None,
     workers: int = 1,
+    extractor: Callable[[Path, Sequence[ExtractorPlugin]], Extracted] | None = None,
 ) -> list[IngestResult]:
     """Relit les documents déjà importés par une autre version de l'extracteur.
 
     Un échec laisse les anciennes valeurs en place. Un PDF jamais importé, ou déjà lu par la
-    version actuelle, est laissé tel quel.
+    version actuelle, est laissé tel quel. `extractor` remplace l'extraction en processus parallèles :
+    le worker y passe la sienne, isolée, et lit une fiche à la fois.
     """
     active_plugins = list(plugins) if plugins is not None else discover_plugins()
     versions = {p.name: p.version for p in active_plugins}
@@ -619,7 +626,10 @@ def reextract_paths(
         if on_result is not None:
             on_result(result)
 
-    with ProcessPoolExecutor(max_workers=max(1, workers)) as pool:
+    executor = (
+        ProcessPoolExecutor(max_workers=max(1, workers)) if extractor is None else ThreadPoolExecutor(1)
+    )
+    with executor as pool:
         queue: list[tuple[Path, int, Future[Extracted]]] = []
         for path in paths:
             with engine.connect() as conn:
@@ -636,7 +646,13 @@ def reextract_paths(
             else:
                 seen.add(doc.id)
                 queue.append(
-                    (path, doc.id, pool.submit(extract_named, path, doc.nom_fichier, active_plugins))
+                    (
+                        path,
+                        doc.id,
+                        pool.submit(
+                            extract_named, path, doc.nom_fichier, active_plugins, extractor or extract_timed
+                        ),
+                    )
                 )
         for path, document_id, future in queue:
             try:
@@ -651,7 +667,11 @@ def reextract_paths(
                 )
             except Exception as exc:
                 log.exception("Échec de la réextraction de %s", path.name)
-                detail = str(exc) if isinstance(exc, IdentityChangedError) else type(exc).__name__
+                detail = (
+                    str(exc)
+                    if isinstance(exc, IdentityChangedError | ImportRefusedError)
+                    else type(exc).__name__
+                )
                 emit(
                     IngestResult(
                         path, Outcome.ERROR, document_id, message=f"réextraction impossible ({detail})"

@@ -2,6 +2,7 @@
 
     tai-ingest-worker            # boucle, une demande à la fois
     tai-ingest-worker --une-fois # traite ce qui attend, puis s'arrête
+    tai-ingest-worker --reextraire # relit les PDF conservés dont l'extracteur a changé, puis s'arrête
 
 - Il se connecte avec `INGEST_DATABASE_URL` (rôle `ingest_rw`) et refuse un rôle plus puissant.
 - L'API dépose le PDF dans `TAI_DEPOSIT_DIR/<sha256>.pdf` puis ajoute une ligne à
@@ -25,6 +26,7 @@ import shutil
 import sys
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,6 +44,7 @@ from ingestion.pipeline import (
     Outcome,
     activate_document,
     ingest_file,
+    reextract_paths,
     sha256_file,
     sync_reference_data,
 )
@@ -333,9 +336,40 @@ def prepare(engine: Engine, settings: Settings) -> None:
     sweep(engine, settings)
 
 
+def reextract_stored(engine: Engine, settings: Settings, *, extractor: Extractor | None = None) -> int:
+    """Relit les PDF conservés dont l'extracteur a changé ; renvoie le nombre d'échecs."""
+
+    def isolated(path: Path, _: Sequence[ExtractorPlugin]) -> Extracted:
+        return extract_isolated(path, timeout_s=settings.timeout_s)
+
+    def report(result: IngestResult) -> None:
+        log.info("document %s : %s %s", result.document_id, result.outcome.value, result.message)
+
+    results = reextract_paths(
+        engine,
+        sorted(settings.storage_dir.glob("*.pdf")),
+        facts=load_document_facts,
+        on_result=report,
+        extractor=extractor or isolated,
+    )
+    counts = Counter(r.outcome for r in results)
+    log.info(
+        "%s fiches relues, %s déjà à jour, %s en échec",
+        counts[Outcome.EXTRACTED] + counts[Outcome.PENDING_DECISION],
+        counts[Outcome.ALREADY_DONE],
+        counts[Outcome.ERROR],
+    )
+    return counts[Outcome.ERROR]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tai-ingest-worker", description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--une-fois", action="store_true", help="traiter ce qui attend, puis s'arrêter")
+    parser.add_argument(
+        "--reextraire",
+        action="store_true",
+        help="relire les PDF conservés dont l'extracteur a changé, puis s'arrêter (worker habituel arrêté)",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
     url = os.environ.get(URL_ENV)
@@ -351,6 +385,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     engine = make_engine(url)
     with single_worker(engine) as check_lock:
         prepare(engine, settings)
+        if args.reextraire:
+            return 1 if reextract_stored(engine, settings) else 0
         swept = time.monotonic()
         log.info("worker d'import prêt")
         while True:

@@ -88,6 +88,16 @@ deploy/installer.sh
 
 Une sauvegarde est faite avant toute modification. Les données et les comptes sont conservés. Le service est brièvement coupé. La mise à jour s'arrête si la sauvegarde échoue.
 
+Si la nouvelle version corrige la lecture des PDF, les fiches déjà importées gardent leurs anciennes valeurs tant qu'on ne les relit pas :
+
+```bash
+tai stop worker
+tai run --rm worker tai-ingest-worker --reextraire
+tai start worker
+```
+
+Seules les fiches lues par une version plus ancienne sont relues (10 à 30 s chacune). Si une fiche échoue, ses anciennes valeurs restent. Des réponses déjà données peuvent changer.
+
 **Revenir en arrière** : `git checkout <version précédente>`, puis `deploy/installer.sh`. Si l'installation s'arrête sur « Can't locate revision », la base avait changé de version : c'est attendu, il faut alors [restaurer](#restaurer) la sauvegarde faite avant la mise à jour.
 
 ## Sauvegarder

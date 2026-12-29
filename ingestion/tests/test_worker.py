@@ -186,6 +186,39 @@ def test_demande_traitee_sous_le_role_ingest_rw(
 
 
 @pytest.mark.integration
+def test_les_pdf_conserves_sont_relus_apres_une_correction(
+    empty_db: Engine, ingest_rw: Engine, settings: Settings, extraction: Extracted
+) -> None:
+    """Sous `ingest_rw`, par l'extraction isolée ; un échec garde les anciennes valeurs."""
+    names: list[str] = []
+
+    def extractor(path: Path, plugins: Sequence[ExtractorPlugin]) -> Extracted:
+        del plugins
+        names.append(path.name)
+        return extraction
+
+    def facts() -> int:
+        with empty_db.connect() as conn:
+            return int(conn.execute(text("SELECT count(*) FROM core.fait_valeur")).scalar_one())
+
+    ask(empty_db, settings, "Fiche ENSIM.pdf")
+    worker.drain(ingest_rw, settings, extractor=extractor)
+    before = facts()
+    assert before > 300
+    assert worker.reextract_stored(ingest_rw, settings, extractor=extractor) == 0
+    assert names == ["Fiche ENSIM.pdf"]  # version actuelle : pas relu
+
+    with empty_db.begin() as conn:
+        conn.execute(text("UPDATE raw.documents SET version_extracteur = 'cti-1.0.0'"))
+    # Extraction isolée par défaut : ce faux PDF est illisible.
+    assert worker.reextract_stored(ingest_rw, settings) == 1
+    assert facts() == before
+    assert worker.reextract_stored(ingest_rw, settings, extractor=extractor) == 0
+    assert names == ["Fiche ENSIM.pdf"] * 2  # nom d'origine, pas l'empreinte
+    assert facts() == before
+
+
+@pytest.mark.integration
 def test_trois_documents_importes_malgre_un_echec(
     empty_db: Engine, ingest_rw: Engine, settings: Settings, extraction: Extracted
 ) -> None:

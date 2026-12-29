@@ -96,13 +96,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--reextraire",
         action="store_true",
         help="relire les fiches déjà importées par une version plus ancienne de l'extracteur "
-        "(sans dossier indiqué : les PDF conservés dans --stockage)",
+        "(PDF déposés par l'interface : tai-ingest-worker --reextraire)",
     )
     args = parser.parse_args(argv)
     if args.reextraire and args.sans_faits:
         parser.error("--reextraire recharge toujours les faits : retirez --sans-faits")
-    if args.reextraire and not args.entrees and args.stockage is not None:
-        args.entrees = [str(args.stockage)]
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s : %(message)s")
 
     migrate(args.database_url)
