@@ -16,11 +16,12 @@ import qualite
 def _cell(text: str, row: int, column: int, span: int = 1, *, header: bool = False) -> SimpleNamespace:
     return SimpleNamespace(
         text=text,
-        start_row_index=row,
-        start_col_index=column,
-        end_col_index=column + span,
+        start_row_offset_idx=row,
+        start_col_offset_idx=column,
+        end_col_offset_idx=column + span,
         column_header=header,
         row_header=False,
+        row_section=False,
     )
 
 

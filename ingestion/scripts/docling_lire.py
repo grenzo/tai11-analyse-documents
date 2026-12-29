@@ -45,30 +45,33 @@ def table_values(cells: list[Any], code: str, title: str) -> tuple[list[dict[str
     for cell in cells:
         text = clean(cell.text)
         if cell.column_header:
-            for column in range(cell.start_col_index, cell.end_col_index):
+            for column in range(cell.start_col_offset_idx, cell.end_col_offset_idx):
                 if text and text not in headers.setdefault(column, []):
                     headers[column].append(text)
         else:
-            rows.setdefault(cell.start_row_index, []).append(cell)
+            rows.setdefault(cell.start_row_offset_idx, []).append(cell)
     for header in (text for path in headers.values() for text in path):
         if match := CODE.search(header):
             code = match[1]
-    values = []
+    values, group = [], ""
     for index in sorted(rows):
         labels, answers = [], []
-        for cell in sorted(rows[index], key=lambda c: c.start_col_index):
+        for cell in sorted(rows[index], key=lambda c: c.start_col_offset_idx):
             text = clean(cell.text)
             if not text:
                 continue
             if match := CODE.match(text):
                 code = match[1]
-            (labels if cell.row_header or cell.start_col_index == 0 else answers).append((cell, text))
-        row = " > ".join(text for _, text in labels)
+            if cell.row_section:
+                group = text
+                continue
+            (labels if cell.row_header or cell.start_col_offset_idx == 0 else answers).append((cell, text))
+        row = " > ".join(filter(None, (group, *(text for _, text in labels))))
         values += [
             {
                 "code": code,
                 "row": row,
-                "column": " > ".join(headers.get(cell.start_col_index, [])) or "Valeur",
+                "column": " > ".join(headers.get(cell.start_col_offset_idx, [])) or "Valeur",
                 "text": text,
                 "context": title,
                 "kind": "tableau",

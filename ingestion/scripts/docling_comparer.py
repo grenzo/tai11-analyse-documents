@@ -91,7 +91,8 @@ def main() -> int:
         "",
         "> Généré par `ingestion/scripts/docling_comparer.py` ; ne pas modifier à la main.",
         "",
-        f"Mêmes {nb_pages} pages et {len(expected)} valeurs annotées que [qualite.md](qualite.md), même comparateur.",
+        f"Mêmes {nb_pages} pages, mêmes {len(expected)} valeurs annotées et même comparateur "
+        "que [qualite.md](qualite.md).",
         "Les annotations sont un brouillon rédigé par un assistant IA, non relu : scores indicatifs.",
         "",
         "| Lecture | Valeurs retrouvées | … avec leurs libellés | F1 par champ |",
