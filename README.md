@@ -177,6 +177,7 @@ Sous Windows, remplacer `make <cible>` par `.\scripts\dev.ps1 <cible>` ; `make h
 | Données | Effet |
 |---|---|
 | `make ingest-reload` | Recharge les valeurs après une modification du catalogue d'indicateurs |
+| `make ingest-reextract` | Relit les fiches du corpus déjà importées, après une correction de l'extracteur |
 | `make worker` | Traite les imports demandés par l'interface |
 | `make oracle` | Compare l'extraction au prototype ([résultats](docs/ingestion/oracle.md)) |
 | `make qualite` | Mesure la qualité de l'extraction ([résultats](docs/ingestion/qualite.md)) |
