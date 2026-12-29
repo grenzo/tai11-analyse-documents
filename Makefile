@@ -14,7 +14,7 @@ NOM2 ?= NOM2
 	check frontend-check openapi api dev api-types up down e2e bench bench-report bench-test ingest ingest-reload ingest-reextract worker oracle qualite deploy zip
 
 help: ## Liste les cibles disponibles
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 # --- Installation ------------------------------------------------------------
 setup: sync ## Installe toutes les dépendances (Python, frontend)
@@ -72,7 +72,7 @@ openapi: sync ## Régénère l'instantané OpenAPI après un changement voulu du
 api: sync ## Lance l'API en mode développement (http://localhost:8000/docs)
 	$(UV) run uvicorn tai_api.app:create_app --factory --reload --host 0.0.0.0 --port 8000
 
-dev: sync ## API + interface en mode développement (http://localhost:5173)
+dev: sync frontend/node_modules/.package-lock.json ## API + interface en mode développement (http://localhost:5173)
 	$(UV) run uvicorn tai_api.app:create_app --factory --reload --host 0.0.0.0 --port 8000 & \
 	cd frontend && npm run dev
 

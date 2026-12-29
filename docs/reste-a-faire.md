@@ -16,7 +16,7 @@ Légende : 🔴 indispensable avant un usage réel · 🟠 améliore nettement l
 
 ## 1. En bref
 
-- **Livré et vérifié** : ingestion des fiches CTI et DEFI, moteur question → SQL sécurisé avec confiance et sources, application web complète (questions, tableaux de bord, documents, administration), installation en une commande avec HTTPS, sauvegardes et restauration, tests automatisés à chaque modification (voir l'[état d'avancement](../README.md#3-état-davancement)).
+- **Livré et vérifié** : ingestion des fiches CTI et DEFI, moteur question → SQL sécurisé avec confiance et sources, application web complète (questions, tableaux de bord, documents, administration), installation en une commande avec HTTPS, sauvegardes et restauration, tests automatisés à chaque modification (voir l'[état d'avancement](../README.md#où-en-est-le-projet)).
 - **Pas fait, faute de temps, d'accès ou de personnes à solliciter** : la validation par de vrais utilisateurs, le déploiement sur le serveur du département, une partie des mesures (§2).
 - **À décider par l'établissement** : hébergement, fournisseur de modèle de langage et budget, conformité RGPD, comptes (§3). Le code est prêt pour chacun de ces choix : aucun ne demande de développement.
 
