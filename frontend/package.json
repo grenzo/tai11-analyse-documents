@@ -17,7 +17,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
     "echarts": "^6.1.0",
-    "html-to-image": "^1.11.13",
+    "html-to-image": "^2.3.78",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-grid-layout": "^3.1.0"
