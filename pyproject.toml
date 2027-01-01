@@ -8,13 +8,13 @@ required-version = ">=0.9"
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.177.0",
-    "httpx2>=2.18.1",
-    "mypy>=1.15",
+    "hypothesis>=6.179.0",
+    "httpx2>=2.18.4",
+    "mypy>=2.5.0",
     "pre-commit>=4.0",
     "pytest>=8.3",
     "pytest-cov>=6.0",
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
     "types-pyyaml>=6.0",
 ]
 
